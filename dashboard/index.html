@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VanGogh · Estúdio de cor</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--muted:#b1b7c0;--edge:#373b42;--accent:#ffe198}
+body{margin:0;background:#14161a;color:#f6f6f7;font:15px/1.5 system-ui,sans-serif}
+header,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{border-bottom:1px solid var(--edge);padding:17px 3vw}
+strong{font:italic bold 26px Georgia,serif;color:var(--accent)}
+small,.muted{color:var(--muted);font-size:13px}
+small{font-size:12px;letter-spacing:1.6px;font-weight:650;text-transform:uppercase}
+h1,h2,p{margin:0}h1{font:500 clamp(24px,2vw,34px) Georgia,serif}h2{font-size:18px;font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,328px);gap:2.3vw;padding:26px 3vw;max-width:1700px;margin:auto}
+main>*{min-width:0}
+aside{background:#1f2228;border:1px solid var(--edge);padding:22px;border-radius:13px;align-self:start}
+button{font:inherit;font-weight:550;font-size:14px;background:#292d34;border:1px solid #535964;padding:8px 14px;border-radius:7px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#373126}
+button.primary{color:#211a0d;background:var(--accent);border-color:var(--accent);padding-inline:18px}
+@media(hover:hover){button:hover{filter:brightness(1.18)}}
+:focus-visible{outline:3px solid #86e2ff;outline-offset:4px}
+figure{margin:18px 0 8px;position:relative;isolation:isolate;border-radius:9px;overflow:hidden}
+canvas{display:block;width:100%;height:auto}#result{position:absolute;inset:0}
+#bar{position:absolute;top:0;bottom:0;width:2px;background:white;box-shadow:0 0 5px #111}
+.tag{position:absolute;top:12px;padding:4px 10px;background:#121314de;border-radius:5px;font-size:12px}
+#before{left:12px}#after{right:12px}
+input[type=range]{display:block;margin:4px 0 0;width:100%;height:28px;accent-color:var(--accent);cursor:pointer}
+output{font:14px ui-monospace,monospace;color:var(--accent)}
+.control{margin-top:19px}
+.group{border-top:1px solid var(--edge);padding-top:18px;margin-top:20px}
+#hist{background:#15171c;border-radius:5px;margin:12px 0 8px}
+#presets{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+#presets button{flex:1;padding:11px;min-width:115px;text-align:left}
+.strip{height:24px;display:flex;margin-bottom:8px;border-radius:3px;overflow:hidden}
+.strip span{flex:1}
+#status{font-size:13px;color:var(--accent);margin-top:10px}
+@media(max-width:840px){main{grid-template-columns:minmax(0,1fr);gap:24px}header,main{padding:16px}aside{padding:16px}}
+</style>
+<header>
+ <div class="row"><strong>VanGogh</strong><small>Color Manager</small></div>
+ <div class="row"><span class="muted">Protótipo local · sRGB</span><button class="primary" id="save">Baixar receita ↓</button></div>
+</header>
+<main>
+ <section aria-labelledby="scene">
+  <div class="row"><h1 id="scene">Fim de tarde em Arles</h1><span class="muted">Cena sintética · 960 × 540</span></div>
+  <figure>
+   <canvas id="source" width="960" height="540" role="img" aria-label="Sol baixo entre colinas, ciprestes e um campo florido"></canvas>
+   <canvas id="result" width="960" height="540" aria-hidden="true"></canvas>
+   <div id="bar"></div><span class="tag" id="before">Original</span><span class="tag" id="after">Com ajustes</span>
+  </figure>
+  <label class="row" for="split">Divisão da prévia <output id="pos"></output></label>
+  <input id="split" type="range" value="44" aria-label="Divisão da prévia, porcentagem original">
+  <div class="group">
+   <div class="row"><h2>Visuais de partida</h2><span class="muted">A seleção substitui os três ajustes</span></div>
+   <div id="presets"></div>
+  </div>
+ </section>
+ <aside aria-label="Controles do tratamento">
+  <div class="row"><h2>Ajustes globais</h2><button id="reset">Zerar</button></div>
+  <div class="control"><label for="ev" class="row">Exposição <output id="evVal"></output></label>
+   <input id="ev" type="range" min="-2" max="2" step="0.01"></div>
+  <div class="control"><label for="power" class="row">Contraste <output id="powerVal"></output></label>
+   <input id="power" type="range" min="0.5" max="1.5" step="0.01"></div>
+  <div class="control"><label for="sat" class="row">Saturação <output id="satVal"></output></label>
+   <input id="sat" type="range" min="0" max="2" step="0.01"></div>
+  <div class="group">
+   <h2>Histograma RGB</h2>
+   <canvas id="hist" width="512" height="175" role="img" aria-label="Distribuição RGB da imagem ajustada"></canvas>
+   <p class="muted" id="clip"></p>
+  </div>
+  <p class="group muted">A prévia usa RGB linear e volta a sRGB para exibição. A receita contém os ajustes, sem a imagem.</p>
+  <p role="status" id="status"></p>
+ </aside>
+</main>
+<script src="studio.js"></script>
+</html>

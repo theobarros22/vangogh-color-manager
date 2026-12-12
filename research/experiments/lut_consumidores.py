@@ -3,6 +3,10 @@
 
 Uso:
   python -B lut_consumidores.py [--dist PASTA_KDENLIVE] [--ffmpeg FFMPEG] [--receita examples/wheat.json] [-n 33]
+                                [--espaco srgb]
+
+--espaco gera a LUT para sinal codificado (entrada = saída = esse espaço) e mede
+contra a cadeia exata recortada a [0, 1]. Sem ele, a LUT é a do espaço linear.
 
 --dist aponta para a distribuição com bin/melt(.exe) e bin/ffmpeg(.exe) (ex.: Kdenlive standalone).
 Sem --dist, só o FFmpeg é testado. Entrada: PNG RGB de 16 bits gerado aqui (rampa
@@ -70,6 +74,7 @@ def main():
     ap.add_argument("--ffmpeg")
     ap.add_argument("--receita", default=str(RAIZ / "examples" / "wheat.json"))
     ap.add_argument("-n", type=int, default=33)
+    ap.add_argument("--espaco", default="linear-bt709")
     a = ap.parse_args()
     exe = ".exe" if os.name == "nt" else ""
     env = dict(os.environ)
@@ -82,13 +87,15 @@ def main():
                    MLT_PROFILES_PATH=str(b.parent / "share/mlt/profiles"), MLT_NO_VDPAU="1",
                    PATH=str(b) + os.pathsep + env["PATH"])
     rec = R.ler(Path(a.receita).read_bytes())
-    nome, dados, man = L.exportar(rec, a.n)
+    nome, dados, man = L.exportar(rec, a.n, entrada=a.espaco, saida=a.espaco)
+    exata = L.cadeia(rec, a.espaco, a.espaco)
     grade = L.ler_cube(dados)
     px = pixels()
     norm = [tuple(c / 65535 for c in p) for p in px]
-    formula = [R.aplicar(x, rec) for x in norm]
+    formula = [tuple(min(1.0, max(0.0, c)) for c in exata(x)) if a.espaco != "linear-bt709" else exata(x)
+               for x in norm]
     propria = [L.interpolar(x, grade) for x in norm]
-    res = dict(receita=rec["id"], hash_receita=man["recipe"]["hash"], lut=nome, hash_lut=man["artifact"]["hash"],
+    res = dict(receita=rec["id"], espaco=a.espaco, hash_receita=man["recipe"]["hash"], lut=nome, hash_lut=man["artifact"]["hash"],
                ffmpeg=subprocess.check_output([ffmpeg, "-version"], env=env).decode().splitlines()[0],
                melt=None, pixels=W * H,
                interpolacao_propria_vs_formula=medir([tuple(round(c * 65535) for c in v) for v in propria], formula),

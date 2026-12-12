@@ -1,0 +1,91 @@
+{
+ "receita": "sol-de-trigo",
+ "hash_receita": "sha256:cd2082dd7df07fa8f84b5ec5944766966e7132dbd2ea775675de7615760e3176",
+ "amostras": 5120,
+ "casos": {
+  "srgb/17/codificada": {
+   "maximo": 0.002497,
+   "p95": 0.001414,
+   "media": 0.000419,
+   "codigos_8bits_max": 0.64,
+   "codigos_10bits_max": 2.55
+  },
+  "srgb/17/linear": {
+   "maximo": 0.011541,
+   "p95": 0.010159,
+   "media": 0.0036204,
+   "codigos_8bits_max": 2.94,
+   "codigos_10bits_max": 11.81
+  },
+  "srgb/33/codificada": {
+   "maximo": 0.001061,
+   "p95": 0.000412,
+   "media": 0.0001174,
+   "codigos_8bits_max": 0.27,
+   "codigos_10bits_max": 1.09
+  },
+  "srgb/33/linear": {
+   "maximo": 0.007968,
+   "p95": 0.006262,
+   "media": 0.0017082,
+   "codigos_8bits_max": 2.03,
+   "codigos_10bits_max": 8.15
+  },
+  "srgb/65/codificada": {
+   "maximo": 0.000308,
+   "p95": 0.000106,
+   "media": 3.01e-05,
+   "codigos_8bits_max": 0.08,
+   "codigos_10bits_max": 0.31
+  },
+  "srgb/65/linear": {
+   "maximo": 0.004582,
+   "p95": 0.003525,
+   "media": 0.0007165,
+   "codigos_8bits_max": 1.17,
+   "codigos_10bits_max": 4.69
+  },
+  "rec709-bt1886/17/codificada": {
+   "maximo": 0.006253,
+   "p95": 0.002147,
+   "media": 0.0006204,
+   "codigos_8bits_max": 1.59,
+   "codigos_10bits_max": 6.4
+  },
+  "rec709-bt1886/17/linear": {
+   "maximo": 0.010932,
+   "p95": 0.009879,
+   "media": 0.0035403,
+   "codigos_8bits_max": 2.79,
+   "codigos_10bits_max": 11.18
+  },
+  "rec709-bt1886/33/codificada": {
+   "maximo": 0.002355,
+   "p95": 0.000545,
+   "media": 0.0001537,
+   "codigos_8bits_max": 0.6,
+   "codigos_10bits_max": 2.41
+  },
+  "rec709-bt1886/33/linear": {
+   "maximo": 0.00791,
+   "p95": 0.006527,
+   "media": 0.0017941,
+   "codigos_8bits_max": 2.02,
+   "codigos_10bits_max": 8.09
+  },
+  "rec709-bt1886/65/codificada": {
+   "maximo": 0.001065,
+   "p95": 0.000131,
+   "media": 3.83e-05,
+   "codigos_8bits_max": 0.27,
+   "codigos_10bits_max": 1.09
+  },
+  "rec709-bt1886/65/linear": {
+   "maximo": 0.005724,
+   "p95": 0.004019,
+   "media": 0.0008681,
+   "codigos_8bits_max": 1.46,
+   "codigos_10bits_max": 5.86
+  }
+ }
+}

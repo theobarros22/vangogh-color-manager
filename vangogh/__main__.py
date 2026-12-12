@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, lut as L, receita as R
+from . import __version__, espacos as E, lut as L, receita as R
 
 
 def _ler(caminho):
@@ -33,6 +33,8 @@ def main(argv=None):
     e.add_argument("-n", "--tamanho", type=int, default=33, choices=L.TAMANHOS)
     e.add_argument("--politica", default="recortar", choices=L.POLITICAS)
     e.add_argument("--interpolacao", default="tetraedrica", choices=L.INTERPOLACOES)
+    e.add_argument("--entrada", default=E.TRABALHO_V1, choices=list(E.ESPACOS), help="sinal que o consumidor entrega")
+    e.add_argument("--saida", default=E.TRABALHO_V1, choices=list(E.ESPACOS), help="sinal que o consumidor espera")
     e.add_argument("-o", "--pasta", default=".")
     vl = sub.add_parser("validar-lut", help="confere manifesto, LUT e, opcionalmente, a receita")
     vl.add_argument("manifesto")
@@ -57,7 +59,8 @@ def main(argv=None):
             return 0
         rec = R.ler(_ler(args.arquivo))
         if args.cmd == "exportar-lut":
-            nome, dados, man = L.exportar(rec, args.tamanho, args.politica, args.interpolacao)
+            nome, dados, man = L.exportar(rec, args.tamanho, args.politica, args.interpolacao,
+                                       args.entrada, args.saida)
             pasta = Path(args.pasta)
             pasta.mkdir(parents=True, exist_ok=True)
             (pasta / nome).write_bytes(dados)

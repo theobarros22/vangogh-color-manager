@@ -1,0 +1,62 @@
+{
+ "receita": "sol-de-trigo",
+ "espaco": "srgb",
+ "hash_receita": "sha256:cd2082dd7df07fa8f84b5ec5944766966e7132dbd2ea775675de7615760e3176",
+ "lut": "sol-de-trigo-r1-33-srgb.cube",
+ "hash_lut": "sha256:fb2fde65de9a26b430924cebbddabf05c4f1b1892a7c88668dd3c46ef3519d36",
+ "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+ "melt": null,
+ "pixels": 8192,
+ "interpolacao_propria_vs_formula": {
+  "maximo": 0.001062,
+  "p95": 0.000415,
+  "media": 0.0001289,
+  "niveis_rampa": 256,
+  "rampa_monotonica": true
+ },
+ "casos": {
+  "ffmpeg_direto": {
+   "contra_formula": {
+    "maximo": 0.001051,
+    "p95": 0.000406,
+    "media": 0.0001213,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   },
+   "contra_propria": {
+    "maximo": 1.5e-05,
+    "p95": 1.5e-05,
+    "media": 1.13e-05,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   }
+  },
+  "ffmpeg_via_yuv422p": {
+   "contra_formula": {
+    "maximo": 0.724599,
+    "p95": 0.437004,
+    "media": 0.2170608,
+    "niveis_rampa": 175,
+    "rampa_monotonica": true
+   }
+  },
+  "ffmpeg_via_yuv444p": {
+   "contra_formula": {
+    "maximo": 0.012076,
+    "p95": 0.007753,
+    "media": 0.0038397,
+    "niveis_rampa": 175,
+    "rampa_monotonica": true
+   }
+  },
+  "ffmpeg_via_rgb24": {
+   "contra_formula": {
+    "maximo": 0.004348,
+    "p95": 0.002203,
+    "media": 0.001434,
+    "niveis_rampa": 255,
+    "rampa_monotonica": true
+   }
+  }
+ }
+}

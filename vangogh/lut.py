@@ -13,6 +13,7 @@ import re
 from math import isfinite
 
 from . import __version__
+from . import espacos as E
 from . import receita as R
 
 ESQUEMA_MANIFESTO = "vangogh.lut-manifest/1"
@@ -26,8 +27,20 @@ class LutInvalida(ValueError):
     pass
 
 
-def gerar_grade(receita, n, politica="recortar"):
-    """Amostra a receita nos n³ vértices de [0, 1]³. Devolve (grade, recortados).
+def cadeia(receita, entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1):
+    """Função exata sinal de `entrada` -> receita no espaço de trabalho v1 -> sinal de `saida`.
+
+    Com entrada e saída iguais ao espaço de trabalho, é a própria receita (mesmos bits).
+    """
+    rec = R.validar(receita)
+    if entrada == E.TRABALHO_V1 and saida == E.TRABALHO_V1:
+        return lambda rgb: R.aplicar(rgb, rec)
+    ida, volta = E.Conversor(entrada, E.TRABALHO_V1), E.Conversor(E.TRABALHO_V1, saida)
+    return lambda rgb: volta(R.aplicar(ida(rgb), rec))
+
+
+def gerar_grade(receita, n, politica="recortar", entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1):
+    """Amostra a cadeia nos n³ vértices de [0, 1]³ do sinal de entrada. Devolve (grade, recortados).
 
     A grade é indexada [b][g][r] -> (R, G, B); na serialização R varia mais rápido.
     """
@@ -35,7 +48,7 @@ def gerar_grade(receita, n, politica="recortar"):
         raise LutInvalida(f"tamanho {n} fora de {TAMANHOS}")
     if politica not in POLITICAS:
         raise LutInvalida(f"política desconhecida {politica!r}")
-    rec = R.validar(receita)
+    f = cadeia(receita, entrada, saida)
     passos = [i / (n - 1) for i in range(n)]
     grade, recortados = [], 0
     for b in passos:
@@ -43,7 +56,7 @@ def gerar_grade(receita, n, politica="recortar"):
         for g in passos:
             linha = []
             for r in passos:
-                v = R.aplicar((r, g, b), rec)
+                v = f((r, g, b))
                 if min(v) < 0 or max(v) > 1:
                     if politica == "recusar":
                         raise LutInvalida(f"saída {v} fora de [0, 1] em {(r, g, b)}")
@@ -161,13 +174,27 @@ def sha256(dados):
     return "sha256:" + hashlib.sha256(dados).hexdigest()
 
 
-def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica"):
-    """Gera (nome_cube, bytes_cube, manifesto_dict) para uma receita v1."""
+def _dominio(nome):
+    return {"model": "rgb", **E.espaco(nome), "name": nome, "signal_range": "full"}
+
+
+def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica",
+             entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1):
+    """Gera (nome_cube, bytes_cube, manifesto_dict) para uma receita v1.
+
+    `entrada` e `saida` são nomes de `espacos.ESPACOS`. O padrão (linear-bt709 nos dois)
+    mantém os bytes da LUT de antes de P3.
+    """
     rec = R.validar(receita)
     if interpolacao not in INTERPOLACOES:
         raise LutInvalida(f"interpolação desconhecida {interpolacao!r}")
-    grade, recortados = gerar_grade(rec, n, politica)
-    nome = f"{rec['id']}-r{rec['revision']}-{n}.cube"
+    for e in (entrada, saida):
+        if not isinstance(e, str) or e not in E.ESPACOS:
+            raise LutInvalida(f"espaço {e!r} desconhecido; use um de {', '.join(E.ESPACOS)}")
+    grade, recortados = gerar_grade(rec, n, politica, entrada, saida)
+    sufixo = "" if entrada == saida == E.TRABALHO_V1 else (
+        f"-{entrada}" if entrada == saida else f"-{entrada}-para-{saida}")
+    nome = f"{rec['id']}-r{rec['revision']}-{n}{sufixo}.cube"
     dados = serializar_cube(grade, f"{rec['id']} r{rec['revision']}")
     ops = [op["op"] for op in rec["operations"] if op["enabled"]]
     manifesto = {
@@ -175,9 +202,12 @@ def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica"):
         "generator": f"vangogh {__version__}",
         "recipe": {"id": rec["id"], "revision": rec["revision"], "hash": R.hash_receita(rec),
                    "schema": rec["schema"]},
-        "domain": {"input": dict(rec["domain"]["input"]), "output": dict(rec["domain"]["output"]),
+        "domain": {"input": _dominio(entrada), "output": _dominio(saida),
+                   "working": dict(rec["domain"]["input"]),
                    "numeric_range": [0.0, 1.0],
-                   "stage": "espaço de trabalho linear, depois da conversão de entrada e antes da saída"},
+                   "stage": ("espaço de trabalho linear, depois da conversão de entrada e antes da saída"
+                             if entrada == saida == E.TRABALHO_V1 else
+                             "sinal RGB codificado de faixa total; a LUT inclui as conversões de entrada e saída")},
         "transform": {"operations": ops, "intensity": rec["intensity"],
                       "interpolation": interpolacao, "out_of_domain": politica,
                       "clipped_grid_points": recortados},

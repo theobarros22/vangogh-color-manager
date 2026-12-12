@@ -8,6 +8,12 @@ Imagine uma cerimônia filmada por duas câmeras e fotografada entre a luz da ja
 
 ![Painel experimental com comparação lado a lado, controles de exposição, contraste, saturação e histograma RGB](docs/painel.png)
 
+## Comece por aqui
+
+**[Checkpoint e prompt para o próximo agente](docs/RETOMADA.md)** · [Plano de trabalho e melhorias](docs/PLANO.md) · [Estudo técnico e validação](docs/ESTUDO.md) · [Desenho do dashboard](docs/DASHBOARD.md) · [Integrações com DaVinci Resolve, Premiere Pro, Cine Studio e Proofer Studio](docs/INTEGRACOES.md)
+
+O próximo agente começa reproduzindo os ensaios de referência (P0). A primeira entrega de implementação é definir e validar o formato da receita de cor v1 (P1).
+
 ## Experimente agora
 
 1. Baixe o [ZIP da main](https://github.com/theobarros22/vangogh-color-manager/archive/refs/heads/main.zip) e extraia a pasta.

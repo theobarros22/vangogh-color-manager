@@ -57,6 +57,8 @@ O FFprobe confirmou FFV1 e yuv444p10le em todas as 15 saídas MLT. Cada célula 
 
 O hash de todo o quadro decodificado em RGBA64 sem efeito e com identidade coincidiu com a referência. A inversão preservou 877 níveis com erro absoluto médio de 3 e pico de 3. Portanto, a contagem de níveis é necessária e insuficiente. Registrar também o desvio e os metadados. A faixa estava explícita na referência, mas não foi reportada em todas as saídas pelo FFprobe.
 
+**Atualização de 12/12/2026.** A reprodução no Windows deu os mesmos números. O desvio de 3 códigos da inversão também aparece sem o MLT, com FFmpeg 6.1.1 e 8.1.1. O conversor `scale` lê o branco de vídeo como 0,9961547, e com `zscale` o desvio cai a zero. Veja [PRECISAO.md](../benchmarks/PRECISAO.md) e o pedido RE-02. Os resultados acima não foram alterados.
+
 ## Advertências e limites
 
 - O MLT avisou que não conseguiu carregar libmltsox. Esses ensaios não processaram áudio. A causa do aviso segue em aberto.

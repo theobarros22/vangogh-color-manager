@@ -1,6 +1,6 @@
 # Arquitetura e registro de decisões
 
-[Receita v1](receita-v1.md) · [Plano](PLANO.md) · [Retomada](RETOMADA.md) · [Kdenlive](kdenlive/README.md)
+[Receita v1](receita-v1.md) · [Plano](PLANO.md) · [Retomada](RETOMADA.md) · [Kdenlive](kdenlive/README.md) · [Precisão](benchmarks/PRECISAO.md) · [Pesquisa](research/FERRAMENTAS.md)
 
 ## Estado em 12/12/2026
 
@@ -12,6 +12,8 @@
 | Correspondência de cores | **Experimental**: ajuste global e um setor por mínimos quadrados | [vangogh/ajuste.py](../vangogh/ajuste.py) |
 | CLI | **Implementado**: `validar`, `migrar`, `hash`, `aplicar` | [vangogh/\_\_main\_\_.py](../vangogh/__main__.py) |
 | Dashboard | **Protótipo**: abre e salva v1, migra preview/0, recusa o que não representa | [dashboard/](../dashboard/) |
+| Modelos de precisão | **Implementado**: quantização 8 a 16 bits, faixa total e limitada, Y'CbCr BT.601/709/2020, float32/float16 e buffers inteiros simulados | [vangogh/precisao.py](../vangogh/precisao.py), [PRECISAO.md](benchmarks/PRECISAO.md) |
+| Funções de transferência | **Parcial**: só sRGB, usada nos ensaios; fora do contrato v1 | [vangogh/transferencia.py](../vangogh/transferencia.py) |
 | Gerenciamento de espaços de cor | Pendente (P3). v1 aceita só RGB linear BT.709 D65 | — |
 | Motor de LUTs e manifesto | Pendente (P3). Só o gerador de teste em `piloto.py` | — |
 | Leitura de mídia, lote, máscaras, temporal, GPU, integrações | Pendentes (P4 a P8) | — |
@@ -38,7 +40,7 @@ O núcleo não importa interface, FFmpeg, MLT, Qt ou OCIO. FFmpeg aparece só no
 
 Os [ensaios do Kdenlive](kdenlive/ENSAIOS.md) mostraram 220 níveis distintos de Y no caminho padrão do MLT, 256 em RGBA e 877 em RGBA64 para uma rampa de 877 códigos, com o arquivo final sempre em 10 bits. O formato do arquivo não diz qual precisão o quadro teve no meio do caminho. Por isso o VanGogh separa quatro grandezas e nunca infere uma da outra.
 
-1. **Precisão de cálculo.** Sempre float64 na referência Python. Nenhuma operação arredonda ou limita.
+1. **Precisão de cálculo.** float64 na referência Python; float32 como formato de processamento ([D10](benchmarks/PRECISAO.md#decisão)). Nenhuma operação arredonda ou limita, e os intermediários mantêm margem fora de [0, 1].
 2. **Domínio numérico.** Declarado na receita (v1: RGB linear BT.709 D65). Valores fora de [0, 1] são preservados. O recorte é decisão da saída.
 3. **Precisão de transporte.** Formato interno de cada consumidor (por exemplo `mlt_image_format`). Vai para o relatório do consumidor de P3, separado do manifesto.
 4. **Formato de entrega.** Codec, `pix_fmt`, faixa e matriz do arquivo. Também no relatório do consumidor.
@@ -58,7 +60,24 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D7 | Painel recusa receita que não representa sem perda | Controle deslizante arredonda ao passo e limita à faixa. Estado guarda o valor exato | Aproximar silenciosamente ao controle mais próximo |
 | D8 | OCIO como referência externa opcional, fora do núcleo | BSD-3, compatível com Apache 2.0. Erro máximo 1,7e-5 nas 29 cores (float32 do OCIO, entrada até 2,0) | Dependência obrigatória |
 | D9 | Base desta branch na PR 2 (Kdenlive) | O plano e as diretrizes de precisão dependem dela. Se a PR 2 entrar na main antes, o diff desta PR fica só com o trabalho novo | Duplicar os documentos do Kdenlive |
+| D10 | float32 para processar e float64 como referência de teste | Mesmos níveis de rampa em entregas de 8 a 16 bits; 2,3× a 2,9× mais rápido e metade da memória em NumPy ([PRECISAO.md](benchmarks/PRECISAO.md)) | float16, que perde até 34% dos níveis em 16 bits; buffers inteiros, que recortam a margem |
+| D11 | Validar consumidores sempre com um caso não simétrico, além da identidade | A identidade esconde o branco 0,99615 do swscale; a inversão o expõe como +3 códigos ([RE-02](research/PENDENCIAS-ENGENHARIA-REVERSA.md)) | Aprovar um destino só com a LUT identidade |
+| D12 | Ghidra e REA só na pesquisa, com hipóteses confirmadas por teste próprio | Pseudocódigo é reconstrução; o produto não pode depender de ferramenta nem de código de terceiros ([FERRAMENTAS.md](research/FERRAMENTAS.md)) | Portar pseudocódigo para o motor |
 
 ## Benchmark de referência
 
 Aplicação da receita Sol de trigo, Python puro, 200 mil cores, mediana de 5 execuções, Xeon 2,1 GHz em contêiner de 4 vCPU: 0,803 s, cerca de 249 mil cores por segundo. Um quadro 1080p levaria cerca de 8 s. É uma linha de base para medir ganho de vetorização ou de implementação nativa em P4, não um alvo de produto.
+
+## Organização do repositório
+
+| Pasta | Papel |
+|---|---|
+| `vangogh/` | Produto: núcleo sem dependências |
+| `dashboard/` | Protótipo de interface |
+| `test_*.py` na raiz | Testes do contrato e do motor, anteriores a esta organização |
+| `tests/color_spaces`, `tests/precision`, `tests/interoperability` | Testes novos por área. Novas áreas (`lut`, `regression`) só quando houver o primeiro teste |
+| `vetores/`, `examples/` | Dados de conformidade compartilhados por Python e JavaScript |
+| `research/experiments`, `research/benchmarks`, `research/findings` | Pesquisa executável e resultados registrados |
+| `docs/benchmarks`, `docs/research`, `docs/kdenlive` | Leitura e decisões a partir dos resultados |
+
+Os testes antigos continuam na raiz para não quebrar comandos e links existentes. `python -m unittest` encontra os dois grupos.

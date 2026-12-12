@@ -12,7 +12,7 @@ Imagine uma cerimônia filmada por duas câmeras e fotografada entre a luz da ja
 
 **[Checkpoint e prompt para o próximo agente](docs/RETOMADA.md)** · [Plano de trabalho e melhorias](docs/PLANO.md) · [Estudo técnico e validação](docs/ESTUDO.md) · [Desenho do dashboard](docs/DASHBOARD.md) · [Integrações com DaVinci Resolve, Premiere Pro, Cine Studio e Proofer Studio](docs/INTEGRACOES.md)
 
-P0, P1 e a primeira parte de P2 estão implementados: a [receita de cor v1](docs/receita-v1.md) tem leitor estrito, forma canônica com hash, migração do formato antigo do painel e vetores de referência. O motor saiu dos experimentos para o pacote `vangogh/`. Veja a [arquitetura e as decisões](docs/ARQUITETURA.md) e as [evidências de P0](docs/evidencias/P0.md). O próximo marco fecha P2 (ajuste com veredito e revisões) e abre P3, LUT com manifesto.
+P0, P1 e a primeira parte de P2 estão implementados: a [receita de cor v1](docs/receita-v1.md) tem leitor estrito, forma canônica com hash, migração do formato antigo do painel e vetores de referência. O motor saiu dos experimentos para o pacote `vangogh/`. Veja a [arquitetura e as decisões](docs/ARQUITETURA.md) e as [evidências de P0](docs/evidencias/P0.md). A [linha de base de precisão](docs/benchmarks/PRECISAO.md) adotou float32 para processar, explicou os níveis medidos no Kdenlive e isolou o desvio da LUT inversora no conversor do FFmpeg. Pedidos ao agente de engenharia reversa ficam em [docs/research](docs/research/PENDENCIAS-ENGENHARIA-REVERSA.md). O próximo marco fecha P2 (ajuste com veredito e revisões) e abre P3, LUT com manifesto.
 
 **[Estudo do Kdenlive 26.08.3](docs/kdenlive/README.md)** · [Ensaios com LUT e rampa de 10 bits](docs/kdenlive/ENSAIOS.md) · [Diretrizes para o próximo agente](docs/kdenlive/DIRETRIZES.md)
 
@@ -30,10 +30,11 @@ A prévia é local e usa uma cena sintética. O código JavaScript calcula as co
 Python 3.10 ou mais recente, sem pacotes adicionais. `piloto.py` também requer FFmpeg com o filtro `lut3d` no PATH. Os testes do painel usam Node 18 ou mais recente.
 
 ```sh
-python -m unittest -v          # 36 testes; o de paridade com OpenColorIO é pulado sem `pip install opencolorio`
+python -m unittest -v          # 57 testes; o de paridade com OpenColorIO é pulado sem `pip install opencolorio`
 node --test dashboard/receita.test.js
 python setores.py
 python piloto.py
+python -B research/benchmarks/precisao.py     # linha de base de precisão; NumPy opcional
 
 python -m vangogh validar examples/wheat.json
 python -m vangogh aplicar examples/wheat.json 0.18 0.18 0.18 1 0 0

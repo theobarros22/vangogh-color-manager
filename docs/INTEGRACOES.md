@@ -12,7 +12,7 @@ Nenhum plugin foi implementado ou instalado. O objetivo é manter o núcleo inde
 | Painel de fluxo | Identificar contexto, selecionar a receita, preparar lote e apresentar a revisão | API do aplicativo não expor os itens ou parâmetros necessários |
 | Efeito de imagem | Processar o quadro com controles persistentes e opção de desativar | Formatos de pixels, precisão, desempenho, render em segundo plano e compatibilidade de versões |
 
-Uma LUT 3D não representa máscaras espaciais, decisões temporais ou o histórico editável da pilha. Guardar o JSON junto do artefato e registrar perdas. Quando faltar uma capacidade na API, oferecer intercâmbio manual documentado.
+A [receita v1](receita-v1.md) é o ponto de partida do intercâmbio. O manifesto de LUT de P3 vai referenciar o hash canônico da receita. Uma LUT 3D não representa máscaras espaciais, decisões temporais ou o histórico editável da pilha. Guardar o JSON junto do artefato e registrar perdas. Quando faltar uma capacidade na API, oferecer intercâmbio manual documentado.
 
 ## Kdenlive
 

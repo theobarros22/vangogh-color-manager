@@ -1,0 +1,155 @@
+{
+ "descricao": "Documentos que todo leitor de receita v1 deve recusar. 'campo' é um trecho esperado na mensagem.",
+ "casos": [
+  {
+   "caso": "versão futura",
+   "campo": "$.schema",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/2\"}"
+  },
+  {
+   "caso": "esquema estranho",
+   "campo": "$.schema",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"outro/1\"}"
+  },
+  {
+   "caso": "preview sem migração explícita",
+   "campo": "$.schema",
+   "texto": "{\"schema\":\"vangogh.preview/0\",\"domain\":\"linear-srgb\",\"pivot\":0.18,\"ev\":0,\"contrast\":1,\"saturation\":1}"
+  },
+  {
+   "caso": "sem schema",
+   "campo": "$.schema",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1}"
+  },
+  {
+   "caso": "operação desconhecida",
+   "campo": "$.operations[3].op",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}, {\"op\": \"hue_shift\", \"degrees\": 10}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "parâmetro ausente",
+   "campo": "$.operations[1].ev",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "parâmetro extra",
+   "campo": "$.operations[1].pivot",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\", \"pivot\": 0.18}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "operação repetida",
+   "campo": "$.operations[3].op",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}, {\"op\": \"exposure\", \"ev\": 0.1}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "operações como objeto",
+   "campo": "$.operations",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": {\"exposure\": {\"ev\": 0}}, \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "NaN no JSON",
+   "campo": "NaN",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": NaN, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "Infinity no JSON",
+   "campo": "Infinity",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": Infinity, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "número enorme vira infinito",
+   "campo": "$.operations[1].ev",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": 1e999, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "texto no lugar de número",
+   "campo": "$.operations[1].ev",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": \"-0.45\", \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "booleano no lugar de número",
+   "campo": "$.operations[2].amount",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": true, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "saturação negativa",
+   "campo": "$.operations[2].amount",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": -0.1, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "contraste zero",
+   "campo": "$.operations[0].power",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 0}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "pivô zero",
+   "campo": "$.operations[0].pivot",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "intensidade acima de 1",
+   "campo": "$.intensity",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.5, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "domínio não suportado",
+   "campo": "$.domain.input.transfer",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"srgb\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "domínio sem saída",
+   "campo": "$.domain",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "campo raiz desconhecido",
+   "campo": "$.image",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\", \"image\": \"foto.jpg\"}"
+  },
+  {
+   "caso": "revisão zero",
+   "campo": "$.revision",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 0, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "revisão fracionária",
+   "campo": "$.revision",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1.5, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "id com maiúsculas",
+   "campo": "$.id",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"Sol de Trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "nome vazio",
+   "campo": "$.name",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"  \", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "caminho absoluto na proveniência",
+   "campo": "$.provenance.generator",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"C:\\\\\\\\Users\\\\\\\\x\\\\\\\\vangogh.exe\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "enabled não booleano",
+   "campo": "$.operations[0].enabled",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": \"sim\", \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "chave duplicada",
+   "campo": "duplicada",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"revision\": 2, \"schema\": \"vangogh.recipe/1\"}"
+  },
+  {
+   "caso": "JSON truncado",
+   "campo": "JSON",
+   "texto": "{\"domain\": {\"input\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}, \"output\": {\"model\": \"rgb\", \"primaries\": \"bt709\", \"transfer\": \"linear\", \"white\": \"d65\"}}, \"id\": \"sol-de-trigo\", \"intensity\": 1.0, \"name\": \"Sol de trigo\", \"operations\": [{\"enabled\": true, \"op\": \"contrast\", \"pivot\": 0.18, \"power\": 1.12}, {\"enabled\": true, \"ev\": -0.45, \"op\": \"exposure\"}, {\"amount\": 0.97, \"enabled\": true, \"op\": \"saturation\"}], \"provenance\": {\"generator\": \"vangogh 0.1.0\"}, \"revision\": 1, \"schema\": \"vangogh.recip"
+  },
+  {
+   "caso": "raiz não é objeto",
+   "campo": "$",
+   "texto": "[1,2,3]"
+  }
+ ]
+}

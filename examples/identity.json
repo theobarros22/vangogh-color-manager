@@ -1,0 +1,22 @@
+{
+  "domain": {
+    "input": {
+      "model": "rgb",
+      "primaries": "bt709",
+      "transfer": "linear",
+      "white": "d65"
+    },
+    "output": {
+      "model": "rgb",
+      "primaries": "bt709",
+      "transfer": "linear",
+      "white": "d65"
+    }
+  },
+  "id": "identidade",
+  "intensity": 1.0,
+  "name": "Identidade",
+  "operations": [],
+  "revision": 1,
+  "schema": "vangogh.recipe/1"
+}

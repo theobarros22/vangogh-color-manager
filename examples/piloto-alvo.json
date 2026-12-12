@@ -1,0 +1,42 @@
+{
+  "domain": {
+    "input": {
+      "model": "rgb",
+      "primaries": "bt709",
+      "transfer": "linear",
+      "white": "d65"
+    },
+    "output": {
+      "model": "rgb",
+      "primaries": "bt709",
+      "transfer": "linear",
+      "white": "d65"
+    }
+  },
+  "id": "piloto-alvo",
+  "intensity": 1.0,
+  "name": "Alvo sintético do piloto",
+  "operations": [
+    {
+      "enabled": true,
+      "op": "contrast",
+      "pivot": 0.18,
+      "power": 1.12
+    },
+    {
+      "enabled": true,
+      "ev": -0.45,
+      "op": "exposure"
+    },
+    {
+      "amount": 0.78,
+      "enabled": true,
+      "op": "saturation"
+    }
+  ],
+  "provenance": {
+    "generator": "vangogh 0.1.0"
+  },
+  "revision": 1,
+  "schema": "vangogh.recipe/1"
+}

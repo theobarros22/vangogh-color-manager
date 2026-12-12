@@ -1,0 +1,122 @@
+{
+ "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+ "branco_float": {
+  "scale": 0.9961547255516052,
+  "zscale": 0.9999999403953552
+ },
+ "casos": {
+  "scale/rgb24/id": {
+   "niveis": 256,
+   "pico": 2,
+   "media": 0.8347,
+   "desvio_min": -2,
+   "desvio_max": 2
+  },
+  "scale/rgb24/inv": {
+   "niveis": 232,
+   "pico": 5,
+   "media": 2.6956,
+   "desvio_min": -5,
+   "desvio_max": 2
+  },
+  "scale/rgba64le/id": {
+   "niveis": 877,
+   "pico": 0,
+   "media": 0.0,
+   "desvio_min": 0,
+   "desvio_max": 0
+  },
+  "scale/rgba64le/inv": {
+   "niveis": 877,
+   "pico": 3,
+   "media": 3.0,
+   "desvio_min": 3,
+   "desvio_max": 3
+  },
+  "scale/gbrp16le/id": {
+   "niveis": 877,
+   "pico": 0,
+   "media": 0.0,
+   "desvio_min": 0,
+   "desvio_max": 0
+  },
+  "scale/gbrp16le/inv": {
+   "niveis": 877,
+   "pico": 3,
+   "media": 3.0,
+   "desvio_min": 3,
+   "desvio_max": 3
+  },
+  "scale/gbrpf32le/id": {
+   "niveis": 877,
+   "pico": 0,
+   "media": 0.0,
+   "desvio_min": 0,
+   "desvio_max": 0
+  },
+  "scale/gbrpf32le/inv": {
+   "niveis": 877,
+   "pico": 3,
+   "media": 3.0,
+   "desvio_min": 3,
+   "desvio_max": 3
+  },
+  "zscale/rgb24/id": {
+   "niveis": 256,
+   "pico": 5,
+   "media": 1.7788,
+   "desvio_min": -1,
+   "desvio_max": 5
+  },
+  "zscale/rgb24/inv": {
+   "niveis": 232,
+   "pico": 8,
+   "media": 4.2292,
+   "desvio_min": -8,
+   "desvio_max": 1
+  },
+  "zscale/rgba64le/id": {
+   "niveis": 760,
+   "pico": 1,
+   "media": 0.4196,
+   "desvio_min": -1,
+   "desvio_max": 0
+  },
+  "zscale/rgba64le/inv": {
+   "niveis": 759,
+   "pico": 1,
+   "media": 0.4139,
+   "desvio_min": 0,
+   "desvio_max": 1
+  },
+  "zscale/gbrp16le/id": {
+   "niveis": 877,
+   "pico": 0,
+   "media": 0.0,
+   "desvio_min": 0,
+   "desvio_max": 0
+  },
+  "zscale/gbrp16le/inv": {
+   "niveis": 877,
+   "pico": 0,
+   "media": 0.0,
+   "desvio_min": 0,
+   "desvio_max": 0
+  },
+  "zscale/gbrpf32le/id": {
+   "niveis": 877,
+   "pico": 0,
+   "media": 0.0,
+   "desvio_min": 0,
+   "desvio_max": 0
+  },
+  "zscale/gbrpf32le/inv": {
+   "niveis": 877,
+   "pico": 0,
+   "media": 0.0,
+   "desvio_min": 0,
+   "desvio_max": 0
+  }
+ },
+ "ambiente": "Windows 11, ffmpeg.exe da distribuição Kdenlive 26.08.3 standalone (SHA-256 b3fae0f4...dcce)"
+}

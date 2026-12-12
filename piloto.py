@@ -2,8 +2,6 @@
 """Ajuste de uma transformação RGB sintética, com validação independente e teste de LUTs."""
 from pathlib import Path
 from itertools import product
-from statistics import linear_regression
-from math import log2, sqrt, ceil, isfinite
 import json
 import random
 import shutil
@@ -11,55 +9,10 @@ import struct
 import subprocess
 import tempfile
 
-NEUTRO = (0., 1., 1.)
-CINZA = 0.18
-LIMITE = 0.002
-PESOS = (0.2126, 0.7152, 0.0722)
-
-
-def luma(rgb):
-    return sum(c*w for c, w in zip(rgb, PESOS))
-
-
-def aplicar(rgb, receita):
-    ev, contraste, sat = receita
-    t = [CINZA * 2**ev * (x/CINZA)**contraste for x in rgb]
-    y = luma(t)
-    return tuple(y + sat*(x-y) for x in t)
-
-
-def ajustar(carta):
-    # Cinzas identificam ganho e expoente. As diferenças para o neutro
-    # identificam a saturação por mínimos quadrados, sem pesos treinados.
-    xy = [(log2(r[0]/CINZA), log2(luma(v)/CINZA)) for r, v in carta
-          if max(r)==min(r) and r[0]>0 and luma(v)>0]
-    if len(set(x for x,y in xy)) < 2:
-        raise ValueError("Cinzas insuficientes")
-    contraste, ev = linear_regression(*zip(*xy))
-    num = den = 0.
-    for r, v in carta:
-        base = aplicar(r, (ev, contraste, 1.))
-        y = luma(base)
-        for a,b in zip(base,v):
-            num += (a-y)*(b-y)
-            den += (a-y)**2
-    if den < 1e-9:
-        raise ValueError("Amostra sem diversidade cromática")
-    return ev, contraste, num/den
-
-
-def medir(real, ref):
-    erros = []
-    for x, y in zip(real, ref, strict=True):
-        if len(x) != 3 or len(y) != 3 or not all(map(isfinite, (*x, *y))):
-            raise ValueError('Esperadas duas cores RGB finitas')
-        erros.append(max(abs(a-b) for a,b in zip(x,y)))
-    erros.sort()
-    if not erros or not all(map(isfinite, erros)):
-        raise ValueError("Medição inválida")
-    n = len(erros)
-    return dict(n=n, rmse_pior_canal=sqrt(sum(e*e for e in erros)/n),
-                p95=erros[ceil(.95*n)-1], maximo=max(erros))
+from vangogh.motor import PESOS_BT709 as PESOS, PIVO_PADRAO as CINZA, luma
+from vangogh.motor import aplicar_global as aplicar
+from vangogh.ajuste import NEUTRO, ajustar_global as ajustar
+from vangogh.medicao import LIMITE_PILOTO as LIMITE, medir
 
 
 def avaliar(transformacao, pontos):

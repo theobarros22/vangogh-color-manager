@@ -40,7 +40,7 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
 </style>
 <header>
  <div class="row"><strong>VanGogh</strong><small>Color Manager</small></div>
- <div class="row"><span class="muted">Protótipo local · sRGB</span><button class="primary" id="save">Baixar receita ↓</button></div>
+ <div class="row"><span class="muted">Protótipo local · sRGB</span><button id="open">Abrir receita</button><input type="file" id="file" accept=".json,application/json" hidden><button class="primary" id="save">Baixar receita ↓</button></div>
 </header>
 <main>
  <section aria-labelledby="scene">
@@ -70,9 +70,10 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
    <canvas id="hist" width="512" height="175" role="img" aria-label="Distribuição RGB da imagem ajustada"></canvas>
    <p class="muted" id="clip"></p>
   </div>
-  <p class="group muted">A prévia usa RGB linear e volta a sRGB para exibição. A receita contém os ajustes, sem a imagem.</p>
+  <p class="group muted">A prévia usa RGB linear e volta a sRGB para exibição. A receita v1 contém os ajustes, sem a imagem. Arquivos vangogh.preview/0 são migrados ao abrir.</p>
   <p role="status" id="status"></p>
  </aside>
 </main>
+<script src="receita.js"></script>
 <script src="studio.js"></script>
 </html>

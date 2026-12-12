@@ -1,39 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Extensão independente. Seleciona um setor dominante usando só a carta de ajuste."""
-from piloto import aplicar, ajustar, medir, LIMITE
+from vangogh.ajuste import ajustar_global as ajustar, prever_setor as prever, selecionar_modelo
+from vangogh.medicao import LIMITE_PILOTO as LIMITE, medir
+from vangogh.motor import aplicar_global as aplicar
 from itertools import product
 from random import Random
 import json
 
-def margem(rgb,i):
-    return max(0.,rgb[i]-max(rgb[(i+1)%3],rgb[(i+2)%3]))
-
-def modificar(rgb,i,k):
-    return tuple(c-k*margem(rgb,i) if j==i else c for j,c in enumerate(rgb))
-
-def candidato(carta,i):
-    # Para saturação positiva, a ordem dos canais é mantida pelo ajuste global.
-    # Estimamos os controles globais nas regiões não atingidas pelo setor candidato.
-    rec=ajustar([(x,y) for x,y in carta if margem(x,i)==0])
-    antes=[(aplicar(x,rec),y) for x,y in carta]
-    den=sum(margem(a,i)**2 for a,_ in antes)
-    if den<1e-9: raise ValueError("Canal sem amostras")
-    k=sum(margem(a,i)*(a[i]-b[i]) for a,b in antes)/den
-    k=min(1,max(0,k))
-    return rec,i,k
-
-def prever(x,modelo):
-    rec,i,k=modelo
-    return modificar(aplicar(x,rec),i,k)
-
 def ensaio(alvo):
     carta=[(x,alvo(x)) for x in product((0.,.06,.18,.45,.8,1.),repeat=3)]
-    simples=ajustar(carta),0,0
-    def custo(modelo):
-        return medir([prever(x,modelo) for x,y in carta],[y for x,y in carta])["maximo"]
-    modelo=simples
-    if custo(simples)>LIMITE:
-        modelo=min([simples]+[candidato(carta,i) for i in range(3)],key=custo)
+    modelo,simples=selecionar_modelo(carta,LIMITE)
     # Uma nova semente evita usar as amostras do ensaio anterior para selecionar o modelo.
     rng=Random(7004)
     pts=[tuple(rng.random() for _ in range(3)) for _ in range(4096)]

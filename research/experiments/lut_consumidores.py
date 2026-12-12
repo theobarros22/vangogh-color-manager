@@ -103,6 +103,14 @@ def main():
                         "-frames:v", "1", "ff.png"], cwd=p, env=env, check=True, timeout=60)
         ff = decodificar(ffmpeg, str(p / "ff.png"), env)
         res["casos"]["ffmpeg_direto"] = dict(contra_formula=medir(ff, formula), contra_propria=medir(ff, propria))
+        # Controles sem MLT: o mesmo quadro passa por um formato intermediário antes da LUT.
+        # Servem para separar o efeito do formato (profundidade, subamostragem) do efeito do MLT.
+        for caso, fmt in (("ffmpeg_via_yuv422p", "yuv422p"), ("ffmpeg_via_yuv444p", "yuv444p"),
+                          ("ffmpeg_via_rgb24", "rgb24")):
+            subprocess.run([ffmpeg, "-v", "error", "-y", "-i", "src.png", "-vf",
+                            f"format={fmt},format=gbrp16le,lut3d=file=vg.cube:interp=tetrahedral,format=rgb48be",
+                            "-frames:v", "1", f"{caso}.png"], cwd=p, env=env, check=True, timeout=60)
+            res["casos"][caso] = dict(contra_formula=medir(decodificar(ffmpeg, str(p / f"{caso}.png"), env), formula))
         if melt:
             res["melt"] = subprocess.run([melt, "-version"], env=env, capture_output=True, timeout=30).stdout.decode(
                 "utf8", "replace").splitlines()[0]

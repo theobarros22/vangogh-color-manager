@@ -1,0 +1,113 @@
+{
+ "receita": "sol-de-trigo",
+ "hash_receita": "sha256:cd2082dd7df07fa8f84b5ec5944766966e7132dbd2ea775675de7615760e3176",
+ "lut": "sol-de-trigo-r1-33.cube",
+ "hash_lut": "sha256:f8750c4bebab8ebb6746c9af0fbda8eaf3904d33d99878b6f2608705b108eb89",
+ "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+ "melt": "melt.exe 7.43.0",
+ "pixels": 8192,
+ "ambiente": "Windows, distribuição Kdenlive 26.08.3 standalone (SHA-256 a25427b1...), commit 11c34be; controles via_* rodados à parte com as mesmas funções do script",
+ "interpolacao_propria_vs_formula": {
+  "maximo": 0.000771,
+  "p95": 0.000524,
+  "media": 9.15e-05,
+  "niveis_rampa": 256,
+  "rampa_monotonica": true
+ },
+ "casos": {
+  "ffmpeg_direto": {
+   "contra_formula": {
+    "maximo": 0.000765,
+    "p95": 0.000521,
+    "media": 8.41e-05,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   },
+   "contra_propria": {
+    "maximo": 1.5e-05,
+    "p95": 1.5e-05,
+    "media": 1.13e-05,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   }
+  },
+  "ffmpeg_via_yuv422p": {
+   "contra_formula": {
+    "maximo": 0.66474,
+    "p95": 0.420771,
+    "media": 0.2101879,
+    "niveis_rampa": 175,
+    "rampa_monotonica": true
+   }
+  },
+  "ffmpeg_via_yuv444p": {
+   "contra_formula": {
+    "maximo": 0.01124,
+    "p95": 0.00736,
+    "media": 0.0037301,
+    "niveis_rampa": 175,
+    "rampa_monotonica": true
+   }
+  },
+  "ffmpeg_via_rgb24": {
+   "contra_formula": {
+    "maximo": 0.004068,
+    "p95": 0.002072,
+    "media": 0.0013704,
+    "niveis_rampa": 255,
+    "rampa_monotonica": true
+   }
+  },
+  "mlt_padrao": {
+   "contra_formula": {
+    "maximo": 0.686438,
+    "p95": 0.461436,
+    "media": 0.2359552,
+    "niveis_rampa": 173,
+    "rampa_monotonica": true
+   },
+   "contra_ffmpeg": {
+    "maximo": 0.686458,
+    "p95": 0.461448,
+    "media": 0.2359285,
+    "niveis_rampa": 173,
+    "rampa_monotonica": true
+   },
+   "sha256": "7fd78c67b8da1cbabad5533d61056082192a78c7545f5386ac18f6c39cbb5f4f"
+  },
+  "mlt_rgba": {
+   "contra_formula": {
+    "maximo": 0.136562,
+    "p95": 0.093815,
+    "media": 0.0421695,
+    "niveis_rampa": 230,
+    "rampa_monotonica": false
+   },
+   "contra_ffmpeg": {
+    "maximo": 0.136553,
+    "p95": 0.093812,
+    "media": 0.0421771,
+    "niveis_rampa": 230,
+    "rampa_monotonica": false
+   },
+   "sha256": "dd3ff7d354c6b914fe7dfa179d4d35129d6e3c75f519e874d6781b05d3c2e7ed"
+  },
+  "mlt_rgba64": {
+   "contra_formula": {
+    "maximo": 0.000765,
+    "p95": 0.000521,
+    "media": 8.41e-05,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   },
+   "contra_ffmpeg": {
+    "maximo": 1.5e-05,
+    "p95": 0.0,
+    "media": 0.0,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   },
+   "sha256": "b8aac2bab724790e9adcaab5792c5f78793c8a2391e52655bef7e2e3fa782703"
+  }
+ }
+}

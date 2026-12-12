@@ -38,3 +38,12 @@ Formato: tecnologia, problema, comportamento esperado, evidência, pergunta, imp
 - **Evidência local.** Em [PRECISAO.md](../benchmarks/PRECISAO.md), guardar etapas em float16 perde níveis em entrega de 12 e 16 bits (2.501 de 2.993 e 2.694 de 4.096 na receita Sol de trigo).
 - **Pergunta.** As etapas de correção e visual usam float16, float32 ou outro formato? A carta em meia precisão é só transporte ou também cálculo?
 - **Impacto.** Calibra a comparação futura com a referência e a escolha float32 do VanGogh. **Prioridade.** Baixa. **Estado.** Aberto.
+
+## RE-05 · LUT no MLT em `rgba` erra 0,137 e inverte a rampa
+
+- **Tecnologia.** MLT 7.43.0 (Kdenlive 26.08.3, Windows), `avformat` producer com PNG RGB 16 bits, `avfilter.lut3d`, consumer `avformat` em rgb48be.
+- **Problema.** Com `mlt_image_format=rgba`, a LUT Sol de trigo 33³ erra até 0,137 (p95 0,094) e a rampa neutra perde a monotonicidade (230 níveis).
+- **Esperado.** RGB de 8 bits deveria errar perto de 0,004 e manter a rampa monotônica, como o controle `format=rgb24` sem MLT.
+- **Evidência.** [LUT.md](../benchmarks/LUT.md) e [findings Windows](../../research/findings/lut-consumidores-ffmpeg8.1.1-mlt7.43-windows.json), hash da saída `dd3ff7d3…e7ed`. O caminho padrão já é explicado por 4:2:2 de 8 bits (controle sem MLT: 0,665 contra 0,686). O rgba64 bate com o FFmpeg (p95 0).
+- **Pergunta.** Que conversões o MLT insere em `rgba` entre o producer, o filtro `avfilter.lut3d` e o consumer (formato negociado com o grafo do libavfilter, passagem por YUV, faixa assumida, alfa pré-multiplicado)? Por que a ordem dos níveis se inverte?
+- **Impacto.** Decide se o manifesto só aceita rgba64 no MLT (estado atual) ou se rgba pode ser liberado com uma correção. **Prioridade.** Média. **Estado.** Aberto.

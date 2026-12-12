@@ -49,9 +49,9 @@ As fases são propostas. Os scripts em Python e o painel atual são experimentos
 |---|---|---|
 | P0 | **Concluída.** Pilotos reproduzidos no Linux. Sondas do Kdenlive reproduzidas no Windows com 0 campos diferentes da referência | [evidencias/P0.md](evidencias/P0.md) |
 | P1 | **Concluída.** Receita v1, leitor estrito, hash canônico, migração de preview/0, identidade, Sol de trigo, alvo do piloto, 30 recusas compartilhadas com o painel | [receita-v1.md](receita-v1.md), [test_receita.py](../test_receita.py) |
-| P2 | **Parcial.** Motor, medição e ajuste extraídos para `vangogh/` sem mudar resultados. Referência independente por fórmula fechada e OCIO opcional. Ordem não comutativa e intensidade testadas. Falta API de ajuste com veredito fora dos scripts, separação item/visual/saída e desfazer por revisão | [ARQUITETURA.md](ARQUITETURA.md), [test_motor.py](../test_motor.py) |
+| P2 | **Concluída.** Motor, medição e ajuste em `vangogh/` sem mudar resultados históricos. `propor_receita` devolve receita v1, ajuste, validação disjunta e veredito. `vangogh/pilha.py` separa item, visual e exceção, com revisões, desfazer e refazer | [ARQUITETURA.md](ARQUITETURA.md), [test_ajuste_pilha.py](../tests/test_ajuste_pilha.py) |
 | P4 | **Adiantado em parte.** Painel abre e salva v1 e recusa o que não representa. Renderização do painel ainda usa fórmula própria em tabela, não o leitor v1 | [DASHBOARD.md](DASHBOARD.md) |
-| P3 | **Iniciada pela precisão.** Modelos de quantização, faixa e Y'CbCr; float32 adotado; níveis do MLT explicados; desvio da inversão isolado no swscale. Falta CUBE + manifesto | [PRECISAO.md](benchmarks/PRECISAO.md), [pendências](research/PENDENCIAS-ENGENHARIA-REVERSA.md) |
+| P3 | **Parcial.** CUBE 2/17/33/65 e manifesto `vangogh.lut-manifest/1` gerados juntos, relidos e validados, com recusa de adulteração e de aplicação dupla. Sol de trigo 33³ erra 0,000765 no FFmpeg e no MLT em rgba64; caminho padrão do MLT cai por croma 4:2:2 de 8 bits; rgba aberto como RE-05. Falta gerenciamento de espaços de cor (primárias, transferência, faixa, matriz, branco) além de RGB linear BT.709 | [LUT.md](benchmarks/LUT.md), [PRECISAO.md](benchmarks/PRECISAO.md), [pendências](research/PENDENCIAS-ENGENHARIA-REVERSA.md) |
 | P5 a P8 | Pendentes | — |
 
 ## Validação de precisão por consumidor

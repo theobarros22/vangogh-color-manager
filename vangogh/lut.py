@@ -183,6 +183,8 @@ def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica"):
                       "clipped_grid_points": recortados},
         "consumer_requirements": {
             "internal_format": "16 bits por canal ou ponto flutuante; 8 bits reduz níveis (docs/benchmarks/PRECISAO.md)",
+            "chroma": "4:4:4 antes da LUT; 4:2:2 mistura cores vizinhas e erra até 0,66 (docs/benchmarks/LUT.md)",
+            "mlt": "mlt_image_format=rgba64; o caminho padrão e o rgba falham (docs/benchmarks/LUT.md)",
             "range_conversion": "branco de vídeo deve chegar a 1,0; validar com a LUT inversora, não só com a identidade",
             "apply_once": True},
         "artifact": {"file": nome, "format": "cube", "size": n, "order": "r-fastest",

@@ -9,13 +9,14 @@
 | Motor matemático de cor | **Implementado** para contraste, exposição, saturação e intensidade em float64 | [vangogh/motor.py](../vangogh/motor.py) |
 | Receitas editáveis | **Implementado**: v1, validação, forma canônica, hash, migração de preview/0 | [vangogh/receita.py](../vangogh/receita.py), [receita-v1.md](receita-v1.md) |
 | Medição e validação de qualidade | **Implementado** para cartas sintéticas | [vangogh/medicao.py](../vangogh/medicao.py) |
-| Correspondência de cores | **Experimental**: ajuste global e um setor por mínimos quadrados | [vangogh/ajuste.py](../vangogh/ajuste.py) |
-| CLI | **Implementado**: `validar`, `migrar`, `hash`, `aplicar` | [vangogh/\_\_main\_\_.py](../vangogh/__main__.py) |
+| Correspondência de cores | **Implementado** para ajuste global com veredito (`propor_receita`, validação disjunta). Setores seguem **experimentais** | [vangogh/ajuste.py](../vangogh/ajuste.py) |
+| Pilha item/visual/exceção e revisões | **Implementado** em memória: hashes por camada, desfazer, refazer, revisão nova só quando algo muda | [vangogh/pilha.py](../vangogh/pilha.py) |
+| CLI | **Implementado**: `validar`, `migrar`, `hash`, `aplicar`, `exportar-lut`, `validar-lut` | [vangogh/\_\_main\_\_.py](../vangogh/__main__.py) |
 | Dashboard | **Protótipo**: abre e salva v1, migra preview/0, recusa o que não representa | [dashboard/](../dashboard/) |
 | Modelos de precisão | **Implementado**: quantização 8 a 16 bits, faixa total e limitada, Y'CbCr BT.601/709/2020, float32/float16 e buffers inteiros simulados | [vangogh/precisao.py](../vangogh/precisao.py), [PRECISAO.md](benchmarks/PRECISAO.md) |
 | Funções de transferência | **Parcial**: só sRGB, usada nos ensaios; fora do contrato v1 | [vangogh/transferencia.py](../vangogh/transferencia.py) |
 | Gerenciamento de espaços de cor | Pendente (P3). v1 aceita só RGB linear BT.709 D65 | — |
-| Motor de LUTs e manifesto | Pendente (P3). Só o gerador de teste em `piloto.py` | — |
+| Motor de LUTs e manifesto | **Implementado**: CUBE 3D, interpolação tetraédrica e trilinear própria, manifesto com hashes, requisitos do consumidor e cadeia contra aplicação dupla. Comprovado no FFmpeg e no MLT em rgba64 | [vangogh/lut.py](../vangogh/lut.py), [LUT.md](benchmarks/LUT.md) |
 | Leitura de mídia, lote, máscaras, temporal, GPU, integrações | Pendentes (P4 a P8) | — |
 
 ```mermaid
@@ -63,6 +64,8 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D10 | float32 para processar e float64 como referência de teste | Mesmos níveis de rampa em entregas de 8 a 16 bits; 2,3× a 2,9× mais rápido e metade da memória em NumPy ([PRECISAO.md](benchmarks/PRECISAO.md)) | float16, que perde até 34% dos níveis em 16 bits; buffers inteiros, que recortam a margem |
 | D11 | Validar consumidores sempre com um caso não simétrico, além da identidade | A identidade esconde o branco 0,99615 do swscale; a inversão o expõe como +3 códigos ([RE-02](research/PENDENCIAS-ENGENHARIA-REVERSA.md)) | Aprovar um destino só com a LUT identidade |
 | D12 | Ghidra e REA só na pesquisa, com hipóteses confirmadas por teste próprio | Pseudocódigo é reconstrução; o produto não pode depender de ferramenta nem de código de terceiros ([FERRAMENTAS.md](research/FERRAMENTAS.md)) | Portar pseudocódigo para o motor |
+| D13 | LUT e manifesto saem juntos; o manifesto exige 16 bits ou float, croma 4:4:4 e, no MLT, `mlt_image_format=rgba64` | rgba64 reproduz o FFmpeg (p95 0); o caminho padrão erra 0,686 por 4:2:2 de 8 bits e o rgba 0,137 sem monotonicidade ([LUT.md](benchmarks/LUT.md)) | Entregar só o `.cube` e confiar no padrão do editor |
+| D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência
 
@@ -75,7 +78,7 @@ Aplicação da receita Sol de trigo, Python puro, 200 mil cores, mediana de 5 ex
 | `vangogh/` | Produto: núcleo sem dependências |
 | `dashboard/` | Protótipo de interface |
 | `test_*.py` na raiz | Testes do contrato e do motor, anteriores a esta organização |
-| `tests/color_spaces`, `tests/precision`, `tests/interoperability` | Testes novos por área. Novas áreas (`lut`, `regression`) só quando houver o primeiro teste |
+| `tests/color_spaces`, `tests/precision`, `tests/interoperability`, `tests/lut` | Testes novos por área. `regression` ainda sem testes |
 | `vetores/`, `examples/` | Dados de conformidade compartilhados por Python e JavaScript |
 | `research/experiments`, `research/benchmarks`, `research/findings` | Pesquisa executável e resultados registrados |
 | `docs/benchmarks`, `docs/research`, `docs/kdenlive` | Leitura e decisões a partir dos resultados |

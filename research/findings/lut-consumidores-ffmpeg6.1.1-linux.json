@@ -29,6 +29,33 @@
     "niveis_rampa": 256,
     "rampa_monotonica": true
    }
+  },
+  "ffmpeg_via_yuv422p": {
+   "contra_formula": {
+    "maximo": 0.66474,
+    "p95": 0.420771,
+    "media": 0.2101879,
+    "niveis_rampa": 175,
+    "rampa_monotonica": true
+   }
+  },
+  "ffmpeg_via_yuv444p": {
+   "contra_formula": {
+    "maximo": 0.01124,
+    "p95": 0.00736,
+    "media": 0.0037301,
+    "niveis_rampa": 175,
+    "rampa_monotonica": true
+   }
+  },
+  "ffmpeg_via_rgb24": {
+   "contra_formula": {
+    "maximo": 0.004068,
+    "p95": 0.002072,
+    "media": 0.0013704,
+    "niveis_rampa": 255,
+    "rampa_monotonica": true
+   }
   }
  }
 }

@@ -17,7 +17,8 @@
 | Funções de transferência | **Implementado**: sRGB, OETF BT.709, BT.1886 (Lb = 0), gama 2,2, com extensão ímpar | [vangogh/transferencia.py](../vangogh/transferencia.py) |
 | Gerenciamento de espaços de cor | **Implementado** para 7 espaços D65 (BT.709, BT.2020, P3), validados contra tabelas publicadas, zscale e OCIO. A receita v1 segue em RGB linear BT.709; PQ, HLG, ACES e adaptação cromática pendentes | [vangogh/espacos.py](../vangogh/espacos.py), [ESPACOS-DE-COR.md](ESPACOS-DE-COR.md) |
 | Motor de LUTs e manifesto | **Implementado**: CUBE 3D, interpolação tetraédrica e trilinear própria, manifesto com hashes, requisitos do consumidor e cadeia contra aplicação dupla. Comprovado no FFmpeg e no MLT em rgba64 | [vangogh/lut.py](../vangogh/lut.py), [LUT.md](benchmarks/LUT.md) |
-| Leitura de mídia, lote, máscaras, temporal, GPU, integrações | Pendentes (P4 a P8) | — |
+| Pipeline de vídeo (F1) | **Implementado para SDR BT.709**: sondagem por ffprobe, separação de planos por corte seco, aplicação de LUT em 10 bits pelo FFmpeg (zscale, lut3d, zscale) com manifesto de render e bloqueio de aplicação dupla. Comprovado no Linux e no FFmpeg do Kdenlive | [vangogh/video.py](../vangogh/video.py), [VIDEO.md](VIDEO.md) |
+| Clonar look, log de câmera, secundárias, casamento entre planos, GPU, integrações | Pendentes (F2 a F7) | [PLANO.md](PLANO.md) |
 
 ```mermaid
 flowchart LR
@@ -35,7 +36,7 @@ flowchart LR
   O[OpenColorIO opcional] -. paridade .-> T1
 ```
 
-O núcleo não importa interface, FFmpeg, MLT, Qt ou OCIO. FFmpeg aparece só no ensaio `piloto.py`. OCIO aparece só num teste opcional.
+O núcleo não importa interface, MLT, Qt ou OCIO. FFmpeg é chamado como processo externo só por `vangogh/video.py` e pelos ensaios; nunca é incluído no repositório. OCIO aparece só num teste opcional.
 
 ## Política de precisão
 
@@ -70,6 +71,12 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D17 | Nenhum espaço chamado só "709"; `rec709` (cena) e `rec709-bt1886` (tela) são distintos | O zscale lineariza "709" pela BT.1886; a diferença chega a 0,072 ([ESPACOS-DE-COR.md](ESPACOS-DE-COR.md)) | Escolher um significado implícito |
 | D18 | Painel calcula forma canônica e SHA-256 próprios, iguais aos do Python | O painel roda de `file://`, onde `crypto.subtle` não é garantido; o histórico precisa do mesmo hash que a pilha Python. Vetores com números pequenos, inteiros e acentos | Hash só no Python ou hash do texto serializado em JS |
 | D19 | Prévia em 8 bits com tabela por canal quando a ordem permite, caminho genérico caso contrário | 4,6× mais rápido em 960 × 540 com os mesmos bytes; o arredondamento é `floor(255·v + 0,5)` dos dois lados | Aproximar a codificação sRGB por tabela, o que quebraria a paridade exata |
+| D22 | Render de vídeo = receita → LUT → FFmpeg; Python só valida, monta o grafo e mede | `lut3d` 33³ faz 118 fps em gbrpf32le; o Python puro levaria cerca de 8 s por quadro 1080p | Aplicar a receita quadro a quadro em Python |
+| D23 | Conversão Y'CbCr ↔ R'G'B' pelo `zscale` em gbrpf32le, com primárias e transferência iguais dos dois lados | O swscale desvia o branco (0,99615, RE-02); com zscale a inversora dá `1004 − Y` exato | swscale com `-sws_flags` |
+| D24 | Etiquetas de cor gravadas por `setparams` no fim do grafo | O FFmpeg 8 prefere as propriedades do quadro às opções de saída; sem isso o arquivo sai sem primárias | Só `-color_primaries` na saída |
+| D25 | Aplicação dupla bloqueada por etiqueta `vangogh_receitas` no contêiner e manifesto ao lado | A etiqueta viaja com o arquivo; o manifesto guarda hashes de entrada, saída e grafo | Só o manifesto ao lado, que se perde ao copiar |
+| D26 | Cortes por pontuação do `scdet` com limiar adaptativo (pico 8× a mediana anterior e máximo local) | Limiar fixo perdeu um corte e criou um falso nos planos sintéticos | Limiar fixo do `scdet` |
+| D27 | FFmpeg lê uma cópia dos bytes validados da LUT, ao lado da saída | A LUT não pode mudar entre validar e renderizar; evita caminhos com `:` no Windows | Passar o caminho original |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

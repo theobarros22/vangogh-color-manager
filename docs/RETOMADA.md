@@ -27,6 +27,10 @@ A pesquisa está encerrada nesta entrega. O próximo agente assume a construçã
 5. [Integrações com produtos e editores](INTEGRACOES.md)
 6. [Contribuição e regras de publicação](../CONTRIBUTING.md)
 
+## Complemento de pesquisa do Kdenlive
+
+Leia o [estudo](kdenlive/README.md), os [ensaios reproduzíveis](kdenlive/ENSAIOS.md) e as [diretrizes com prompt](kdenlive/DIRETRIZES.md). A medição é do MLT e FFmpeg da distribuição Windows. A integração gráfica continua pendente. Preserve a ordem das fases do plano.
+
 ## 🚀 Próxima ação para o agente receptor
 
 Copie o prompt abaixo para a sessão de implementação.

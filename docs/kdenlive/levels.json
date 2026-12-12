@@ -1,0 +1,179 @@
+{
+  "ref.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_range": "tv",
+      "color_space": "bt709"
+    },
+    "levels": 877,
+    "peak": 0,
+    "mae": 0.0,
+    "sha256": "335cf165dfe05db5bb2919e866283a4306cff8796467b1f2403ab28492e94bc9"
+  },
+  "default.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 220,
+    "peak": 3,
+    "mae": 1.4983,
+    "sha256": "9565faa65362226edfad3b3dc1b8942032d521c9328e984ac32068b01beeb079"
+  },
+  "default_id.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 220,
+    "peak": 3,
+    "mae": 1.4983,
+    "sha256": "9565faa65362226edfad3b3dc1b8942032d521c9328e984ac32068b01beeb079"
+  },
+  "default_inv.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 190,
+    "peak": 4,
+    "mae": 2.1505,
+    "sha256": "337382a89600e41c9605d01da053e331a72e59b4da7d6267b4a302022f4450b1"
+  },
+  "yuv422.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 220,
+    "peak": 3,
+    "mae": 1.4983,
+    "sha256": "9565faa65362226edfad3b3dc1b8942032d521c9328e984ac32068b01beeb079"
+  },
+  "yuv422_id.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 220,
+    "peak": 3,
+    "mae": 1.4983,
+    "sha256": "9565faa65362226edfad3b3dc1b8942032d521c9328e984ac32068b01beeb079"
+  },
+  "yuv422_inv.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 190,
+    "peak": 4,
+    "mae": 2.1505,
+    "sha256": "337382a89600e41c9605d01da053e331a72e59b4da7d6267b4a302022f4450b1"
+  },
+  "rgba.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 256,
+    "peak": 2,
+    "mae": 0.8347,
+    "sha256": "77a56c708f0c86cf2d30cf41203bedf33368cddf445e23d3c335fc3945167aa7"
+  },
+  "rgba_id.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 256,
+    "peak": 2,
+    "mae": 0.8347,
+    "sha256": "77a56c708f0c86cf2d30cf41203bedf33368cddf445e23d3c335fc3945167aa7"
+  },
+  "rgba_inv.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 232,
+    "peak": 5,
+    "mae": 2.6956,
+    "sha256": "79f59d27d3b6ab5e008b344fd1e211f380bae23029f2fa869b25d8318da5ba43"
+  },
+  "rgba64.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 877,
+    "peak": 0,
+    "mae": 0.0,
+    "sha256": "335cf165dfe05db5bb2919e866283a4306cff8796467b1f2403ab28492e94bc9"
+  },
+  "rgba64_id.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 877,
+    "peak": 0,
+    "mae": 0.0,
+    "sha256": "335cf165dfe05db5bb2919e866283a4306cff8796467b1f2403ab28492e94bc9"
+  },
+  "rgba64_inv.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 877,
+    "peak": 3,
+    "mae": 3.0,
+    "sha256": "fce79301677cfaaaa98ae26f306fbf1eedbcfac6250abb731b1ac65c3e80ef14"
+  },
+  "yuv444p10.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 877,
+    "peak": 0,
+    "mae": 0.0,
+    "sha256": "335cf165dfe05db5bb2919e866283a4306cff8796467b1f2403ab28492e94bc9"
+  },
+  "yuv444p10_id.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 858,
+    "peak": 1,
+    "mae": 0.0217,
+    "sha256": "ee1ddd9bfbd9d9477757b6556be633c5b7f819a4a8b23029f87742226d9f9749"
+  },
+  "yuv444p10_inv.mkv": {
+    "stream": {
+      "codec_name": "ffv1",
+      "pix_fmt": "yuv444p10le",
+      "color_space": "bt709"
+    },
+    "levels": 731,
+    "peak": 3,
+    "mae": 2.4413,
+    "sha256": "4013b6702fb62f0b8a17acdafd8b5dd5b71577b904f994575ab6ed6386791422"
+  }
+}

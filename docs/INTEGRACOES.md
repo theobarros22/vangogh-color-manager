@@ -14,6 +14,10 @@ Nenhum plugin foi implementado ou instalado. O objetivo é manter o núcleo inde
 
 Uma LUT 3D não representa máscaras espaciais, decisões temporais ou o histórico editável da pilha. Guardar o JSON junto do artefato e registrar perdas. Quando faltar uma capacidade na API, oferecer intercâmbio manual documentado.
 
+## Kdenlive
+
+O [mapa da integração](kdenlive/README.md) liga Apply LUT ao filtro do MLT. Há medições do backend em Windows para P3. A validação no editor segue o [protocolo de P7](kdenlive/DIRETRIZES.md). Repetir os controles em cada outro destino antes de extrapolar os resultados.
+
 ## DaVinci Resolve
 
 A [Blackmagic Design documenta scripting e plugins de integração de fluxo no Resolve Studio](https://www.blackmagicdesign.com/products/davinciresolve/studio). O [manual da Blackmagic sobre o uso de plugins OFX](https://documents.blackmagicdesign.com/UserManuals/BlackmagicCinemaCameraManual.pdf?_v=1694761213000#page=152) descreve o uso de efeitos de terceiros na página de cor.

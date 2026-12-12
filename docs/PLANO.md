@@ -43,6 +43,10 @@ As fases são propostas. Os scripts em Python e o painel atual são experimentos
 | P7 · Editores | Provas separadas de intercâmbio por arquivo, painel de automação e efeito nativo. | P3 para intercâmbio | Matriz de versões e evidências de render, persistência, desfazer e ausência do plugin. |
 | P8 · Pesquisa | Zonas, setores adicionais, otimização e eventual aprendizado de máquina. | Referência medida em material autorizado | Ganho medido em eventos inéditos com custo e taxa de rejeição conhecidos. |
 
+## Validação de precisão por consumidor
+
+Os [ensaios de Kdenlive](kdenlive/ENSAIOS.md) mostram por que P3 e P7 devem medir níveis, erro e metadados separadamente. Aplicar a [matriz de aceite por fase](kdenlive/DIRETRIZES.md) sem vincular o núcleo a um editor.
+
 ## Primeira entrega de engenharia
 
 1. Propor `docs/receita-v1.md`, `examples/identity.json` e `examples/wheat.json`. Registrar a conversão do `vangogh.preview/0` gerado no painel. A imagem não faz parte do JSON.

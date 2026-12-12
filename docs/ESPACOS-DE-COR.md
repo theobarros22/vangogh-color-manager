@@ -23,7 +23,7 @@ Todo o sinal é RGB normalizado de faixa total. Faixa limitada e matrizes Y'CbCr
 Testes em [test_espacos.py](../tests/color_spaces/test_espacos.py).
 
 1. **Tabelas publicadas, 4 casas, tolerância 5e-5.** Matriz sRGB → XYZ (IEC 61966-2-1), P3-D65 → XYZ (SMPTE EG 432-1), BT.709 → BT.2020 (ITU-R BT.2087) e BT.2020 → BT.709 (ITU-R BT.2407). A linha Y das matrizes coincide com os pesos de luma do motor (BT.709) e da tabela 4 do BT.2020. As matrizes são derivadas das coordenadas xy, não copiadas.
-2. **zimg (FFmpeg `zscale`), float32 nos dois lados.** BT.709 → BT.2020 e → P3 linear: até 1e-7. sRGB → linear: 4,9e-6. `rec709-bt1886` → linear: 2,6e-7. Roda no CI quando o FFmpeg tem `zscale`.
+2. **zimg (FFmpeg `zscale`), float32 nos dois lados.** BT.709 → BT.2020 e → P3 linear: até 1e-7. sRGB → linear: 4,9e-6 e `rec709-bt1886` → linear: 2,6e-7 numa máquina; 3,4e-5 e 3,6e-5 no runner do GitHub. As primárias batem igual nos dois, então a variação vem das potências do zimg, que dependem da CPU (hipótese, não isolada). Tolerância do teste: 1e-4, abaixo de meio código de 12 bits. Roda no CI.
 3. **OpenColorIO 2.5+, config de estúdio embutida.** Todos os sete espaços dentro de 3e-5, exceto `rec709` (2,5e-4, ver abaixo). Opcional: `pip install opencolorio`.
 4. **Invariantes.** Branco (1, 1, 1) preservado em todas as 49 combinações; ida e volta abaixo de 1e-12; transferências monotônicas e com extensão ímpar para cores fora da gama.
 

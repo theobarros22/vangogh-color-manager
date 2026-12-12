@@ -153,8 +153,11 @@ class ParidadeZscale(unittest.TestCase):
         xs = amostras(self.W * self.H - 65)
         casos = [("pin=709:p=2020:tin=linear:t=linear", "linear-bt709", "linear-bt2020", 1e-6),
                  ("pin=709:p=smpte432:tin=linear:t=linear", "linear-bt709", "linear-p3d65", 1e-6),
-                 ("pin=709:p=709:tin=iec61966-2-1:t=linear", "srgb", "linear-bt709", 2e-5),
-                 ("pin=709:p=709:tin=709:t=linear", "rec709-bt1886", "linear-bt709", 2e-5)]
+                 # Transferências: o zimg calcula potências por aproximação própria e o resultado varia com a
+                 # CPU (4,9e-6 e 2,6e-7 numa máquina, 3,4e-5 e 3,6e-5 no runner do GitHub). 1e-4 fica abaixo
+                 # de meio código de 12 bits (1,2e-4); a forma da curva já é fixada contra OCIO e tabelas.
+                 ("pin=709:p=709:tin=iec61966-2-1:t=linear", "srgb", "linear-bt709", 1e-4),
+                 ("pin=709:p=709:tin=709:t=linear", "rec709-bt1886", "linear-bt709", 1e-4)]
         for vf, o, d, tol in casos:
             with self.subTest(o=o, d=d):
                 z = self.rodar(xs, f"zscale={vf}:rin=full:r=full")

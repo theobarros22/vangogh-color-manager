@@ -52,7 +52,8 @@ As fases são propostas. Os scripts em Python e o painel atual são experimentos
 | P2 | **Concluída.** Motor, medição e ajuste em `vangogh/` sem mudar resultados históricos. `propor_receita` devolve receita v1, ajuste, validação disjunta e veredito. `vangogh/pilha.py` separa item, visual e exceção, com revisões, desfazer e refazer | [ARQUITETURA.md](ARQUITETURA.md), [test_ajuste_pilha.py](../tests/test_ajuste_pilha.py) |
 | P3 | **Concluída para SDR D65.** CUBE + manifesto com hashes e guarda contra aplicação dupla. Sete espaços (BT.709, BT.2020, P3; linear, sRGB, OETF BT.709, BT.1886) validados contra tabelas publicadas, zscale e OCIO. LUT para sinal codificado comprovada no FFmpeg e no MLT em rgba64. Fora do escopo por ora: PQ/HLG, ACES e adaptação cromática; rgba do MLT em RE-05 | [ESPACOS-DE-COR.md](ESPACOS-DE-COR.md), [LUT.md](benchmarks/LUT.md), [pendências](research/PENDENCIAS-ENGENHARIA-REVERSA.md) |
 | P4 | **Concluída no Chromium.** Painel renderiza pela cadeia v1 com sRGB e bate com o Python em 0 de 13.824 canais; abre imagem local sem rede; histórico com desfazer/refazer e restauração exata; intensidade; hash canônico igual ao do Python; tudo alcançável por teclado. Falta Firefox/Safari, leitor de tela, waveform e vectorscope | [DASHBOARD.md](DASHBOARD.md), [evidência](evidencias/p4-painel-chromium.json) |
-| P5 a P8 | Pendentes | — |
+| P5 | **Concluída na CLI para PNG.** Plano com previsão de diferenças, aplicação atômica sem sobrescrever, conflito se o original mudar, cancelamento sem arquivo parcial, manifesto e reversão. Pixels iguais ao motor e ao painel. NumPy opcional, 19× a 31× mais rápido com os mesmos bytes. Falta agrupamento por câmera e iluminação, exceções por item e outros formatos | [LOTE.md](LOTE.md) |
+| P6 a P8 | Pendentes | — |
 
 ## Validação de precisão por consumidor
 

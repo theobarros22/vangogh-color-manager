@@ -21,6 +21,7 @@ A pesquisa produziu um estudo estático, dois ensaios numéricos, um painel de d
 - **P2 concluída.** Motor, medição, ajuste com veredito (`propor_receita`), pilha item/visual/exceção com revisões, CLI. [Arquitetura e decisões](ARQUITETURA.md).
 - **P3 concluída para SDR D65.** `exportar-lut` com `--entrada/--saida` gera LUT para sinal codificado, com manifesto. Sete espaços validados ([ESPACOS-DE-COR.md](ESPACOS-DE-COR.md)). No MLT só rgba64 é correto ([LUT.md](benchmarks/LUT.md), RE-05).
 - **Precisão.** [Linha de base](benchmarks/PRECISAO.md): float32 para processar e float64 como referência. O modelo reproduz os níveis do MLT. O desvio de 3 códigos vem do swscale (branco 0,99615), e não da LUT. Ferramentas de pesquisa e pedidos ao agente de engenharia reversa em [docs/research](research/FERRAMENTAS.md).
+- **P5 concluída na CLI para PNG** (branch `claude/p5-lote`, empilhada sobre a PR 4). [LOTE.md](LOTE.md).
 - **P4 concluída no Chromium.** Painel com a mesma cadeia do motor (0 canais diferentes do Python), imagem local sem rede, histórico com desfazer/refazer, intensidade e hash canônico. [DASHBOARD.md](DASHBOARD.md).
 
 Não há plugin, HDR, ACES, leitura de mídia real ou processamento em lote. Sol de trigo usa saturação 0,97 (painel). O alvo do piloto e dos ensaios do Kdenlive usa 0,78. São receitas diferentes.
@@ -41,11 +42,11 @@ Leia o [estudo](kdenlive/README.md), os [ensaios reproduzíveis](kdenlive/ENSAIO
 ## 🚀 Próxima ação para o agente receptor
 
 ```text
-Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. Confira a main, as PRs abertas e a branch claude/project-thread-noa6xv. Leia docs/RETOMADA.md, docs/ARQUITETURA.md, docs/PLANO.md (P5), docs/DASHBOARD.md e docs/ESPACOS-DE-COR.md.
+Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. Confira a main, as PRs abertas e as branches claude/project-thread-noa6xv (PR 4) e claude/p5-lote. Leia docs/RETOMADA.md, docs/ARQUITETURA.md, docs/PLANO.md (P6), docs/LOTE.md, docs/benchmarks/LUT.md e docs/kdenlive/DIRETRIZES.md.
 
 Rode python -m unittest -v, node --test dashboard/receita.test.js dashboard/painel.test.js, node tests/interface/painel_e2e.js, python setores.py e python piloto.py.
 
-Faça P5 (lote) na CLI primeiro: aplicar uma receita a uma pasta de imagens de teste sintéticas, gravando numa pasta nova com manifesto por item (hash da origem, receita, revisão, espaço), sem sobrescrever originais. Cancelar não pode deixar gravações parciais (escrever em temporário e renomear). Mostrar as diferenças antes de confirmar. Agrupamento por câmera e iluminação só depois de haver metadados reais para testar.
+Faça P6 com um único consumidor por vez. Comece pelo Kdenlive/MLT, que já tem laboratório no disco L: do Windows do usuário: entregue a LUT sRGB/Rec.709 com manifesto, meça pixels no destino (render e, se possível, monitor), com e sem correção local, proxy e original. Exija mlt_image_format=rgba64 (D13). Não declare compatibilidade sem evidência de render.
 
 Acompanhe RE-01, RE-02 e RE-05. Não altere resultados históricos. Não publique mídia privada nem binários de terceiros. Atualize este checkpoint, docs/PLANO.md e as evidências no mesmo PR.
 ```

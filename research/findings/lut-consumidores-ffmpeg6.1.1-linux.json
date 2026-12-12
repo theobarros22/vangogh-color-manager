@@ -1,0 +1,34 @@
+{
+ "receita": "sol-de-trigo",
+ "hash_receita": "sha256:cd2082dd7df07fa8f84b5ec5944766966e7132dbd2ea775675de7615760e3176",
+ "lut": "sol-de-trigo-r1-33.cube",
+ "hash_lut": "sha256:f8750c4bebab8ebb6746c9af0fbda8eaf3904d33d99878b6f2608705b108eb89",
+ "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+ "melt": null,
+ "pixels": 8192,
+ "interpolacao_propria_vs_formula": {
+  "maximo": 0.000771,
+  "p95": 0.000524,
+  "media": 9.15e-05,
+  "niveis_rampa": 256,
+  "rampa_monotonica": true
+ },
+ "casos": {
+  "ffmpeg_direto": {
+   "contra_formula": {
+    "maximo": 0.000765,
+    "p95": 0.000521,
+    "media": 8.41e-05,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   },
+   "contra_propria": {
+    "maximo": 1.5e-05,
+    "p95": 1.5e-05,
+    "media": 1.13e-05,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   }
+  }
+ }
+}

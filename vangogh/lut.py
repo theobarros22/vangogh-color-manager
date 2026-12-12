@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: Apache-2.0
+"""LUT 3D em formato CUBE com manifesto verificável (P3).
+
+A LUT é um derivado de uma receita v1 e nunca a substitui. O manifesto liga os
+bytes da LUT ao hash canônico da receita, declara domínio, ordem, tamanho,
+precisão e política fora do domínio, e permite detectar troca de arquivo e
+aplicação duplicada. Interpolação tetraédrica e trilinear próprias, sem
+dependências, para validar consumidores.
+"""
+import hashlib
+import json
+import re
+from math import isfinite
+
+from . import __version__
+from . import receita as R
+
+ESQUEMA_MANIFESTO = "vangogh.lut-manifest/1"
+TAMANHOS = (2, 17, 33, 65)
+CASAS = 10
+POLITICAS = ("recortar", "recusar")
+INTERPOLACOES = ("tetraedrica", "trilinear")
+
+
+class LutInvalida(ValueError):
+    pass
+
+
+def gerar_grade(receita, n, politica="recortar"):
+    """Amostra a receita nos n³ vértices de [0, 1]³. Devolve (grade, recortados).
+
+    A grade é indexada [b][g][r] -> (R, G, B); na serialização R varia mais rápido.
+    """
+    if n not in TAMANHOS:
+        raise LutInvalida(f"tamanho {n} fora de {TAMANHOS}")
+    if politica not in POLITICAS:
+        raise LutInvalida(f"política desconhecida {politica!r}")
+    rec = R.validar(receita)
+    passos = [i / (n - 1) for i in range(n)]
+    grade, recortados = [], 0
+    for b in passos:
+        plano = []
+        for g in passos:
+            linha = []
+            for r in passos:
+                v = R.aplicar((r, g, b), rec)
+                if min(v) < 0 or max(v) > 1:
+                    if politica == "recusar":
+                        raise LutInvalida(f"saída {v} fora de [0, 1] em {(r, g, b)}")
+                    recortados += 1
+                    v = tuple(min(1.0, max(0.0, c)) for c in v)
+                linha.append(v)
+            plano.append(linha)
+        grade.append(plano)
+    return grade, recortados
+
+
+def serializar_cube(grade, titulo):
+    n = len(grade)
+    if not re.fullmatch(r"[A-Za-z0-9 ._-]{1,80}", titulo):
+        raise LutInvalida("título com caracteres não permitidos")
+    linhas = [f'TITLE "{titulo}"', f"LUT_3D_SIZE {n}", "DOMAIN_MIN 0 0 0", "DOMAIN_MAX 1 1 1"]
+    fmt = f"%.{CASAS}f %.{CASAS}f %.{CASAS}f"
+    for plano in grade:
+        for linha in plano:
+            for v in linha:
+                linhas.append(fmt % v)
+    return ("\n".join(linhas) + "\n").encode("ascii")
+
+
+def ler_cube(dados):
+    """Leitor estrito: um LUT_3D_SIZE, domínio 0..1, exatamente N³ linhas finitas."""
+    try:
+        texto = dados.decode("ascii") if isinstance(dados, bytes) else dados
+    except UnicodeDecodeError:
+        raise LutInvalida("CUBE deve ser ASCII") from None
+    n = None
+    valores = []
+    for i, bruta in enumerate(texto.splitlines(), 1):
+        linha = bruta.strip()
+        if not linha or linha.startswith("#"):
+            continue
+        chave = linha.split()[0]
+        if chave == "TITLE":
+            continue
+        if chave == "LUT_3D_SIZE":
+            if n is not None or valores:
+                raise LutInvalida(f"linha {i}: LUT_3D_SIZE repetido ou depois dos dados")
+            n = int(linha.split()[1])
+            if not 2 <= n <= 256:
+                raise LutInvalida(f"linha {i}: tamanho {n} inválido")
+            continue
+        if chave in ("DOMAIN_MIN", "DOMAIN_MAX"):
+            esperado = ["0", "0", "0"] if chave == "DOMAIN_MIN" else ["1", "1", "1"]
+            if [str(float(x)).rstrip("0").rstrip(".") for x in linha.split()[1:]] != esperado:
+                raise LutInvalida(f"linha {i}: domínio diferente de 0..1 não suportado")
+            continue
+        if chave in ("LUT_1D_SIZE", "LUT_3D_INPUT_RANGE", "LUT_1D_INPUT_RANGE"):
+            raise LutInvalida(f"linha {i}: {chave} não suportado")
+        partes = linha.split()
+        if len(partes) != 3 or any("," in p for p in partes):
+            raise LutInvalida(f"linha {i}: esperados três números com ponto decimal")
+        try:
+            v = tuple(float(p) for p in partes)
+        except ValueError:
+            raise LutInvalida(f"linha {i}: número inválido") from None
+        if not all(isfinite(c) for c in v):
+            raise LutInvalida(f"linha {i}: valor não finito")
+        valores.append(v)
+    if n is None:
+        raise LutInvalida("LUT_3D_SIZE ausente")
+    if len(valores) != n ** 3:
+        raise LutInvalida(f"esperadas {n ** 3} linhas, encontradas {len(valores)}")
+    it = iter(valores)
+    return [[[next(it) for _ in range(n)] for _ in range(n)] for _ in range(n)]
+
+
+def interpolar(rgb, grade, modo="tetraedrica"):
+    """Interpolação própria. Entradas fora de [0, 1] são limitadas à borda da grade."""
+    if modo not in INTERPOLACOES:
+        raise LutInvalida(f"interpolação desconhecida {modo!r}")
+    n = len(grade)
+    pos = [min(1.0, max(0.0, c)) * (n - 1) for c in rgb]
+    i0 = [min(int(p), n - 2) for p in pos]
+    f = [p - i for p, i in zip(pos, i0)]
+    r0, g0, b0 = i0
+
+    def c(dr, dg, db):
+        return grade[b0 + db][g0 + dg][r0 + dr]
+    fr, fg, fb = f
+    if modo == "trilinear":
+        out = [0.0, 0.0, 0.0]
+        for dr, wr in ((0, 1 - fr), (1, fr)):
+            for dg, wg in ((0, 1 - fg), (1, fg)):
+                for db, wb in ((0, 1 - fb), (1, fb)):
+                    w = wr * wg * wb
+                    v = c(dr, dg, db)
+                    for k in range(3):
+                        out[k] += w * v[k]
+        return tuple(out)
+    # Tetraédrica: mesma partição do cubo usada por FFmpeg lut3d e OCIO.
+    c000, c111 = c(0, 0, 0), c(1, 1, 1)
+    if fr > fg:
+        if fg > fb:
+            a, b_, w = c(1, 0, 0), c(1, 1, 0), (1 - fr, fr - fg, fg - fb, fb)
+        elif fr > fb:
+            a, b_, w = c(1, 0, 0), c(1, 0, 1), (1 - fr, fr - fb, fb - fg, fg)
+        else:
+            a, b_, w = c(0, 0, 1), c(1, 0, 1), (1 - fb, fb - fr, fr - fg, fg)
+    else:
+        if fb > fg:
+            a, b_, w = c(0, 0, 1), c(0, 1, 1), (1 - fb, fb - fg, fg - fr, fr)
+        elif fb > fr:
+            a, b_, w = c(0, 1, 0), c(0, 1, 1), (1 - fg, fg - fb, fb - fr, fr)
+        else:
+            a, b_, w = c(0, 1, 0), c(1, 1, 0), (1 - fg, fg - fr, fr - fb, fb)
+    return tuple(w[0] * c000[k] + w[1] * a[k] + w[2] * b_[k] + w[3] * c111[k] for k in range(3))
+
+
+def sha256(dados):
+    return "sha256:" + hashlib.sha256(dados).hexdigest()
+
+
+def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica"):
+    """Gera (nome_cube, bytes_cube, manifesto_dict) para uma receita v1."""
+    rec = R.validar(receita)
+    if interpolacao not in INTERPOLACOES:
+        raise LutInvalida(f"interpolação desconhecida {interpolacao!r}")
+    grade, recortados = gerar_grade(rec, n, politica)
+    nome = f"{rec['id']}-r{rec['revision']}-{n}.cube"
+    dados = serializar_cube(grade, f"{rec['id']} r{rec['revision']}")
+    ops = [op["op"] for op in rec["operations"] if op["enabled"]]
+    manifesto = {
+        "schema": ESQUEMA_MANIFESTO,
+        "generator": f"vangogh {__version__}",
+        "recipe": {"id": rec["id"], "revision": rec["revision"], "hash": R.hash_receita(rec),
+                   "schema": rec["schema"]},
+        "domain": {"input": dict(rec["domain"]["input"]), "output": dict(rec["domain"]["output"]),
+                   "numeric_range": [0.0, 1.0],
+                   "stage": "espaço de trabalho linear, depois da conversão de entrada e antes da saída"},
+        "transform": {"operations": ops, "intensity": rec["intensity"],
+                      "interpolation": interpolacao, "out_of_domain": politica,
+                      "clipped_grid_points": recortados},
+        "consumer_requirements": {
+            "internal_format": "16 bits por canal ou ponto flutuante; 8 bits reduz níveis (docs/benchmarks/PRECISAO.md)",
+            "range_conversion": "branco de vídeo deve chegar a 1,0; validar com a LUT inversora, não só com a identidade",
+            "apply_once": True},
+        "artifact": {"file": nome, "format": "cube", "size": n, "order": "r-fastest",
+                     "decimals": CASAS, "bytes": len(dados), "hash": sha256(dados)},
+    }
+    return nome, dados, manifesto
+
+
+def serializar_manifesto(m):
+    return json.dumps(m, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def validar_par(manifesto, dados_cube, receita=None):
+    """Confere manifesto e LUT juntos. Devolve a grade. Levanta LutInvalida."""
+    if not isinstance(manifesto, dict) or manifesto.get("schema") != ESQUEMA_MANIFESTO:
+        raise LutInvalida("manifesto ausente ou de esquema desconhecido")
+    art = manifesto["artifact"]
+    if sha256(dados_cube) != art["hash"] or len(dados_cube) != art["bytes"]:
+        raise LutInvalida("bytes da LUT não correspondem ao manifesto (arquivo trocado ou alterado)")
+    grade = ler_cube(dados_cube)
+    if len(grade) != art["size"] or art["order"] != "r-fastest":
+        raise LutInvalida("tamanho ou ordem diferentes do manifesto")
+    if receita is not None and R.hash_receita(receita) != manifesto["recipe"]["hash"]:
+        raise LutInvalida("a LUT foi gerada de outra receita ou revisão")
+    return grade
+
+
+def verificar_cadeia(manifestos):
+    """Recusa a mesma receita incorporada mais de uma vez numa cadeia (ex.: clipe e master)."""
+    vistos = {}
+    for i, m in enumerate(manifestos):
+        chave = m["recipe"]["hash"]
+        if chave in vistos:
+            raise LutInvalida(f"receita {m['recipe']['id']} aplicada duas vezes (posições {vistos[chave]} e {i})")
+        vistos[chave] = i
+    return True

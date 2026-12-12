@@ -31,10 +31,11 @@ jobs:
           /tmp/ocio/bin/pip install --quiet opencolorio==2.6.0
           /tmp/ocio/bin/python -m unittest -v test_motor tests.color_spaces.test_espacos
       - name: Testar o leitor de receita do painel
-        run: node --test dashboard/receita.test.js
+        run: node --test dashboard/receita.test.js dashboard/painel.test.js
       - name: Conferir vetores contra a fórmula independente
         run: |
           python vetores/gerar.py
+          python vetores/gerar_painel.py
           git diff --exit-code vetores/
       - name: Ensaio de setores
         run: python setores.py

@@ -50,8 +50,21 @@ Referência visual em Chrome a 1360 × 900. Testes de DOM verificaram seleção 
 | Interface | Captura da cena, seleção dos visuais, limites e estados. Cobertura restrita ao protótipo local. |
 | Tipografia, cores e movimento | Sem revisão especializada dessas três áreas. Calibração de tela e paridade entre navegadores permanecem em aberto. |
 
+## P4: painel ligado à referência (12/12/2026)
+
+- **Mesma cadeia do motor.** [cor.js](../dashboard/cor.js) faz sRGB 8 bits → RGB linear BT.709 → receita v1 (via `receita.js`) → sRGB 8 bits. [vetores/pixels-srgb8.json](../vetores/pixels-srgb8.json), gerado pelo Python com `vangogh.espacos`, tem 768 cores × 6 receitas (inclui ordem invertida, operação desligada e intensidade 0,5). Resultado: **0 canais diferentes** em 13.824, nos dois caminhos de renderização.
+- **Otimização medida.** Quando a saturação é a última operação ativa, a parte por canal vira tabela de 256 entradas. Em 960 × 540 com Sol de trigo: 101 ms contra 467 ms do caminho genérico (4,6×, Node 22). O caminho genérico é usado sempre que a ordem não permite a tabela, e os dois dão os mesmos bytes.
+- **Hash canônico no painel.** `receita.js` gera a mesma forma canônica e o mesmo SHA-256 do Python ([vetores/canonicos.json](../vetores/canonicos.json): 10 receitas, inclusive 5e-05, 0.0001, inteiros e acentos). SHA-256 próprio, conferido contra o do Node, para funcionar em `file://`.
+- **Histórico.** [historico.js](../dashboard/historico.js) segue a regra de `vangogh.pilha.Historico`: revisão nova só quando o hash muda; alterar depois de desfazer descarta o refazer. Botões Desfazer/Refazer e Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y. Uma revisão por gesto concluído, não por quadro. Desfazer restaura o valor exato, não o do controle.
+- **Imagem local.** PNG, JPEG ou WebP lidos no navegador, nunca enviados. Tratados como sRGB de 8 bits, com o perfil ICC ignorado (`colorSpaceConversion: "none"`). Lado maior limitado a 1.600 px na prévia. Botão para voltar à cena sintética.
+- **Intensidade.** Novo controle de 0 a 100%. O painel deixou de recusar receitas por intensidade.
+
+Ensaio no Chromium 158 ([painel_e2e.js](../tests/interface/painel_e2e.js), [resultado](evidencias/p4-painel-chromium.json)): pixels da imagem aberta iguais ao Python, teclado altera e Ctrl+Z restaura bytes idênticos, receita com intensidade 0,5 igual ao Python, todos os controles ativos alcançáveis por Tab, zero requisições de rede e zero erros no console.
+
+Limites: só Chromium foi testado; Firefox e Safari faltam. Imagens com perfil ICC diferente de sRGB aparecem com cores erradas, por decisão (sem conversão silenciosa). 10 e 16 bits não passam pelo canvas de 8 bits. Leitor de tela não foi validado.
+
 ## Receita no painel (12/12/2026)
 
-[dashboard/receita.js](../dashboard/receita.js) espelha o leitor Python e passa pelos mesmos vetores e recusas ([teste Node](../dashboard/receita.test.js)). O estado guarda o valor exato; o controle deslizante só exibe. O painel recusa, com o motivo, toda receita válida que não consegue representar sem perda: ordem diferente de contraste → exposição → saturação, operação desligada, intensidade diferente de 1, pivô diferente de 0,18 ou valor fora das faixas dos controles (EV ±2, contraste 0,5 a 1,5, saturação 0 a 2). Arquivos acima de 64 KB são recusados antes da leitura. A conferência em navegador está em [evidencias/P0.md](evidencias/P0.md#painel).
+[dashboard/receita.js](../dashboard/receita.js) espelha o leitor Python e passa pelos mesmos vetores e recusas ([teste Node](../dashboard/receita.test.js)). O estado guarda o valor exato; o controle deslizante só exibe. O painel recusa, com o motivo, toda receita válida que não consegue representar sem perda: ordem diferente de contraste → exposição → saturação, operação desligada, pivô diferente de 0,18 ou valor fora das faixas dos controles (EV ±2, contraste 0,5 a 1,5, saturação 0 a 2). Arquivos acima de 64 KB são recusados antes da leitura. A conferência em navegador está em [evidencias/P0.md](evidencias/P0.md#painel).
 
-Pendências: a renderização ainda usa a fórmula própria em tabela de 256 entradas, equivalente em matemática mas não roteada pelo leitor v1; não há histórico, desfazer, waveform, parade ou vectorscope; o hash canônico só existe no Python. Uma captura de tela não comprova fidelidade dos pixels.
+Pendências desta seção resolvidas em P4 (acima), exceto waveform, parade e vectorscope. Uma captura de tela não comprova fidelidade dos pixels; a paridade vem dos vetores.

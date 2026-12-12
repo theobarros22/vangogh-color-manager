@@ -185,6 +185,69 @@
   }
   function serialize(recipe) { return JSON.stringify(sortKeys(validate(recipe)), null, 2) + "\n"; }
 
+  // Número como o repr() do Python: mesmos dígitos mínimos do JavaScript, mas notação
+  // científica fora de 1e-4 <= |x| < 1e16, expoente com 2 dígitos e ".0" em inteiros.
+  function pyFloat(x) {
+    if (!Number.isFinite(x)) throw new Error("número não finito");
+    if (x === 0) return Object.is(x, -0) ? "-0.0" : "0.0";
+    const [mant, e] = x.toExponential().split("e");     // dígitos mínimos, ex. "5e-5", "1.12e+0"
+    const exp = Number(e), neg = mant[0] === "-";
+    const digs = mant.replace("-", "").replace(".", "");
+    if (exp < -4 || exp >= 16) {
+      const m = digs.length > 1 ? digs[0] + "." + digs.slice(1) : digs;
+      return (neg ? "-" : "") + m + "e" + (exp < 0 ? "-" : "+") + String(Math.abs(exp)).padStart(2, "0");
+    }
+    let out;
+    if (exp < 0) out = "0." + "0".repeat(-exp - 1) + digs;
+    else if (digs.length <= exp + 1) out = digs + "0".repeat(exp + 1 - digs.length) + ".0";
+    else out = digs.slice(0, exp + 1) + "." + digs.slice(exp + 1);
+    return (neg ? "-" : "") + out;
+  }
+  // Forma canônica idêntica a vangogh.receita.canonico: chaves ordenadas, sem espaços,
+  // revisão inteira e demais números como float do Python.
+  function canonical(recipe) {
+    const enc = (v, key) => {
+      if (Array.isArray(v)) return "[" + v.map(x => enc(x, null)).join(",") + "]";
+      if (isObj(v)) return "{" + keys(v).sort().map(k => JSON.stringify(k) + ":" + enc(v[k], k)).join(",") + "}";
+      if (typeof v === "number") return key === "revision" ? String(v) : pyFloat(v);
+      return JSON.stringify(v);
+    };
+    return enc(validate(recipe), null);
+  }
+  // SHA-256 próprio (FIPS 180-4): funciona em file:// e no Node, sem depender de crypto.subtle.
+  const K = Uint32Array.from([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,
+    0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,
+    0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,
+    0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,
+    0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  function sha256Hex(text) {
+    const msg = new TextEncoder().encode(text), len = msg.length;
+    const total = Math.ceil((len + 9) / 64) * 64, buf = new Uint8Array(total);
+    buf.set(msg); buf[len] = 0x80;
+    const view = new DataView(buf.buffer);
+    view.setUint32(total - 8, Math.floor(len / 0x20000000)); view.setUint32(total - 4, (len * 8) >>> 0);
+    const h = Uint32Array.from([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+    const w = new Uint32Array(64), rot = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let o = 0; o < total; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = view.getUint32(o + 4 * i);
+      for (let i = 16; i < 64; i++) {
+        const s0 = rot(w[i-15], 7) ^ rot(w[i-15], 18) ^ (w[i-15] >>> 3), s1 = rot(w[i-2], 17) ^ rot(w[i-2], 19) ^ (w[i-2] >>> 10);
+        w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+      }
+      let [a, b, c, d, e, f, g, hh] = h;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (hh + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+        const t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+        hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      [a, b, c, d, e, f, g, hh].forEach((v, i) => { h[i] = (h[i] + v) >>> 0; });
+    }
+    return Array.from(h, v => v.toString(16).padStart(8, "0")).join("");
+  }
+  const hash = recipe => "sha256:" + sha256Hex(canonical(recipe));
+
   const contrast = (rgb, p, pivot) => rgb.map(c => Math.sign(c) * pivot * (Math.abs(c) / pivot) ** p || 0);
   const exposure = (rgb, ev) => { const g = 2 ** ev; return rgb.map(c => c * g); };
   function saturation(rgb, s) {
@@ -207,7 +270,8 @@
     return rgb.map((a, i) => a + k * (x[i] - a));
   }
 
-  const api = { SCHEMA, PREVIEW, DOMAIN, InvalidRecipe, parseStrict, validate, parse, migratePreview0, serialize, apply };
+  const api = { SCHEMA, PREVIEW, DOMAIN, InvalidRecipe, parseStrict, validate, parse, migratePreview0, serialize, apply,
+    canonical, hash, sha256Hex, pyFloat };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.VanGoghReceita = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

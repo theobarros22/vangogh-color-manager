@@ -12,7 +12,7 @@
 | Correspondência de cores | **Implementado** para ajuste global com veredito (`propor_receita`, validação disjunta). Setores seguem **experimentais** | [vangogh/ajuste.py](../vangogh/ajuste.py) |
 | Pilha item/visual/exceção e revisões | **Implementado** em memória: hashes por camada, desfazer, refazer, revisão nova só quando algo muda | [vangogh/pilha.py](../vangogh/pilha.py) |
 | CLI | **Implementado**: `validar`, `migrar`, `hash`, `aplicar`, `exportar-lut`, `validar-lut` | [vangogh/\_\_main\_\_.py](../vangogh/__main__.py) |
-| Dashboard | **Protótipo**: abre e salva v1, migra preview/0, recusa o que não representa | [dashboard/](../dashboard/) |
+| Dashboard | **Implementado no Chromium**: prévia pela cadeia v1 + sRGB com paridade exata de pixels, imagem local, histórico, intensidade, hash canônico. Firefox e Safari não testados | [dashboard/](../dashboard/) |
 | Modelos de precisão | **Implementado**: quantização 8 a 16 bits, faixa total e limitada, Y'CbCr BT.601/709/2020, float32/float16 e buffers inteiros simulados | [vangogh/precisao.py](../vangogh/precisao.py), [PRECISAO.md](benchmarks/PRECISAO.md) |
 | Funções de transferência | **Implementado**: sRGB, OETF BT.709, BT.1886 (Lb = 0), gama 2,2, com extensão ímpar | [vangogh/transferencia.py](../vangogh/transferencia.py) |
 | Gerenciamento de espaços de cor | **Implementado** para 7 espaços D65 (BT.709, BT.2020, P3), validados contra tabelas publicadas, zscale e OCIO. A receita v1 segue em RGB linear BT.709; PQ, HLG, ACES e adaptação cromática pendentes | [vangogh/espacos.py](../vangogh/espacos.py), [ESPACOS-DE-COR.md](ESPACOS-DE-COR.md) |
@@ -68,6 +68,8 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D15 | LUT para editores no sinal codificado (`--entrada/--saida`), com as conversões dentro dela | Erra de 3 a 15 vezes menos que a LUT linear com o mesmo tamanho; 33³ sRGB fica em 1,1 código de 10 bits ([LUT.md](benchmarks/LUT.md)) | Exigir que o editor linearize antes da LUT |
 | D16 | Espaços de cor fora da receita; a receita v1 mantém um único espaço de trabalho | Não muda o contrato nem o hash das receitas existentes; o mesmo visual serve qualquer saída | Receita com domínio variável antes de existir migração |
 | D17 | Nenhum espaço chamado só "709"; `rec709` (cena) e `rec709-bt1886` (tela) são distintos | O zscale lineariza "709" pela BT.1886; a diferença chega a 0,072 ([ESPACOS-DE-COR.md](ESPACOS-DE-COR.md)) | Escolher um significado implícito |
+| D18 | Painel calcula forma canônica e SHA-256 próprios, iguais aos do Python | O painel roda de `file://`, onde `crypto.subtle` não é garantido; o histórico precisa do mesmo hash que a pilha Python. Vetores com números pequenos, inteiros e acentos | Hash só no Python ou hash do texto serializado em JS |
+| D19 | Prévia em 8 bits com tabela por canal quando a ordem permite, caminho genérico caso contrário | 4,6× mais rápido em 960 × 540 com os mesmos bytes; o arredondamento é `floor(255·v + 0,5)` dos dois lados | Aproximar a codificação sRGB por tabela, o que quebraria a paridade exata |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

@@ -12,7 +12,7 @@ Imagine uma cerimônia filmada por duas câmeras e fotografada entre a luz da ja
 
 **[Checkpoint e prompt para o próximo agente](docs/RETOMADA.md)** · [Plano de trabalho e melhorias](docs/PLANO.md) · [Estudo técnico e validação](docs/ESTUDO.md) · [Desenho do dashboard](docs/DASHBOARD.md) · [Integrações com DaVinci Resolve, Premiere Pro, Cine Studio e Proofer Studio](docs/INTEGRACOES.md)
 
-P0, P1 e P2 estão concluídas e P3 está em andamento: a [receita de cor v1](docs/receita-v1.md) tem leitor estrito, forma canônica com hash, migração do formato antigo do painel e vetores de referência. O motor saiu dos experimentos para o pacote `vangogh/`. Veja a [arquitetura e as decisões](docs/ARQUITETURA.md) e as [evidências de P0](docs/evidencias/P0.md). A [linha de base de precisão](docs/benchmarks/PRECISAO.md) adotou float32 para processar, explicou os níveis medidos no Kdenlive e isolou o desvio da LUT inversora no conversor do FFmpeg. Pedidos ao agente de engenharia reversa ficam em [docs/research](docs/research/PENDENCIAS-ENGENHARIA-REVERSA.md). A exportação de [LUT CUBE com manifesto](docs/benchmarks/LUT.md), inclusive para sinal sRGB ou Rec.709, foi comprovada no FFmpeg e no MLT em rgba64. Os [espaços de cor suportados](docs/ESPACOS-DE-COR.md) foram validados contra tabelas publicadas, FFmpeg zscale e OpenColorIO. O próximo marco é P4: painel ligado ao motor.
+P0, P1 e P2 estão concluídas e P3 está em andamento: a [receita de cor v1](docs/receita-v1.md) tem leitor estrito, forma canônica com hash, migração do formato antigo do painel e vetores de referência. O motor saiu dos experimentos para o pacote `vangogh/`. Veja a [arquitetura e as decisões](docs/ARQUITETURA.md) e as [evidências de P0](docs/evidencias/P0.md). A [linha de base de precisão](docs/benchmarks/PRECISAO.md) adotou float32 para processar, explicou os níveis medidos no Kdenlive e isolou o desvio da LUT inversora no conversor do FFmpeg. Pedidos ao agente de engenharia reversa ficam em [docs/research](docs/research/PENDENCIAS-ENGENHARIA-REVERSA.md). A exportação de [LUT CUBE com manifesto](docs/benchmarks/LUT.md), inclusive para sinal sRGB ou Rec.709, foi comprovada no FFmpeg e no MLT em rgba64. Os [espaços de cor suportados](docs/ESPACOS-DE-COR.md) foram validados contra tabelas publicadas, FFmpeg zscale e OpenColorIO. O [painel](docs/DASHBOARD.md) usa a mesma cadeia do motor, abre imagem local e tem histórico com desfazer; seus pixels batem com o Python código a código. O próximo marco é P5, lote.
 
 **[Estudo do Kdenlive 26.08.3](docs/kdenlive/README.md)** · [Ensaios com LUT e rampa de 10 bits](docs/kdenlive/ENSAIOS.md) · [Diretrizes para o próximo agente](docs/kdenlive/DIRETRIZES.md)
 
@@ -31,7 +31,8 @@ Python 3.10 ou mais recente, sem pacotes adicionais. `piloto.py` também requer 
 
 ```sh
 python -m unittest -v          # 95 testes; o de paridade com OpenColorIO é pulado sem `pip install opencolorio`
-node --test dashboard/receita.test.js
+node --test dashboard/receita.test.js dashboard/painel.test.js   # paridade do painel com o Python
+node tests/interface/painel_e2e.js   # painel no Chromium; requer Playwright
 python setores.py
 python piloto.py
 python -B research/benchmarks/precisao.py     # linha de base de precisão; NumPy opcional

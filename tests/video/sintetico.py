@@ -31,10 +31,10 @@ def quadro444(semente=1):
 def gravar_444(caminho, quadros=3, semente=1, faixa="tv", com_etiquetas=True):
     y, cb, cr = quadro444(semente)
     bruto = struct.pack(f"<{3 * W * H}H", *(y + cb + cr)) * quadros
-    tags = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-            "-color_range", faixa] if com_etiquetas else []
+    tags = ["-vf", f"setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range={faixa}"
+            ] if com_etiquetas else []
     subprocess.run([ferramenta("ffmpeg"), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv444p10le",
-                    "-s", f"{W}x{H}", "-r", "24", "-i", "-", "-c:v", "ffv1", "-level", "3", *tags, str(caminho)],
+                    "-s", f"{W}x{H}", "-r", "24", "-i", "-", *tags, "-c:v", "ffv1", "-level", "3", str(caminho)],
                    input=bruto, check=True, timeout=120)
     return y, cb, cr
 
@@ -57,7 +57,8 @@ def gravar_planos(caminho, planos=PLANOS):
     for i, (fonte, n) in enumerate(planos):
         entradas += ["-f", "lavfi", "-i", f"{fonte},trim=end_frame={n},setpts=PTS-STARTPTS,format=yuv422p10le"]
         filtros.append(f"[{i}:v]")
-    grafo = "".join(filtros) + f"concat=n={len(planos)}:v=1:a=0[v]"
+    grafo = ("".join(filtros) + f"concat=n={len(planos)}:v=1:a=0,"
+             "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[v]")
     subprocess.run([ferramenta("ffmpeg"), "-v", "error", "-y", *entradas, "-filter_complex", grafo, "-map", "[v]",
                     "-c:v", "ffv1", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                     "-color_range", "tv", str(caminho)], check=True, timeout=300)

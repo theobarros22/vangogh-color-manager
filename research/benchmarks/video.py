@@ -56,8 +56,8 @@ def main():
         n, dados, man = L.exportar(rec, 33, entrada="rec709-bt1886", saida="rec709-bt1886")
         (d / n).write_bytes(dados)
         subprocess.run([ff, "-v", "error", "-f", "lavfi", "-i", f"testsrc2=s={W}x{H}:r=24:d={a.segundos}",
-                        "-vf", "format=yuv422p10le", "-c:v", "ffv1", "-level", "3", "-color_primaries", "bt709",
-                        "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv", str(d / "fonte.mkv")],
+                        "-vf", "format=yuv422p10le,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:"
+                        "range=tv", "-c:v", "ffv1", "-level", "3", str(d / "fonte.mkv")],
                        check=True, timeout=1200)
         quadros = 24 * a.segundos
         ref = None

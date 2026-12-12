@@ -109,15 +109,27 @@ def sinal(info, declarado=None):
     return {"espaco": espaco, "faixa": faixa, "matriz": matriz}
 
 
+TRC = {"rec709-bt1886": ("709", "bt709"), "srgb": ("iec61966-2-1", "iec61966-2-1")}  # (zscale, etiqueta)
+
+
 def filtro_lut(sinal_in, cube, sinal_out=None, pix_saida="yuv422p10le", interp="tetrahedral"):
-    """Grafo: Y'CbCr -> R'G'B' float (zscale) -> lut3d -> Y'CbCr (zscale). Sem mudar a transferência."""
+    """Grafo: Y'CbCr -> R'G'B' float (zscale) -> lut3d -> Y'CbCr (zscale) -> etiquetas.
+
+    Primárias e transferência são declaradas iguais dos dois lados do zscale (nenhuma
+    conversão de transferência); só matriz e faixa mudam. O setparams final grava as
+    etiquetas no quadro, porque o FFmpeg 8 prefere as do quadro às opções de saída.
+    """
     so = sinal_out or sinal_in
     esc = str(cube).replace("\\", "/").replace(":", "\\\\:").replace("'", "\\'")
-    ida = (f"zscale=matrixin={MATRIZ_ZSCALE[sinal_in['matriz']]}:rangein={sinal_in['faixa']}:range=full,"
+    t_in, t_out = TRC[sinal_in["espaco"]][0], TRC[so["espaco"]][0]
+    ida = (f"zscale=primariesin=709:primaries=709:transferin={t_in}:transfer={t_in}:"
+           f"matrixin={MATRIZ_ZSCALE[sinal_in['matriz']]}:rangein={sinal_in['faixa']}:range=full,"
            "format=gbrpf32le")
-    volta = (f"zscale=matrix={MATRIZ_ZSCALE[so['matriz']]}:rangein=full:range={so['faixa']},"
-             f"format={pix_saida}")
-    return f"{ida},lut3d=file='{esc}':interp={interp},{volta}"
+    volta = (f"zscale=primariesin=709:primaries=709:transferin={t_out}:transfer={t_out}:"
+             f"matrix={MATRIZ_ZSCALE[so['matriz']]}:rangein=full:range={so['faixa']},format={pix_saida}")
+    tags = (f"setparams=color_primaries=bt709:color_trc={TRC[so['espaco']][1]}:colorspace={so['matriz']}:"
+            f"range={'tv' if so['faixa'] == 'limited' else 'pc'}")
+    return f"{ida},lut3d=file='{esc}':interp={interp},{volta},{tags}"
 
 
 def _sha_arquivo(caminho):

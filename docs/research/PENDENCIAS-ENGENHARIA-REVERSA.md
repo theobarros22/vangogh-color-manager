@@ -46,4 +46,5 @@ Formato: tecnologia, problema, comportamento esperado, evidência, pergunta, imp
 - **Esperado.** RGB de 8 bits deveria errar perto de 0,004 e manter a rampa monotônica, como o controle `format=rgb24` sem MLT.
 - **Evidência.** [LUT.md](../benchmarks/LUT.md) e [findings Windows](../../research/findings/lut-consumidores-ffmpeg8.1.1-mlt7.43-windows.json), hash da saída `dd3ff7d3…e7ed`. O caminho padrão já é explicado por 4:2:2 de 8 bits (controle sem MLT: 0,665 contra 0,686). O rgba64 bate com o FFmpeg (p95 0).
 - **Pergunta.** Que conversões o MLT insere em `rgba` entre o producer, o filtro `avfilter.lut3d` e o consumer (formato negociado com o grafo do libavfilter, passagem por YUV, faixa assumida, alfa pré-multiplicado)? Por que a ordem dos níveis se inverte?
+- **Complemento.** Com a LUT sRGB 33³ o rgba erra 0,129 mas a rampa fica monotônica (238 níveis, hash `292ed809…04de`). A inversão depende da LUT; o erro alto não.
 - **Impacto.** Decide se o manifesto só aceita rgba64 no MLT (estado atual) ou se rgba pode ser liberado com uma correção. **Prioridade.** Média. **Estado.** Aberto.

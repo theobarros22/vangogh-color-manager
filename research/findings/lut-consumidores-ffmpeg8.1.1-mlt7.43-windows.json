@@ -6,7 +6,6 @@
  "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
  "melt": "melt.exe 7.43.0",
  "pixels": 8192,
- "ambiente": "Windows, distribuição Kdenlive 26.08.3 standalone (SHA-256 a25427b1...), commit 11c34be; controles via_* rodados à parte com as mesmas funções do script",
  "interpolacao_propria_vs_formula": {
   "maximo": 0.000771,
   "p95": 0.000524,
@@ -109,5 +108,7 @@
    },
    "sha256": "b8aac2bab724790e9adcaab5792c5f78793c8a2391e52655bef7e2e3fa782703"
   }
- }
+ },
+ "espaco": "linear-bt709",
+ "ambiente": "Windows, Kdenlive 26.08.3 standalone; rodado duas vezes (commits 11c34be e 0969d55) com hashes de saída idênticos"
 }

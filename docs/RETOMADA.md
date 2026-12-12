@@ -19,11 +19,11 @@ A pesquisa produziu um estudo estático, dois ensaios numéricos, um painel de d
 - **P0 concluída.** Pilotos, testes e sondas do Kdenlive reproduzidos sem divergência. [Evidências](evidencias/P0.md).
 - **P1 concluída.** [Receita v1](receita-v1.md) em [vangogh/receita.py](../vangogh/receita.py), exemplos em [examples/](../examples/), vetores e recusas em [vetores/](../vetores/).
 - **P2 concluída.** Motor, medição, ajuste com veredito (`propor_receita`), pilha item/visual/exceção com revisões, CLI. [Arquitetura e decisões](ARQUITETURA.md).
-- **P3 parcial.** `exportar-lut` e `validar-lut`: CUBE + manifesto com hashes e guarda contra aplicação dupla. Comprovado no FFmpeg e no MLT em rgba64; o caminho padrão e o rgba do MLT falham ([LUT.md](benchmarks/LUT.md), RE-05).
+- **P3 concluída para SDR D65.** `exportar-lut` com `--entrada/--saida` gera LUT para sinal codificado, com manifesto. Sete espaços validados ([ESPACOS-DE-COR.md](ESPACOS-DE-COR.md)). No MLT só rgba64 é correto ([LUT.md](benchmarks/LUT.md), RE-05).
 - **Precisão.** [Linha de base](benchmarks/PRECISAO.md): float32 para processar e float64 como referência. O modelo reproduz os níveis do MLT. O desvio de 3 códigos vem do swscale (branco 0,99615), e não da LUT. Ferramentas de pesquisa e pedidos ao agente de engenharia reversa em [docs/research](research/FERRAMENTAS.md).
 - **Painel.** Abre e salva v1, migra preview/0 e recusa receitas que não representa sem perda.
 
-Não há plugin, gerenciamento de espaços de cor além de RGB linear BT.709, leitura de mídia real ou processamento em lote. Sol de trigo usa saturação 0,97 (painel). O alvo do piloto e dos ensaios do Kdenlive usa 0,78. São receitas diferentes.
+Não há plugin, HDR, ACES, leitura de mídia real ou processamento em lote. Sol de trigo usa saturação 0,97 (painel). O alvo do piloto e dos ensaios do Kdenlive usa 0,78. São receitas diferentes.
 
 ## Ordem de leitura
 
@@ -41,11 +41,11 @@ Leia o [estudo](kdenlive/README.md), os [ensaios reproduzíveis](kdenlive/ENSAIO
 ## 🚀 Próxima ação para o agente receptor
 
 ```text
-Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. Confira a main, as PRs abertas e a branch claude/project-thread-noa6xv. Leia docs/RETOMADA.md, docs/ARQUITETURA.md, docs/receita-v1.md, docs/benchmarks/LUT.md e docs/kdenlive/DIRETRIZES.md.
+Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. Confira a main, as PRs abertas e a branch claude/project-thread-noa6xv. Leia docs/RETOMADA.md, docs/ARQUITETURA.md, docs/receita-v1.md, docs/ESPACOS-DE-COR.md, docs/benchmarks/LUT.md e docs/DASHBOARD.md.
 
 Rode python -m unittest -v, node --test dashboard/receita.test.js, python setores.py e python piloto.py. Compare com docs/evidencias/P0.md.
 
-Conclua P3: gerenciamento de espaços de cor. Modele primárias, transferência, faixa, matriz e ponto branco de entrada e saída de forma explícita, sem ampliar a receita v1 sem migração. Comece por sRGB e BT.709 (transferência e faixa), com referência independente (fórmula publicada e OpenColorIO opcional). Só anuncie um espaço depois de validado. Registre no manifesto o branco efetivo do consumidor medido (RE-02). Repita lut_consumidores.py com identidade e inversão além de Sol de trigo.
+Faça P4: ligue o painel à referência. A prévia do painel deve usar a mesma cadeia da receita v1 (receita.js) e a conversão sRGB de ESPACOS-DE-COR.md, conferida pelos vetores compartilhados. Abra uma imagem de teste local sem enviá-la a nenhum servidor, mostre antes/depois, histórico com desfazer/refazer equivalente a vangogh/pilha.py e recusa visível. Meça paridade com o Python em pixels e navegação por teclado.
 
 Acompanhe RE-01, RE-02 e RE-05 em docs/research/PENDENCIAS-ENGENHARIA-REVERSA.md. Não altere resultados históricos. Não publique mídia privada nem binários de terceiros. Atualize este checkpoint, docs/PLANO.md e as evidências no mesmo PR.
 ```

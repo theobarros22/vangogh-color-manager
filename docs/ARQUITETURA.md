@@ -14,8 +14,8 @@
 | CLI | **Implementado**: `validar`, `migrar`, `hash`, `aplicar`, `exportar-lut`, `validar-lut` | [vangogh/\_\_main\_\_.py](../vangogh/__main__.py) |
 | Dashboard | **Protótipo**: abre e salva v1, migra preview/0, recusa o que não representa | [dashboard/](../dashboard/) |
 | Modelos de precisão | **Implementado**: quantização 8 a 16 bits, faixa total e limitada, Y'CbCr BT.601/709/2020, float32/float16 e buffers inteiros simulados | [vangogh/precisao.py](../vangogh/precisao.py), [PRECISAO.md](benchmarks/PRECISAO.md) |
-| Funções de transferência | **Parcial**: só sRGB, usada nos ensaios; fora do contrato v1 | [vangogh/transferencia.py](../vangogh/transferencia.py) |
-| Gerenciamento de espaços de cor | Pendente (P3). v1 aceita só RGB linear BT.709 D65 | — |
+| Funções de transferência | **Implementado**: sRGB, OETF BT.709, BT.1886 (Lb = 0), gama 2,2, com extensão ímpar | [vangogh/transferencia.py](../vangogh/transferencia.py) |
+| Gerenciamento de espaços de cor | **Implementado** para 7 espaços D65 (BT.709, BT.2020, P3), validados contra tabelas publicadas, zscale e OCIO. A receita v1 segue em RGB linear BT.709; PQ, HLG, ACES e adaptação cromática pendentes | [vangogh/espacos.py](../vangogh/espacos.py), [ESPACOS-DE-COR.md](ESPACOS-DE-COR.md) |
 | Motor de LUTs e manifesto | **Implementado**: CUBE 3D, interpolação tetraédrica e trilinear própria, manifesto com hashes, requisitos do consumidor e cadeia contra aplicação dupla. Comprovado no FFmpeg e no MLT em rgba64 | [vangogh/lut.py](../vangogh/lut.py), [LUT.md](benchmarks/LUT.md) |
 | Leitura de mídia, lote, máscaras, temporal, GPU, integrações | Pendentes (P4 a P8) | — |
 
@@ -65,6 +65,9 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D11 | Validar consumidores sempre com um caso não simétrico, além da identidade | A identidade esconde o branco 0,99615 do swscale; a inversão o expõe como +3 códigos ([RE-02](research/PENDENCIAS-ENGENHARIA-REVERSA.md)) | Aprovar um destino só com a LUT identidade |
 | D12 | Ghidra e REA só na pesquisa, com hipóteses confirmadas por teste próprio | Pseudocódigo é reconstrução; o produto não pode depender de ferramenta nem de código de terceiros ([FERRAMENTAS.md](research/FERRAMENTAS.md)) | Portar pseudocódigo para o motor |
 | D13 | LUT e manifesto saem juntos; o manifesto exige 16 bits ou float, croma 4:4:4 e, no MLT, `mlt_image_format=rgba64` | rgba64 reproduz o FFmpeg (p95 0); o caminho padrão erra 0,686 por 4:2:2 de 8 bits e o rgba 0,137 sem monotonicidade ([LUT.md](benchmarks/LUT.md)) | Entregar só o `.cube` e confiar no padrão do editor |
+| D15 | LUT para editores no sinal codificado (`--entrada/--saida`), com as conversões dentro dela | Erra de 3 a 15 vezes menos que a LUT linear com o mesmo tamanho; 33³ sRGB fica em 1,1 código de 10 bits ([LUT.md](benchmarks/LUT.md)) | Exigir que o editor linearize antes da LUT |
+| D16 | Espaços de cor fora da receita; a receita v1 mantém um único espaço de trabalho | Não muda o contrato nem o hash das receitas existentes; o mesmo visual serve qualquer saída | Receita com domínio variável antes de existir migração |
+| D17 | Nenhum espaço chamado só "709"; `rec709` (cena) e `rec709-bt1886` (tela) são distintos | O zscale lineariza "709" pela BT.1886; a diferença chega a 0,072 ([ESPACOS-DE-COR.md](ESPACOS-DE-COR.md)) | Escolher um significado implícito |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

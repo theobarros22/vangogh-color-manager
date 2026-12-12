@@ -1,0 +1,113 @@
+{
+ "receita": "sol-de-trigo",
+ "espaco": "srgb",
+ "hash_receita": "sha256:cd2082dd7df07fa8f84b5ec5944766966e7132dbd2ea775675de7615760e3176",
+ "lut": "sol-de-trigo-r1-33-srgb.cube",
+ "hash_lut": "sha256:fb2fde65de9a26b430924cebbddabf05c4f1b1892a7c88668dd3c46ef3519d36",
+ "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+ "melt": "melt.exe 7.43.0",
+ "pixels": 8192,
+ "interpolacao_propria_vs_formula": {
+  "maximo": 0.001062,
+  "p95": 0.000415,
+  "media": 0.0001289,
+  "niveis_rampa": 256,
+  "rampa_monotonica": true
+ },
+ "casos": {
+  "ffmpeg_direto": {
+   "contra_formula": {
+    "maximo": 0.001051,
+    "p95": 0.000406,
+    "media": 0.0001213,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   },
+   "contra_propria": {
+    "maximo": 1.5e-05,
+    "p95": 1.5e-05,
+    "media": 1.13e-05,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   }
+  },
+  "ffmpeg_via_yuv422p": {
+   "contra_formula": {
+    "maximo": 0.724599,
+    "p95": 0.437004,
+    "media": 0.2170608,
+    "niveis_rampa": 175,
+    "rampa_monotonica": true
+   }
+  },
+  "ffmpeg_via_yuv444p": {
+   "contra_formula": {
+    "maximo": 0.012076,
+    "p95": 0.007753,
+    "media": 0.0038397,
+    "niveis_rampa": 175,
+    "rampa_monotonica": true
+   }
+  },
+  "ffmpeg_via_rgb24": {
+   "contra_formula": {
+    "maximo": 0.004348,
+    "p95": 0.002203,
+    "media": 0.001434,
+    "niveis_rampa": 255,
+    "rampa_monotonica": true
+   }
+  },
+  "mlt_padrao": {
+   "contra_formula": {
+    "maximo": 0.745611,
+    "p95": 0.474193,
+    "media": 0.2441266,
+    "niveis_rampa": 184,
+    "rampa_monotonica": true
+   },
+   "contra_ffmpeg": {
+    "maximo": 0.745617,
+    "p95": 0.474205,
+    "media": 0.2440862,
+    "niveis_rampa": 184,
+    "rampa_monotonica": true
+   },
+   "sha256": "4db5768b58f0bd5aa2695905b55bfe3acad123ea3470fea38f86e3e50d52b794"
+  },
+  "mlt_rgba": {
+   "contra_formula": {
+    "maximo": 0.128696,
+    "p95": 0.093802,
+    "media": 0.0438087,
+    "niveis_rampa": 238,
+    "rampa_monotonica": true
+   },
+   "contra_ffmpeg": {
+    "maximo": 0.128969,
+    "p95": 0.093797,
+    "media": 0.0438357,
+    "niveis_rampa": 238,
+    "rampa_monotonica": true
+   },
+   "sha256": "292ed8098a719ff578cd44865b816fed97652fd6efe3edb0207549558cb004de"
+  },
+  "mlt_rgba64": {
+   "contra_formula": {
+    "maximo": 0.001051,
+    "p95": 0.000406,
+    "media": 0.0001213,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   },
+   "contra_ffmpeg": {
+    "maximo": 1.5e-05,
+    "p95": 0.0,
+    "media": 1e-07,
+    "niveis_rampa": 256,
+    "rampa_monotonica": true
+   },
+   "sha256": "c371c8b01929e4d653671588e0c020012274183c1bbd54f52a884db2f6afeb9f"
+  }
+ }
+}

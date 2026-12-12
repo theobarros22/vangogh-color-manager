@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Linha de comando: python -m vangogh {validar,migrar,hash,aplicar} ..."""
 import argparse
+from fractions import Fraction
 import json
 import sys
 from pathlib import Path
 
-from . import __version__, espacos as E, lut as L, receita as R
+from . import __version__, espacos as E, lut as L, receita as R, video as V
 
 
 def _ler(caminho):
@@ -39,8 +40,23 @@ def main(argv=None):
     vl = sub.add_parser("validar-lut", help="confere manifesto, LUT e, opcionalmente, a receita")
     vl.add_argument("manifesto")
     vl.add_argument("--receita")
+    vs = sub.add_parser("video-sondar", help="mostra codec, bits, faixa, primárias, transferência e matriz de um vídeo")
+    vs.add_argument("video")
+    vp = sub.add_parser("video-planos", help="lista os planos de um vídeo por cortes secos")
+    vp.add_argument("video")
+    va = sub.add_parser("video-aplicar", help="aplica uma LUT do VanGogh (com manifesto) a um vídeo, sem sobrescrever")
+    va.add_argument("entrada")
+    va.add_argument("saida")
+    va.add_argument("manifesto", help="arquivo .manifest.json; a LUT é lida da mesma pasta")
+    va.add_argument("--codec", default="prores", choices=list(V.CODECS))
+    va.add_argument("--pix", help="yuv422p10le (padrão), yuv444p10le, yuv422p12le ou yuv444p12le")
+    va.add_argument("--espaco", help="declara o espaço quando o arquivo não tem etiqueta (ex.: rec709-bt1886)")
+    va.add_argument("--faixa", choices=["limited", "full"], help="declara a faixa quando falta etiqueta")
+    va.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE), help="declara a matriz quando falta etiqueta")
     args = ap.parse_args(argv)
     try:
+        if args.cmd.startswith("video-"):
+            return _video(args)
         if args.cmd == "migrar":
             texto = R.serializar(R.migrar_preview0(_ler(args.arquivo), args.id, args.nome))
             if args.saida:
@@ -87,6 +103,32 @@ def main(argv=None):
     except (OSError, ValueError, KeyError) as e:
         print(f"erro: {e}", file=sys.stderr)
         return 2
+
+
+def _video(args):
+    if args.cmd == "video-sondar":
+        info = V.sondar(args.video)
+        print(json.dumps(info, indent=1, ensure_ascii=False))
+        try:
+            print("sinal:", json.dumps(V.sinal(info), ensure_ascii=False))
+        except V.VideoInvalido as e:
+            print(f"sinal: {e}")
+        return 0
+    if args.cmd == "video-planos":
+        info = V.sondar(args.video)
+        fps = float(Fraction(info["fps"]))
+        for i, (a, b) in enumerate(V.planos(args.video), 1):
+            dur = f" · {(b - a + 1) / fps:.2f} s" if fps else ""
+            print(f"plano {i:3d}: quadros {a}–{b} ({b - a + 1}){dur}")
+        return 0
+    man_path = Path(args.manifesto)
+    man = json.loads(_ler(man_path))
+    declarado = {k: v for k, v in (("espaco", args.espaco), ("faixa", args.faixa), ("matriz", args.matriz)) if v}
+    r = V.aplicar(args.entrada, args.saida, man_path.parent / man["artifact"]["file"], man, args.codec,
+                  declarado or None, args.pix)
+    print(f"gravado {args.saida} ({r['codec']}, {r['pix_fmt']}) · receita {r['receita']['id']} · "
+          f"manifesto em {args.saida}.vangogh.json")
+    return 0
 
 
 if __name__ == "__main__":

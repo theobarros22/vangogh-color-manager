@@ -1,0 +1,249 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Pipeline de vídeo para filmes (F1): sondar, separar planos e aplicar LUT com manifesto.
+
+O VanGogh não decodifica vídeo: chama o FFmpeg instalado (processo externo, sem
+vínculo de código). O motor gera a LUT e o FFmpeg a aplica; Python não processa
+quadros no render.
+
+Decisões (docs/VIDEO.md):
+- Y'CbCr <-> R'G'B' sempre pelo zscale (zimg), em gbrpf32le. O conversor padrão do FFmpeg
+  (swscale) leva o branco de vídeo a 0,99615 (RE-02) e desvia +3 códigos numa LUT inversora.
+- O espaço do sinal vem das etiquetas do arquivo. Etiqueta ausente ou desconhecida exige
+  declaração explícita; nada é suposto em silêncio.
+- A LUT só é aplicada se o manifesto confere com os bytes, se o domínio de entrada e saída
+  bate com o vídeo e se a mesma receita ainda não foi aplicada (etiqueta no arquivo e
+  manifesto ao lado).
+- Saída nunca sobrescreve; é gravada em temporário e renomeada.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+from fractions import Fraction
+from pathlib import Path
+
+from . import __version__
+from . import lut as L
+
+ESQUEMA_RENDER = "vangogh.render-manifest/1"
+
+# Etiquetas do FFmpeg -> nomes de vangogh.espacos para o sinal R'G'B'.
+# Rec.709 SDR é interpretado como sinal de tela BT.1886 (D17), como faz o zscale.
+ESPACO_POR_ETIQUETA = {("bt709", "bt709"): "rec709-bt1886", ("bt709", "iec61966-2-1"): "srgb"}
+MATRIZ_ZSCALE = {"bt709": "709", "bt470bg": "470bg", "smpte170m": "170m", "bt2020nc": "2020_ncl"}
+CODECS = {
+    "ffv1": {"ext": (".mkv",), "args": ["-c:v", "ffv1", "-level", "3", "-g", "1", "-slicecrc", "1"],
+             "pix": "yuv422p10le", "sem_perda": True},
+    "prores": {"ext": (".mov",), "args": ["-c:v", "prores_ks", "-profile:v", "3", "-vendor", "apl0"],  # 422 HQ
+               "pix": "yuv422p10le", "sem_perda": False},
+    "dnxhr": {"ext": (".mov", ".mxf"), "args": ["-c:v", "dnxhd", "-profile:v", "dnxhr_hqx"],
+              "pix": "yuv422p10le", "sem_perda": False},
+    "h264-10": {"ext": (".mp4", ".mov", ".mkv"), "args": ["-c:v", "libx264", "-crf", "10", "-preset", "slow"],
+                "pix": "yuv422p10le", "sem_perda": False},
+}
+
+
+class VideoInvalido(ValueError):
+    pass
+
+
+def ferramenta(nome):
+    caminho = os.environ.get(f"VANGOGH_{nome.upper()}") or shutil.which(nome)
+    if not caminho:
+        raise VideoInvalido(f"{nome} não encontrado; instale o FFmpeg ou defina VANGOGH_{nome.upper()}")
+    return caminho
+
+
+def _bits(pix_fmt):
+    m = re.search(r"(\d+)(le|be)$", pix_fmt or "")
+    if pix_fmt in ("p010le", "p010be", "y210le"):
+        return 10
+    return int(m.group(1)) if m and int(m.group(1)) in (9, 10, 12, 14, 16) else 8
+
+
+def sondar(arquivo):
+    """Metadados do primeiro fluxo de vídeo, pelo ffprobe."""
+    p = subprocess.run([ferramenta("ffprobe"), "-v", "error", "-select_streams", "v:0", "-count_packets",
+                        "-show_streams", "-show_format", "-of", "json", str(arquivo)],
+                       capture_output=True, timeout=300)
+    if p.returncode:
+        raise VideoInvalido(f"ffprobe falhou: {p.stderr.decode('utf8', 'replace')[:300]}")
+    j = json.loads(p.stdout)
+    if not j.get("streams"):
+        raise VideoInvalido("nenhum fluxo de vídeo")
+    s = j["streams"][0]
+    fps = Fraction(s.get("r_frame_rate", "0/1"))
+    tags = {**j.get("format", {}).get("tags", {}), **s.get("tags", {})}
+    return {"arquivo": str(arquivo), "codec": s.get("codec_name"), "pix_fmt": s.get("pix_fmt"),
+            "bits": _bits(s.get("pix_fmt")), "largura": s.get("width"), "altura": s.get("height"),
+            "fps": f"{fps.numerator}/{fps.denominator}", "quadros": int(s.get("nb_read_packets") or 0),
+            # ProRes é sempre faixa de vídeo (limitada); o MOV não guarda essa etiqueta.
+            "faixa": {"tv": "limited", "pc": "full"}.get(s.get("color_range"),
+                                                       "limited" if s.get("codec_name") == "prores" else None),
+            "primarias": s.get("color_primaries"), "transferencia": s.get("color_transfer"),
+            "matriz": s.get("color_space"),
+            "vangogh": [v for k, v in tags.items() if k.lower() == "vangogh_receitas"]}
+
+
+def sinal(info, declarado=None):
+    """Resolve (espaco, faixa, matriz) do sinal. `declarado` sobrepõe etiquetas ausentes.
+
+    Recusa o que não sabe tratar: HDR, Rec.2020, log de câmera, etiquetas ausentes sem declaração.
+    """
+    d = dict(declarado or {})
+    faixa = d.get("faixa") or info.get("faixa")
+    matriz = d.get("matriz") or info.get("matriz")
+    espaco = d.get("espaco") or ESPACO_POR_ETIQUETA.get((info.get("primarias"), info.get("transferencia")))
+    falta = []
+    if not espaco:
+        falta.append(f"espaço (primárias {info.get('primarias')!r}, transferência {info.get('transferencia')!r}"
+                     " não suportadas ou ausentes)")
+    if faixa not in ("limited", "full"):
+        falta.append("faixa (limited ou full)")
+    if matriz not in MATRIZ_ZSCALE:
+        falta.append(f"matriz ({matriz!r})")
+    if falta:
+        raise VideoInvalido("declare ou corrija: " + "; ".join(falta))
+    return {"espaco": espaco, "faixa": faixa, "matriz": matriz}
+
+
+def filtro_lut(sinal_in, cube, sinal_out=None, pix_saida="yuv422p10le", interp="tetrahedral"):
+    """Grafo: Y'CbCr -> R'G'B' float (zscale) -> lut3d -> Y'CbCr (zscale). Sem mudar a transferência."""
+    so = sinal_out or sinal_in
+    esc = str(cube).replace("\\", "/").replace(":", "\\\\:").replace("'", "\\'")
+    ida = (f"zscale=matrixin={MATRIZ_ZSCALE[sinal_in['matriz']]}:rangein={sinal_in['faixa']}:range=full,"
+           "format=gbrpf32le")
+    volta = (f"zscale=matrix={MATRIZ_ZSCALE[so['matriz']]}:rangein=full:range={so['faixa']},"
+             f"format={pix_saida}")
+    return f"{ida},lut3d=file='{esc}':interp={interp},{volta}"
+
+
+def _sha_arquivo(caminho):
+    h = hashlib.sha256()
+    with open(caminho, "rb") as f:
+        for bloco in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloco)
+    return "sha256:" + h.hexdigest()
+
+
+def receitas_aplicadas(arquivo, info=None):
+    """Hashes de receitas já incorporadas: etiqueta no contêiner e manifesto ao lado."""
+    info = info or sondar(arquivo)
+    hashes = set()
+    for v in info.get("vangogh", []):
+        hashes.update(x for x in v.split(",") if x)
+    lado = Path(str(arquivo) + ".vangogh.json")
+    if lado.exists():
+        try:
+            hashes.update(json.loads(lado.read_text("utf-8")).get("receitas_aplicadas", []))
+        except (ValueError, OSError):
+            raise VideoInvalido(f"manifesto ao lado ilegível: {lado}") from None
+    return sorted(hashes)
+
+
+def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix=None, ffmpeg_extra=()):
+    """Aplica uma LUT exportada pelo VanGogh a um vídeo. Devolve o manifesto do render."""
+    entrada, saida, cube = Path(entrada), Path(saida), Path(cube)
+    if codec not in CODECS:
+        raise VideoInvalido(f"codec {codec!r}; use um de {', '.join(CODECS)}")
+    if saida.suffix.lower() not in CODECS[codec]["ext"]:
+        raise VideoInvalido(f"{codec} grava em {'/'.join(CODECS[codec]['ext'])}")
+    if saida.exists():
+        raise VideoInvalido(f"{saida} já existe; o VanGogh nunca sobrescreve")
+    if saida.resolve() == entrada.resolve():
+        raise VideoInvalido("saída igual à entrada")
+    dados = cube.read_bytes()
+    L.validar_par(manifesto, dados)
+    info = sondar(entrada)
+    anteriores = receitas_aplicadas(entrada, info)
+    rec_hash = manifesto["recipe"]["hash"]
+    if rec_hash in anteriores:
+        raise VideoInvalido("esta receita já foi aplicada a este vídeo (aplicação dupla recusada)")
+    sig = sinal(info, declarado)
+    dom_in, dom_out = manifesto["domain"]["input"].get("name"), manifesto["domain"]["output"].get("name")
+    if dom_in != sig["espaco"] or dom_out != sig["espaco"]:
+        raise VideoInvalido(f"a LUT espera {dom_in} -> {dom_out}, mas o vídeo é {sig['espaco']}; "
+                            f"exporte com --entrada {sig['espaco']} --saida {sig['espaco']}")
+    cadeia = anteriores + [rec_hash]
+    pix = pix or CODECS[codec]["pix"]
+    if pix not in ("yuv422p10le", "yuv444p10le", "yuv422p12le", "yuv444p12le"):
+        raise VideoInvalido(f"formato de pixel {pix} não suportado na saída")
+    grafo = filtro_lut(sig, cube.resolve(), pix_saida=pix)
+    tmp = saida.with_name(f".{saida.stem}.parcial-{os.getpid()}{saida.suffix}")
+    prim, trc = "bt709", "iec61966-2-1" if sig["espaco"] == "srgb" else "bt709"
+    cmd = [ferramenta("ffmpeg"), "-v", "error", "-nostdin", "-i", str(entrada), "-map", "0:v:0", "-map", "0:a?",
+           "-c:a", "copy", "-vf", grafo, *CODECS[codec]["args"], "-pix_fmt", pix,
+           "-color_primaries", prim, "-color_trc", trc, "-colorspace", sig["matriz"],
+           "-color_range", "tv" if sig["faixa"] == "limited" else "pc",
+           "-metadata", f"vangogh_receitas={','.join(cadeia)}", "-map_metadata", "0", *ffmpeg_extra]
+    if saida.suffix.lower() in (".mov", ".mp4"):
+        cmd += ["-movflags", "use_metadata_tags"]
+    cmd.append(str(tmp))
+    try:
+        p = subprocess.run(cmd, capture_output=True, timeout=24 * 3600)
+        if p.returncode:
+            raise VideoInvalido(f"ffmpeg falhou: {p.stderr.decode('utf8', 'replace')[-400:]}")
+        if saida.exists():
+            raise VideoInvalido(f"{saida} apareceu durante o render; não sobrescrevo")
+        os.replace(tmp, saida)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    versao = subprocess.check_output([ferramenta("ffmpeg"), "-version"]).decode().splitlines()[0]
+    man = {"schema": ESQUEMA_RENDER, "generator": f"vangogh {__version__}", "ffmpeg": versao,
+           "entrada": {**info, "hash": _sha_arquivo(entrada)}, "sinal": sig,
+           "lut": {"arquivo": cube.name, "hash": manifesto["artifact"]["hash"], "size": manifesto["artifact"]["size"]},
+           "receita": manifesto["recipe"], "receitas_aplicadas": cadeia,
+           "codec": codec, "sem_perda": CODECS[codec]["sem_perda"], "pix_fmt": pix, "filtro": grafo,
+           "saida": {"arquivo": saida.name, "hash": _sha_arquivo(saida)}}
+    lado = Path(str(saida) + ".vangogh.json")
+    lado.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n", "utf-8")
+    return man
+
+
+def pontuacoes(arquivo):
+    """Pontuação de mudança de cena de cada quadro (filtro scdet do FFmpeg, 0 a 100)."""
+    p = subprocess.run([ferramenta("ffmpeg"), "-v", "error", "-nostdin", "-i", str(arquivo), "-map", "0:v:0",
+                        "-vf", "scdet=threshold=100,metadata=mode=print:key=lavfi.scd.score:file=-",
+                        "-f", "null", "-"], capture_output=True, timeout=24 * 3600)
+    if p.returncode:
+        raise VideoInvalido(f"ffmpeg falhou: {p.stderr.decode('utf8', 'replace')[-300:]}")
+    return [float(m.group(1)) for m in re.finditer(rb"lavfi\.scd\.score=([0-9.]+)", p.stdout)]
+
+
+def detectar_cortes(pont, minimo=3.0, razao=8.0, janela=12, distancia=6):
+    """Cortes secos a partir das pontuações, sem limiar fixo único.
+
+    Um quadro é corte se a pontuação passa de `minimo`, é `razao` vezes maior que a mediana
+    dos `janela` quadros anteriores (adapta a planos com muito movimento) e é a maior num
+    raio de `distancia` quadros (um corte gera um pico; o quadro seguinte pode ter um eco).
+    """
+    cortes = []
+    for i in range(1, len(pont)):
+        v = pont[i]
+        if v < minimo:
+            continue
+        ant = sorted(pont[max(0, i - janela):i])
+        med = ant[len(ant) // 2] if ant else 0.0
+        if v < razao * max(med, 0.05):
+            continue
+        viz = pont[max(1, i - distancia):i + distancia + 1]
+        if v < max(viz):
+            continue
+        if cortes and i - cortes[-1] < distancia:
+            continue
+        cortes.append(i)
+    return cortes
+
+
+def planos(arquivo, **opcoes):
+    """Planos como lista de (primeiro_quadro, último_quadro), por cortes secos.
+
+    Dissolvências e fusões não são detectadas como corte (limitação documentada).
+    """
+    pont = pontuacoes(arquivo)
+    cortes = detectar_cortes(pont, **opcoes)
+    bordas = [0] + cortes + [len(pont)]
+    return [(a, b - 1) for a, b in zip(bordas, bordas[1:]) if b > a]

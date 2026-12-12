@@ -16,8 +16,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Testar ajustes e setores
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Testar motor, receita v1 e ajustes
         run: python -m unittest -v
+      - name: Testar o leitor de receita do painel
+        run: node --test dashboard/receita.test.js
+      - name: Conferir vetores contra a fórmula independente
+        run: |
+          python vetores/gerar.py
+          git diff --exit-code vetores/
+      - name: Ensaio de setores
+        run: python setores.py
       - name: Instalar FFmpeg
         run: |
           sudo apt-get update

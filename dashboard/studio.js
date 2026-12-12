@@ -67,7 +67,12 @@ landscape();
 const input=src.getImageData(0,0,W,H).data;
 const frame=dst.createImageData(W,H);
 const keys=["ev","power","sat"];
-const params=()=>keys.map(k=>Number(el(k).value));
+// Os valores exatos ficam no estado. O controle deslizante arredonda ao passo
+// de 0,01; uma receita importada precisa ser reproduzida sem esse arredondamento.
+const state={ev:0,power:1,sat:1};
+const params=()=>keys.map(k=>state[k]);
+const RANGES={ev:[-2,2],power:[.5,1.5],sat:[0,2]};
+let lookName="Ajuste do painel";
 const looks=[["Neutro",0,1,1],["Sol de trigo",-.45,1.12,.97],["Bruma",.31,.8,.64],["Prata",-.2,1.21,0]];
 function linear(i){
   const x=i/255;
@@ -114,8 +119,12 @@ function draw(){
     btn.setAttribute("aria-pressed",String(values.every((v,k)=>v===looks[i][k+1])));
   });
 }
+function setParams(values){
+  keys.forEach((k,i)=>{state[k]=values[i];el(k).value=values[i];});
+}
 function choose(look){
-  keys.forEach((k,i)=>el(k).value=look[i+1]);
+  setParams(look.slice(1));
+  lookName=look[0];
   draw();
   el("status").textContent="Visual selecionado · "+look[0];
 }
@@ -142,20 +151,75 @@ function split(){
 el("split").oninput=split;
 let pending;
 keys.forEach(k=>el(k).oninput=()=>{
+  state[k]=Number(el(k).value);
+  lookName="Ajuste do painel";
   el("status").textContent="";
   cancelAnimationFrame(pending);
   pending=requestAnimationFrame(draw);
 });
 el("reset").onclick=()=>choose(looks[0]);
+const Rc=window.VanGoghReceita;
+function slug(text){
+  const s=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+  return s.slice(0,64)||"painel";
+}
+function currentRecipe(){
+  const [ev,power,amount]=params();
+  return Rc.validate({schema:Rc.SCHEMA,id:slug(lookName),name:lookName,revision:1,
+    domain:{input:{...Rc.DOMAIN},output:{...Rc.DOMAIN}},
+    operations:[{op:"contrast",power,pivot:.18},{op:"exposure",ev},{op:"saturation",amount}],
+    provenance:{generator:"vangogh painel"}});
+}
+// O painel só representa contraste (pivô 0,18) -> exposição -> saturação, ativos,
+// com intensidade 1 e dentro das faixas dos controles. O resto é recusado, nunca ajustado.
+function toPanel(rec){
+  const problems=[], v={ev:0,power:1,sat:1};
+  const order=["contrast","exposure","saturation"];
+  const used=rec.operations.map(o=>o.op);
+  if(used.join()!==order.filter(o=>used.includes(o)).join())problems.push("ordem "+used.join(" → ")+" difere da ordem do painel");
+  if(rec.intensity!==1)problems.push("intensidade "+rec.intensity+" (o painel ainda não tem esse controle)");
+  for(const op of rec.operations){
+    if(!op.enabled){problems.push(op.op+" desligada");continue;}
+    if(op.op==="contrast"){if(op.pivot!==.18)problems.push("pivô "+op.pivot);v.power=op.power;}
+    if(op.op==="exposure")v.ev=op.ev;
+    if(op.op==="saturation")v.sat=op.amount;
+  }
+  for(const k of keys){const [lo,hi]=RANGES[k];if(v[k]<lo||v[k]>hi)problems.push(k+" = "+v[k]+" fora de ["+lo+", "+hi+"]");}
+  return {values:[v.ev,v.power,v.sat],problems};
+}
+function openRecipe(text,fileName){
+  let rec,note="";
+  try{
+    const doc=Rc.parseStrict(text);
+    if(doc&&doc.schema===Rc.PREVIEW){rec=Rc.migratePreview0(doc,"preview","Receita do painel");note=" Migrada de vangogh.preview/0.";}
+    else rec=Rc.validate(doc);
+  }catch(err){
+    el("status").textContent="Receita recusada: "+(err.errors?err.errors.join("; "):err.message);
+    return;
+  }
+  const {values,problems}=toPanel(rec);
+  if(problems.length){el("status").textContent="Receita válida, mas o painel não a representa sem perda: "+problems.join("; ")+".";return;}
+  setParams(values);
+  lookName=rec.name;
+  draw();
+  el("status").textContent="Receita aberta · "+rec.name+" (revisão "+rec.revision+")."+note;
+}
+el("open").onclick=()=>el("file").click();
+el("file").onchange=async()=>{
+  const f=el("file").files[0];
+  el("file").value="";
+  if(!f)return;
+  if(f.size>65536){el("status").textContent="Receita recusada: arquivo maior que 64 KB.";return;}
+  openRecipe(await f.text(),f.name);
+};
 el("save").onclick=()=>{
-  const [ev,contrast,saturation]=params();
-  const recipe={schema:"vangogh.preview/0",domain:"linear-srgb",pivot:.18,ev,contrast,saturation};
+  const recipe=currentRecipe();
   const link=document.createElement("a");
-  link.href=URL.createObjectURL(new Blob([JSON.stringify(recipe,null,2)],{type:"application/json"}));
-  link.download="vangogh-preview.json";
+  link.href=URL.createObjectURL(new Blob([Rc.serialize(recipe)],{type:"application/json"}));
+  link.download=recipe.id+".vangogh.json";
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
-  el("status").textContent="Download da receita solicitado.";
+  el("status").textContent="Download da receita v1 solicitado.";
 };
 choose(looks[1]);
 split();

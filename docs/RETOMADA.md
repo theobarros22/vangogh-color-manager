@@ -14,9 +14,14 @@ Permitir que uma equipe aprove um tratamento de cor e o reutilize em fotos e ví
 
 ## 💾 Estado atual em 12 de dezembro de 2026
 
-A etapa de pesquisa produziu um estudo estático, dois ensaios numéricos, sete testes e um painel navegável de demonstração. A [base experimental cdf6b7c](https://github.com/theobarros22/vangogh-color-manager/commit/cdf6b7c12eb057e11d3c4b6098ae44acac648d5e) passou na [execução de referência](https://github.com/theobarros22/vangogh-color-manager/actions/runs/48979430068). O plano foi acrescentado depois. Sempre iniciar pela main atual para incluir estes documentos.
+A pesquisa produziu um estudo estático, dois ensaios numéricos, um painel de demonstração e o [estudo do Kdenlive](kdenlive/README.md). A implementação começou na branch `claude/project-thread-noa6xv`, construída sobre a PR 2.
 
-A pesquisa está encerrada nesta entrega. O próximo agente assume a construção. Não há plugin instalado, núcleo de produção, contrato v1, suporte RAW validado ou serviço remoto. Os experimentos públicos podem ser reproduzidos sem software proprietário.
+- **P0 concluída.** Pilotos, testes e sondas do Kdenlive reproduzidos sem divergência. [Evidências](evidencias/P0.md).
+- **P1 concluída.** [Receita v1](receita-v1.md) em [vangogh/receita.py](../vangogh/receita.py), exemplos em [examples/](../examples/), vetores e recusas em [vetores/](../vetores/).
+- **P2 parcial.** Pacote `vangogh/` com motor, medição, ajuste e CLI. [Arquitetura e decisões](ARQUITETURA.md).
+- **Painel.** Abre e salva v1, migra preview/0 e recusa receitas que não representa sem perda.
+
+Não há plugin, manifesto de LUT, gerenciamento de espaços de cor além de RGB linear BT.709, leitura de mídia real ou processamento em lote. Sol de trigo usa saturação 0,97 (painel). O alvo do piloto e dos ensaios do Kdenlive usa 0,78. São receitas diferentes.
 
 ## Ordem de leitura
 
@@ -33,14 +38,14 @@ Leia o [estudo](kdenlive/README.md), os [ensaios reproduzíveis](kdenlive/ENSAIO
 
 ## 🚀 Próxima ação para o agente receptor
 
-Copie o prompt abaixo para a sessão de implementação.
-
 ```text
-Assuma a implementação do VanGogh Color Manager a partir da main atual de https://github.com/theobarros22/vangogh-color-manager. Comece em docs/RETOMADA.md e siga a ordem de leitura indicada. Confira a branch, o HEAD e alterações locais. Preserve trabalhos em andamento. Trabalhe em branch própria e abra uma PR focada.
+Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. Confira a main, as PRs abertas e a branch claude/project-thread-noa6xv. Leia docs/RETOMADA.md, docs/ARQUITETURA.md, docs/receita-v1.md e docs/kdenlive/DIRETRIZES.md.
 
-Primeiro reproduza P0 com python -m unittest -v, python setores.py e python piloto.py. O último precisa de FFmpeg com lut3d. Abra dashboard/index.html no navegador e confira o formato que o botão Baixar receita produz. Registre versões e qualquer divergência.
+Rode python -m unittest -v, node --test dashboard/receita.test.js, python setores.py e python piloto.py. Compare com docs/evidencias/P0.md.
 
-Sua primeira entrega é P1 de docs/PLANO.md. Especifique a receita v1, dê exemplos de identidade e do visual Sol de trigo, teste entradas inválidas e implemente a leitura e migração explícita de vangogh.preview/0. Valide que salvar e reabrir mantém os parâmetros e o resultado nos vetores de referência. Documente as decisões e atualize este checkpoint com testes e próximos passos.
+Feche P2: exponha em vangogh/ajuste.py uma função que devolva receita v1 proposta, medição de ajuste e validação em pontos disjuntos e um veredito aceito ou recusado, sem depender dos scripts. Modele a separação entre correção do item, visual compartilhado e saída, com revisões que permitam desfazer.
 
-Preserve a independência do núcleo em relação aos editores. Consulte docs/INTEGRACOES.md antes de fechar o contrato. Mantenha os plugins como etapas futuras. Use somente código e dados redistribuíveis. Não publique mídia de clientes, credenciais, SDKs restritos ou arquivos internos de outros produtos. Diferencie resultados medidos de hipóteses. Entregue o link da PR e informe o que ainda falta validar.
+Depois abra P3: gere CUBE e manifesto juntos a partir de uma receita v1 (cardinalidade N³, R mais rápido, domínio, hash da receita e dos bytes, interpolação), releia e valide, recuse dupla aplicação. Teste identidade, LUT diagnóstica e Sol de trigo com FFmpeg e com o MLT da distribuição verificada do Kdenlive. Não amplie a receita v1 para acomodar um editor. Investigue o desvio de 3 códigos da LUT inversora em RGBA64.
+
+Não altere resultados históricos. Não publique mídia privada nem binários de terceiros. Atualize este checkpoint, docs/PLANO.md e as evidências no mesmo PR.
 ```

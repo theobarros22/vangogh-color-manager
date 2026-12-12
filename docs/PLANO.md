@@ -43,6 +43,16 @@ As fases são propostas. Os scripts em Python e o painel atual são experimentos
 | P7 · Editores | Provas separadas de intercâmbio por arquivo, painel de automação e efeito nativo. | P3 para intercâmbio | Matriz de versões e evidências de render, persistência, desfazer e ausência do plugin. |
 | P8 · Pesquisa | Zonas, setores adicionais, otimização e eventual aprendizado de máquina. | Referência medida em material autorizado | Ganho medido em eventos inéditos com custo e taxa de rejeição conhecidos. |
 
+## Situação em 12/12/2026
+
+| Etapa | Situação | Evidência |
+|---|---|---|
+| P0 | **Concluída.** Pilotos reproduzidos no Linux. Sondas do Kdenlive reproduzidas no Windows com 0 campos diferentes da referência | [evidencias/P0.md](evidencias/P0.md) |
+| P1 | **Concluída.** Receita v1, leitor estrito, hash canônico, migração de preview/0, identidade, Sol de trigo, alvo do piloto, 30 recusas compartilhadas com o painel | [receita-v1.md](receita-v1.md), [test_receita.py](../test_receita.py) |
+| P2 | **Parcial.** Motor, medição e ajuste extraídos para `vangogh/` sem mudar resultados. Referência independente por fórmula fechada e OCIO opcional. Ordem não comutativa e intensidade testadas. Falta API de ajuste com veredito fora dos scripts, separação item/visual/saída e desfazer por revisão | [ARQUITETURA.md](ARQUITETURA.md), [test_motor.py](../test_motor.py) |
+| P4 | **Adiantado em parte.** Painel abre e salva v1 e recusa o que não representa. Renderização do painel ainda usa fórmula própria em tabela, não o leitor v1 | [DASHBOARD.md](DASHBOARD.md) |
+| P3, P5 a P8 | Pendentes | — |
+
 ## Validação de precisão por consumidor
 
 Os [ensaios de Kdenlive](kdenlive/ENSAIOS.md) mostram por que P3 e P7 devem medir níveis, erro e metadados separadamente. Aplicar a [matriz de aceite por fase](kdenlive/DIRETRIZES.md) sem vincular o núcleo a um editor.

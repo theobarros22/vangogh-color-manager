@@ -4,7 +4,7 @@ Para propor um fluxo de trabalho, abra uma [discussão](https://github.com/theob
 
 1. Crie um fork e uma branch curta a partir da `main` atual.
 2. Registre o comportamento anterior e escreva um teste que separe o resultado esperado de uma aproximação ruim.
-3. Rode `python -m unittest -v`. Para mudanças de cor, rode `python setores.py` e `python piloto.py` com FFmpeg instalado. Para interface, teste teclado, larguras reduzidas, comparação, reset e receita.
+3. Rode `python -m unittest -v` e `node --test dashboard/receita.test.js`. Ao mudar o contrato da receita, atualize [docs/receita-v1.md](docs/receita-v1.md), os vetores em `vetores/` e os dois leitores no mesmo PR. Para mudanças de cor, rode `python setores.py` e `python piloto.py` com FFmpeg instalado. Para interface, teste teclado, larguras reduzidas, comparação, reset e receita.
 4. Abra uma pull request para `main` com objetivo, comandos, resultados e limitações. Informe o domínio das cores e a versão do editor quando pertinente. A revisão acontece pelo GitHub.
 
 Use exemplos sintéticos ou dados redistribuíveis com origem e permissão documentadas. Deixe mídia de clientes, arquivos de projeto privados, segredos, dados de terceiros, SDKs com distribuição restrita, LUTs comerciais e modelos sem autorização fora do repositório. Remova metadados identificáveis de capturas.

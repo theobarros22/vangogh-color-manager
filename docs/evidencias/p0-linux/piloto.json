@@ -1,0 +1,90 @@
+{
+  "dominio": "RGB linear sintetico 0 a 1",
+  "limite_maximo": 0.002,
+  "conhecido": {
+    "ajuste": 216,
+    "controles": {
+      "ev": -0.4500000000000005,
+      "contraste": 1.1200000000000003,
+      "saturacao": 0.7799999999999983
+    },
+    "inicial": {
+      "n": 4096,
+      "rmse_pior_canal": 0.15288922949688558,
+      "p95": 0.22605931595011575,
+      "maximo": 0.27555073112488704
+    },
+    "final": {
+      "n": 4096,
+      "rmse_pior_canal": 6.266306518807297e-16,
+      "p95": 1.0547118733938987e-15,
+      "maximo": 1.4155343563970746e-15
+    },
+    "aceito": true
+  },
+  "identidade": {
+    "ajuste": 216,
+    "controles": {},
+    "inicial": {
+      "n": 4096,
+      "rmse_pior_canal": 0.0,
+      "p95": 0.0,
+      "maximo": 0.0
+    },
+    "final": {
+      "n": 4096,
+      "rmse_pior_canal": 1.9459131352184563e-16,
+      "p95": 3.3306690738754696e-16,
+      "maximo": 5.551115123125783e-16
+    },
+    "aceito": true
+  },
+  "vermelho_seletivo": {
+    "ajuste": 216,
+    "controles": {
+      "ev": -0.4500000000000005,
+      "contraste": 1.1200000000000003,
+      "saturacao": 0.731866204894605
+    },
+    "inicial": {
+      "n": 4096,
+      "rmse_pior_canal": 0.18409716918769445,
+      "p95": 0.31850771215843976,
+      "maximo": 0.4687891023982588
+    },
+    "final": {
+      "n": 4096,
+      "rmse_pior_canal": 0.04339723299897569,
+      "p95": 0.10489077407947145,
+      "maximo": 0.1936726136462411
+    },
+    "aceito": false
+  },
+  "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+  "lut3d": [
+    {
+      "grade": 17,
+      "passa": true,
+      "n": 4096,
+      "rmse_pior_canal": 0.000480252129792684,
+      "p95": 0.0013285930445013083,
+      "maximo": 0.0016348997737200867
+    },
+    {
+      "grade": 33,
+      "passa": true,
+      "n": 4096,
+      "rmse_pior_canal": 0.00016024246720842722,
+      "p95": 0.00048769440661317054,
+      "maximo": 0.0007319500679380288
+    },
+    {
+      "grade": 65,
+      "passa": true,
+      "n": 4096,
+      "rmse_pior_canal": 4.9070154492923354e-05,
+      "p95": 7.394188055624695e-05,
+      "maximo": 0.0003308571875054733
+    }
+  ]
+}

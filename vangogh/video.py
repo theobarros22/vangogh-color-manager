@@ -112,6 +112,19 @@ def sinal(info, declarado=None):
 TRC = {"rec709-bt1886": ("709", "bt709"), "srgb": ("iec61966-2-1", "iec61966-2-1")}  # (zscale, etiqueta)
 
 
+def caminho_filtro(caminho):
+    """Caminho como valor de opção entre aspas simples num grafo do FFmpeg.
+
+    Há dois níveis de leitura: o do grafo (dentro de '...' tudo é literal) e o das
+    opções do filtro (':' separa opções e precisa de uma barra). Em Windows, "L:/x"
+    vira 'L\\:/x'. Aspa simples não tem escape dentro de aspas: recusada.
+    """
+    texto = str(caminho).replace("\\", "/")
+    if "'" in texto:
+        raise VideoInvalido(f"caminho com aspa simples não é aceito no grafo do FFmpeg: {texto}")
+    return texto.replace(":", "\\:")
+
+
 def filtro_lut(sinal_in, cube, sinal_out=None, pix_saida="yuv422p10le", interp="tetrahedral"):
     """Grafo: Y'CbCr -> R'G'B' float (zscale) -> lut3d -> Y'CbCr (zscale) -> etiquetas.
 
@@ -120,7 +133,7 @@ def filtro_lut(sinal_in, cube, sinal_out=None, pix_saida="yuv422p10le", interp="
     etiquetas no quadro, porque o FFmpeg 8 prefere as do quadro às opções de saída.
     """
     so = sinal_out or sinal_in
-    esc = str(cube).replace("\\", "/").replace(":", "\\\\:").replace("'", "\\'")
+    esc = caminho_filtro(cube)
     t_in, t_out = TRC[sinal_in["espaco"]][0], TRC[so["espaco"]][0]
     ida = (f"zscale=primariesin=709:primaries=709:transferin={t_in}:transfer={t_in}:"
            f"matrixin={MATRIZ_ZSCALE[sinal_in['matriz']]}:rangein={sinal_in['faixa']}:range=full,"
@@ -182,8 +195,11 @@ def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix
     pix = pix or CODECS[codec]["pix"]
     if pix not in ("yuv422p10le", "yuv444p10le", "yuv422p12le", "yuv444p12le"):
         raise VideoInvalido(f"formato de pixel {pix} não suportado na saída")
-    grafo = filtro_lut(sig, cube.resolve(), pix_saida=pix)
     tmp = saida.with_name(f".{saida.stem}.parcial-{os.getpid()}{saida.suffix}")
+    # O FFmpeg lê uma cópia dos bytes já validados, ao lado da saída (mesmo disco):
+    # o arquivo .cube não pode mudar entre a validação e o render.
+    lut_tmp = saida.with_name(f".{saida.stem}.lut-{os.getpid()}.cube").resolve()
+    grafo = filtro_lut(sig, lut_tmp, pix_saida=pix)
     prim, trc = "bt709", "iec61966-2-1" if sig["espaco"] == "srgb" else "bt709"
     cmd = [ferramenta("ffmpeg"), "-v", "error", "-nostdin", "-i", str(entrada), "-map", "0:v:0", "-map", "0:a?",
            "-c:a", "copy", "-vf", grafo, *CODECS[codec]["args"], "-pix_fmt", pix,
@@ -194,6 +210,7 @@ def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix
         cmd += ["-movflags", "use_metadata_tags"]
     cmd.append(str(tmp))
     try:
+        lut_tmp.write_bytes(dados)
         p = subprocess.run(cmd, capture_output=True, timeout=24 * 3600)
         if p.returncode:
             raise VideoInvalido(f"ffmpeg falhou: {p.stderr.decode('utf8', 'replace')[-400:]}")
@@ -201,8 +218,10 @@ def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix
             raise VideoInvalido(f"{saida} apareceu durante o render; não sobrescrevo")
         os.replace(tmp, saida)
     finally:
-        if tmp.exists():
-            tmp.unlink()
+        for resto in (tmp, lut_tmp):
+            if resto.exists():
+                resto.unlink()
+    grafo = grafo.replace(caminho_filtro(lut_tmp), caminho_filtro(cube.name))
     versao = subprocess.check_output([ferramenta("ffmpeg"), "-version"]).decode().splitlines()[0]
     man = {"schema": ESQUEMA_RENDER, "generator": f"vangogh {__version__}", "ffmpeg": versao,
            "entrada": {**info, "hash": _sha_arquivo(entrada)}, "sinal": sig,

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pipeline de vídeo: sondagem, sinal, LUT em 10 bits, aplicação dupla, planos. Requer FFmpeg com zscale e scdet."""
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -153,6 +154,21 @@ class Pipeline(unittest.TestCase):
             self.render("identity", "falha.mkv", ffmpeg_extra=["-frames:v", "abc"])
         self.assertEqual([p.name for p in self.d.glob(".falha*")], [])
         self.assertFalse((self.d / "falha.mkv").exists())
+
+    def test_caminho_com_dois_pontos_e_separadores(self):
+        """Windows: 'L:/...' tem ':' no caminho da LUT; no Linux, o mesmo com pasta 'a:b,c;[d]'."""
+        self.assertEqual(V.caminho_filtro("L:\\lab\\x.cube"), "L\\:/lab/x.cube")
+        with self.assertRaisesRegex(V.VideoInvalido, "aspa"):
+            V.caminho_filtro("/tmp/o'neil/x.cube")
+        if os.name == "nt":
+            return
+        pasta = self.d / "a:b,c;[d]"
+        pasta.mkdir()
+        cube, man = self.luts["identity"]
+        r = V.aplicar(self.d / "rampa.mkv", pasta / "id.mkv", cube, man, codec="ffv1", pix="yuv444p10le")
+        self.assertEqual(S.ler_444(pasta / "id.mkv"), (self.y, self.cb, self.cr))
+        self.assertNotIn(".lut-", r["filtro"])  # o manifesto cita a LUT pelo nome, não pela cópia
+        self.assertEqual(sorted(x.name for x in pasta.iterdir()), ["id.mkv", "id.mkv.vangogh.json"])
 
     def test_planos_sinteticos(self):
         cortes, n = S.gravar_planos(self.d / "planos.mkv")

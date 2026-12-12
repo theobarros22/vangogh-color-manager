@@ -14,6 +14,8 @@ Imagine uma cerimônia filmada por duas câmeras e fotografada entre a luz da ja
 
 O próximo agente começa reproduzindo os ensaios de referência (P0). A primeira entrega de implementação é definir e validar o formato da receita de cor v1 (P1).
 
+**[Estudo do Kdenlive 26.08.3](docs/kdenlive/README.md)** · [Ensaios com LUT e rampa de 10 bits](docs/kdenlive/ENSAIOS.md) · [Diretrizes para o próximo agente](docs/kdenlive/DIRETRIZES.md)
+
 ## Experimente agora
 
 1. Baixe o [ZIP da main](https://github.com/theobarros22/vangogh-color-manager/archive/refs/heads/main.zip) e extraia a pasta.

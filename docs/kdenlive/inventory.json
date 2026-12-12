@@ -1,0 +1,376 @@
+{
+  "kdenlive-26.08.3_standalone.exe": {
+    "sha256": "a25427b1dff2c17e3b0386e991bb1a719382bb3176d1a90e441cdaeb6e0a967d",
+    "bytes": 134691276,
+    "architecture": "x86",
+    "provider": "rea-pe-overlay",
+    "evidence_id": "ev_e935f17ad9542ddd7e5f77870fbf1e399ec8ea5b1543114c6b77779581e6fb65"
+  },
+  "kdenlive.exe": {
+    "sha256": "c137523b19f70f11d01553c0bb6fb77df3677c3e583afd7ac59b77e2cfe09216",
+    "bytes": 20310048,
+    "architecture": "x86_64",
+    "provider": "rea-pe-imports",
+    "evidence_id": "ev_782682afc27158304ddb9d921e426b40a40c19bde6063b7928a7d94b83db61aa"
+  },
+  "overlay_offset": 215040,
+  "coverage": {
+    "status": "complete",
+    "reason": null,
+    "examined_dlls": 72,
+    "imports": 5278,
+    "delay_imports": 0
+  },
+  "dlls": [
+    [
+      "avcodec-62.dll",
+      11
+    ],
+    [
+      "avformat-62.dll",
+      4
+    ],
+    [
+      "avutil-60.dll",
+      12
+    ],
+    [
+      "libkddockwidgets-qt62.dll",
+      206
+    ],
+    [
+      "libKF6Archive.dll",
+      11
+    ],
+    [
+      "libKF6Bookmarks.dll",
+      12
+    ],
+    [
+      "libKF6Codecs.dll",
+      9
+    ],
+    [
+      "libKF6ColorScheme.dll",
+      11
+    ],
+    [
+      "libKF6Completion.dll",
+      12
+    ],
+    [
+      "libKF6ConfigCore.dll",
+      54
+    ],
+    [
+      "libKF6ConfigGui.dll",
+      8
+    ],
+    [
+      "libKF6ConfigWidgets.dll",
+      42
+    ],
+    [
+      "libKF6CoreAddons.dll",
+      64
+    ],
+    [
+      "libKF6Crash.dll",
+      1
+    ],
+    [
+      "libKF6FileMetaData.dll",
+      10
+    ],
+    [
+      "libKF6GuiAddons.dll",
+      1
+    ],
+    [
+      "libKF6I18n.dll",
+      15
+    ],
+    [
+      "libKF6I18nQml.dll",
+      2
+    ],
+    [
+      "libKF6IconThemes.dll",
+      6
+    ],
+    [
+      "libKF6ItemViews.dll",
+      4
+    ],
+    [
+      "libKF6KIOCore.dll",
+      55
+    ],
+    [
+      "libKF6KIOFileWidgets.dll",
+      49
+    ],
+    [
+      "libKF6KIOGui.dll",
+      12
+    ],
+    [
+      "libKF6KIOWidgets.dll",
+      31
+    ],
+    [
+      "libKF6NewStuffCore.dll",
+      2
+    ],
+    [
+      "libKF6NewStuffWidgets.dll",
+      7
+    ],
+    [
+      "libKF6Notifications.dll",
+      5
+    ],
+    [
+      "libKF6NotifyConfig.dll",
+      1
+    ],
+    [
+      "libKF6Purpose.dll",
+      2
+    ],
+    [
+      "libKF6PurposeWidgets.dll",
+      5
+    ],
+    [
+      "libKF6Solid.dll",
+      15
+    ],
+    [
+      "libKF6TextWidgets.dll",
+      18
+    ],
+    [
+      "libKF6WidgetsAddons.dll",
+      129
+    ],
+    [
+      "libKF6XmlGui.dll",
+      85
+    ],
+    [
+      "libmlt++-7.dll",
+      243
+    ],
+    [
+      "libmlt-7.dll",
+      31
+    ],
+    [
+      "libopentime.dll",
+      1
+    ],
+    [
+      "libopentimelineio.dll",
+      17
+    ],
+    [
+      "Qt6Core.dll",
+      1174
+    ],
+    [
+      "Qt6Gui.dll",
+      633
+    ],
+    [
+      "Qt6Multimedia.dll",
+      65
+    ],
+    [
+      "Qt6MultimediaWidgets.dll",
+      1
+    ],
+    [
+      "Qt6Network.dll",
+      26
+    ],
+    [
+      "Qt6NetworkAuth.dll",
+      26
+    ],
+    [
+      "Qt6OpenGL.dll",
+      19
+    ],
+    [
+      "Qt6Qml.dll",
+      89
+    ],
+    [
+      "Qt6Quick.dll",
+      78
+    ],
+    [
+      "Qt6QuickControls2.dll",
+      1
+    ],
+    [
+      "Qt6QuickWidgets.dll",
+      36
+    ],
+    [
+      "Qt6Svg.dll",
+      1
+    ],
+    [
+      "Qt6SvgWidgets.dll",
+      12
+    ],
+    [
+      "Qt6Widgets.dll",
+      1677
+    ],
+    [
+      "Qt6Xml.dll",
+      82
+    ],
+    [
+      "swresample-6.dll",
+      5
+    ],
+    [
+      "D3DCOMPILER_47.dll",
+      1
+    ],
+    [
+      "libgcc_s_seh-1.dll",
+      1
+    ],
+    [
+      "KERNEL32.dll",
+      23
+    ],
+    [
+      "api-ms-win-crt-convert-l1-1-0.dll",
+      3
+    ],
+    [
+      "api-ms-win-crt-environment-l1-1-0.dll",
+      3
+    ],
+    [
+      "api-ms-win-crt-heap-l1-1-0.dll",
+      4
+    ],
+    [
+      "api-ms-win-crt-locale-l1-1-0.dll",
+      2
+    ],
+    [
+      "api-ms-win-crt-math-l1-1-0.dll",
+      23
+    ],
+    [
+      "api-ms-win-crt-multibyte-l1-1-0.dll",
+      1
+    ],
+    [
+      "api-ms-win-crt-private-l1-1-0.dll",
+      4
+    ],
+    [
+      "api-ms-win-crt-runtime-l1-1-0.dll",
+      20
+    ],
+    [
+      "api-ms-win-crt-stdio-l1-1-0.dll",
+      8
+    ],
+    [
+      "api-ms-win-crt-string-l1-1-0.dll",
+      6
+    ],
+    [
+      "api-ms-win-crt-time-l1-1-0.dll",
+      4
+    ],
+    [
+      "api-ms-win-crt-utility-l1-1-0.dll",
+      1
+    ],
+    [
+      "libwinpthread-1.dll",
+      5
+    ],
+    [
+      "SHELL32.dll",
+      1
+    ],
+    [
+      "libstdc++-6.dll",
+      40
+    ]
+  ],
+  "inputs": {
+    "docs.kdenlive.org.zip": "2143fe8a766865d57408a300e21728abbb6c1b9c5107a751331e606ab62f4d7e",
+    "kdenlive.org.zip": "131c80c79895d684263139c707eb0a7a2bb11312d19293d289aa36c07d93cadf"
+  },
+  "tag": "v26.08.3",
+  "source_commit": "73f290d57a9ec01d5b6513f644f631d9eac4923a",
+  "modules": [
+    "libmltavformat.dll",
+    "libmltcore.dll",
+    "libmltdecklink.dll",
+    "libmltfrei0r.dll",
+    "libmltglaxnimate-qt6.dll",
+    "libmltkdenlive.dll",
+    "libmltladspa.dll",
+    "libmltnormalize.dll",
+    "libmltoldfilm.dll",
+    "libmltopencv.dll",
+    "libmltopenfx.dll",
+    "libmltplus.dll",
+    "libmltplusgpl.dll",
+    "libmltqt6.dll",
+    "libmltresample.dll",
+    "libmltrtaudio.dll",
+    "libmltrubberband.dll",
+    "libmltsdl2.dll",
+    "libmltsox.dll",
+    "libmltspatialaudio.dll",
+    "libmltvidstab.dll",
+    "libmltvorbis.dll",
+    "libmltxine.dll",
+    "libmltxml.dll"
+  ],
+  "effects": {
+    "data/effects/avfilter/avfilter_lut3d.xml": {
+      "sha256": "611875d969d01af6f28b6d2aa40f9450ebd5510c50e9f8d7bacb922ac144c82b",
+      "same_lines": true
+    },
+    "data/effects/avfilter/avfilter_colorbalance.xml": {
+      "sha256": "5daede724cc74b0f103229bf4614876f0880a7ed484ed6396d11a12dc1da64c8",
+      "same_lines": true
+    },
+    "data/effects/avfilter/avfilter_colorspace.xml": {
+      "sha256": "858a94ebb6aee03131da69993d9f37f9c9949c444fac05c1d88865d207b2035c",
+      "same_lines": true
+    },
+    "data/effects/lift_gamma_gain.xml": {
+      "sha256": "c8888d31f6222786a20e3a0bf7777c07bad62c3780534cdbe0e896c61a5b368f",
+      "same_lines": true
+    },
+    "data/effects/lumaliftgaingamma.xml": {
+      "sha256": "e9d4adc06000ea0a6dceb9dfd5a865d823d1c1d4a5c1a69d397027252bb44774",
+      "same_lines": true
+    },
+    "data/effects/avfilter/avfilter_colorlevels.xml": {
+      "sha256": "9f36030f3e1cb9f6d6825632fe35501d430356d48608281174384d9b0daddf0c",
+      "same_lines": true
+    },
+    "data/effects/avfilter/avfilter_selectivecolor.xml": {
+      "sha256": "1892daa4eb4dc873ebe91239eb33b5a8371123a5bd8faca4471ee8774d4a3e79",
+      "same_lines": true
+    }
+  }
+}

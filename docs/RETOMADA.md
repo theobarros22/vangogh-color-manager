@@ -14,15 +14,16 @@ Permitir que uma equipe aprove um tratamento de cor e o reutilize em fotos e ví
 
 ## 💾 Estado atual em 12 de dezembro de 2026
 
-A pesquisa produziu um estudo estático, dois ensaios numéricos, um painel de demonstração e o [estudo do Kdenlive](kdenlive/README.md). A implementação começou na branch `claude/project-thread-noa6xv`, construída sobre a PR 2.
+A pesquisa produziu um estudo estático, dois ensaios numéricos, um painel de demonstração e o [estudo do Kdenlive](kdenlive/README.md). As PRs 2 (Kdenlive) e 3 (P0, P1, P2 inicial) estão na main. A branch `claude/project-thread-noa6xv` carrega o fechamento de P2 e a primeira parte de P3.
 
 - **P0 concluída.** Pilotos, testes e sondas do Kdenlive reproduzidos sem divergência. [Evidências](evidencias/P0.md).
 - **P1 concluída.** [Receita v1](receita-v1.md) em [vangogh/receita.py](../vangogh/receita.py), exemplos em [examples/](../examples/), vetores e recusas em [vetores/](../vetores/).
-- **P2 parcial.** Pacote `vangogh/` com motor, medição, ajuste e CLI. [Arquitetura e decisões](ARQUITETURA.md).
+- **P2 concluída.** Motor, medição, ajuste com veredito (`propor_receita`), pilha item/visual/exceção com revisões, CLI. [Arquitetura e decisões](ARQUITETURA.md).
+- **P3 concluída para SDR D65.** `exportar-lut` com `--entrada/--saida` gera LUT para sinal codificado, com manifesto. Sete espaços validados ([ESPACOS-DE-COR.md](ESPACOS-DE-COR.md)). No MLT só rgba64 é correto ([LUT.md](benchmarks/LUT.md), RE-05).
 - **Precisão.** [Linha de base](benchmarks/PRECISAO.md): float32 para processar e float64 como referência. O modelo reproduz os níveis do MLT. O desvio de 3 códigos vem do swscale (branco 0,99615), e não da LUT. Ferramentas de pesquisa e pedidos ao agente de engenharia reversa em [docs/research](research/FERRAMENTAS.md).
-- **Painel.** Abre e salva v1, migra preview/0 e recusa receitas que não representa sem perda.
+- **P4 concluída no Chromium.** Painel com a mesma cadeia do motor (0 canais diferentes do Python), imagem local sem rede, histórico com desfazer/refazer, intensidade e hash canônico. [DASHBOARD.md](DASHBOARD.md).
 
-Não há plugin, manifesto de LUT, gerenciamento de espaços de cor além de RGB linear BT.709, leitura de mídia real ou processamento em lote. Sol de trigo usa saturação 0,97 (painel). O alvo do piloto e dos ensaios do Kdenlive usa 0,78. São receitas diferentes.
+Não há plugin, HDR, ACES, leitura de mídia real ou processamento em lote. Sol de trigo usa saturação 0,97 (painel). O alvo do piloto e dos ensaios do Kdenlive usa 0,78. São receitas diferentes.
 
 ## Ordem de leitura
 
@@ -40,13 +41,11 @@ Leia o [estudo](kdenlive/README.md), os [ensaios reproduzíveis](kdenlive/ENSAIO
 ## 🚀 Próxima ação para o agente receptor
 
 ```text
-Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. Confira a main, as PRs abertas e a branch claude/project-thread-noa6xv. Leia docs/RETOMADA.md, docs/ARQUITETURA.md, docs/receita-v1.md e docs/kdenlive/DIRETRIZES.md.
+Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. Confira a main, as PRs abertas e a branch claude/project-thread-noa6xv. Leia docs/RETOMADA.md, docs/ARQUITETURA.md, docs/PLANO.md (P5), docs/DASHBOARD.md e docs/ESPACOS-DE-COR.md.
 
-Rode python -m unittest -v, node --test dashboard/receita.test.js, python setores.py e python piloto.py. Compare com docs/evidencias/P0.md.
+Rode python -m unittest -v, node --test dashboard/receita.test.js dashboard/painel.test.js, node tests/interface/painel_e2e.js, python setores.py e python piloto.py.
 
-Feche P2: exponha em vangogh/ajuste.py uma função que devolva receita v1 proposta, medição de ajuste e validação em pontos disjuntos e um veredito aceito ou recusado, sem depender dos scripts. Modele a separação entre correção do item, visual compartilhado e saída, com revisões que permitam desfazer.
+Faça P5 (lote) na CLI primeiro: aplicar uma receita a uma pasta de imagens de teste sintéticas, gravando numa pasta nova com manifesto por item (hash da origem, receita, revisão, espaço), sem sobrescrever originais. Cancelar não pode deixar gravações parciais (escrever em temporário e renomear). Mostrar as diferenças antes de confirmar. Agrupamento por câmera e iluminação só depois de haver metadados reais para testar.
 
-Depois abra P3: gere CUBE e manifesto juntos a partir de uma receita v1 (cardinalidade N³, R mais rápido, domínio, hash da receita e dos bytes, interpolação), releia e valide, recuse dupla aplicação. Teste identidade, LUT diagnóstica e Sol de trigo com FFmpeg e com o MLT da distribuição verificada do Kdenlive. Não amplie a receita v1 para acomodar um editor. No manifesto, registre o formato interno exigido e o branco efetivo do consumidor, e valide com um caso não simétrico além da identidade (D11). Acompanhe RE-01 e RE-02 em docs/research/PENDENCIAS-ENGENHARIA-REVERSA.md.
-
-Não altere resultados históricos. Não publique mídia privada nem binários de terceiros. Atualize este checkpoint, docs/PLANO.md e as evidências no mesmo PR.
+Acompanhe RE-01, RE-02 e RE-05. Não altere resultados históricos. Não publique mídia privada nem binários de terceiros. Atualize este checkpoint, docs/PLANO.md e as evidências no mesmo PR.
 ```

@@ -50,3 +50,22 @@ test("chaves herdadas do protótipo não passam como parâmetro", () => {
   assert.throws(() => R.validate(doc), /toString/);
   assert.throws(() => R.parse('{"schema":"vangogh.recipe/1","__proto__":{}}'), /__proto__/);
 });
+
+test("forma canônica e hash iguais aos do Python", () => {
+  for (const c of JSON.parse(read("vetores/canonicos.json"))) {
+    assert.equal(R.canonical(c.documento), c.canonico, c.documento.id);
+    assert.equal(R.hash(c.documento), c.hash, c.documento.id);
+  }
+});
+
+test("SHA-256 próprio confere com o do Node", () => {
+  const { createHash } = require("node:crypto");
+  for (const s of ["", "abc", "a".repeat(55), "a".repeat(56), "a".repeat(64), "ç€😀".repeat(40)])
+    assert.equal(R.sha256Hex(s), createHash("sha256").update(s, "utf8").digest("hex"), s.slice(0, 10));
+});
+
+test("pyFloat segue o repr do Python", () => {
+  const casos = { 1: "1.0", 0.1: "0.1", 5e-5: "5e-05", 1e-4: "0.0001", 1e16: "1e+16", 123.456: "123.456",
+    [-0.45]: "-0.45", 1e15: "1000000000000000.0", 1.5e-7: "1.5e-07", 0.30000000000000004: "0.30000000000000004" };
+  for (const [x, esperado] of Object.entries(casos)) assert.equal(R.pyFloat(Number(x)), esperado, x);
+});

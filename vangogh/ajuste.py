@@ -67,3 +67,40 @@ def selecionar_modelo(carta, limite=LIMITE_PILOTO):
     if custo(simples) <= limite:
         return simples, simples
     return min([simples]+[candidato_setor(carta, i) for i in range(3)], key=custo), simples
+
+
+def propor_receita(carta, validacao, limite=LIMITE_PILOTO, id_="proposta", nome="Proposta do ajuste"):
+    """Ajusta uma receita v1 global em `carta` e valida em `validacao`, sem sobreposição.
+
+    `carta` e `validacao` são listas de pares (origem, destino) em RGB linear.
+    Devolve dict com a receita v1 (ou None), medições de ajuste e validação,
+    veredito "aceito" ou "recusado" e o motivo. Nunca devolve uma receita aceita
+    cujo pior erro na validação exceda o limite.
+    """
+    from . import receita as R  # import tardio: receita depende de motor, não de ajuste
+    origens_carta = {tuple(x) for x, _ in carta}
+    if not validacao or any(tuple(x) in origens_carta for x, _ in validacao):
+        raise ValueError("validação vazia ou com amostras da carta de ajuste")
+    try:
+        ev, pot, sat = ajustar_global(carta)
+    except ValueError as e:
+        return dict(receita=None, veredito="recusado", motivo=f"ajuste impossível: {e}",
+                    ajuste=None, validacao=None)
+    doc = {"schema": R.ESQUEMA, "id": id_, "name": nome, "revision": 1,
+           "domain": {"input": dict(R.DOMINIO_V1), "output": dict(R.DOMINIO_V1)},
+           "operations": [{"op": "contrast", "power": pot, "pivot": PIVO_PADRAO},
+                          {"op": "exposure", "ev": ev},
+                          {"op": "saturation", "amount": sat}]}
+    try:
+        rec = R.validar(doc)
+    except R.ReceitaInvalida as e:
+        return dict(receita=None, veredito="recusado", motivo=f"parâmetros fora do contrato v1: {e}",
+                    ajuste=None, validacao=None)
+    m_ajuste = medir([R.aplicar(x, rec) for x, _ in carta], [y for _, y in carta])
+    m_valid = medir([R.aplicar(x, rec) for x, _ in validacao], [y for _, y in validacao])
+    aceito = m_valid["maximo"] <= limite
+    motivo = "erro de validação dentro do limite" if aceito else (
+        f"erro máximo de validação {m_valid['maximo']:.6g} acima do limite {limite}; "
+        "a transformação exige controles que a receita v1 não tem")
+    return dict(receita=rec if aceito else None, candidata=rec, veredito="aceito" if aceito else "recusado",
+                motivo=motivo, limite=limite, ajuste=m_ajuste, validacao=m_valid)

@@ -12,7 +12,7 @@ Imagine uma cerimônia filmada por duas câmeras e fotografada entre a luz da ja
 
 **[Checkpoint e prompt para o próximo agente](docs/RETOMADA.md)** · [Plano de trabalho e melhorias](docs/PLANO.md) · [Estudo técnico e validação](docs/ESTUDO.md) · [Desenho do dashboard](docs/DASHBOARD.md) · [Integrações com DaVinci Resolve, Premiere Pro, Cine Studio e Proofer Studio](docs/INTEGRACOES.md)
 
-P0, P1 e a primeira parte de P2 estão implementados: a [receita de cor v1](docs/receita-v1.md) tem leitor estrito, forma canônica com hash, migração do formato antigo do painel e vetores de referência. O motor saiu dos experimentos para o pacote `vangogh/`. Veja a [arquitetura e as decisões](docs/ARQUITETURA.md) e as [evidências de P0](docs/evidencias/P0.md). A [linha de base de precisão](docs/benchmarks/PRECISAO.md) adotou float32 para processar, explicou os níveis medidos no Kdenlive e isolou o desvio da LUT inversora no conversor do FFmpeg. Pedidos ao agente de engenharia reversa ficam em [docs/research](docs/research/PENDENCIAS-ENGENHARIA-REVERSA.md). O próximo marco fecha P2 (ajuste com veredito e revisões) e abre P3, LUT com manifesto.
+P0, P1 e P2 estão concluídas e P3 está em andamento: a [receita de cor v1](docs/receita-v1.md) tem leitor estrito, forma canônica com hash, migração do formato antigo do painel e vetores de referência. O motor saiu dos experimentos para o pacote `vangogh/`. Veja a [arquitetura e as decisões](docs/ARQUITETURA.md) e as [evidências de P0](docs/evidencias/P0.md). A [linha de base de precisão](docs/benchmarks/PRECISAO.md) adotou float32 para processar, explicou os níveis medidos no Kdenlive e isolou o desvio da LUT inversora no conversor do FFmpeg. Pedidos ao agente de engenharia reversa ficam em [docs/research](docs/research/PENDENCIAS-ENGENHARIA-REVERSA.md). A exportação de [LUT CUBE com manifesto](docs/benchmarks/LUT.md), inclusive para sinal sRGB ou Rec.709, foi comprovada no FFmpeg e no MLT em rgba64. Os [espaços de cor suportados](docs/ESPACOS-DE-COR.md) foram validados contra tabelas publicadas, FFmpeg zscale e OpenColorIO. O [painel](docs/DASHBOARD.md) usa a mesma cadeia do motor, abre imagem local e tem histórico com desfazer; seus pixels batem com o Python código a código. O próximo marco é P5, lote.
 
 **[Estudo do Kdenlive 26.08.3](docs/kdenlive/README.md)** · [Ensaios com LUT e rampa de 10 bits](docs/kdenlive/ENSAIOS.md) · [Diretrizes para o próximo agente](docs/kdenlive/DIRETRIZES.md)
 
@@ -30,8 +30,9 @@ A prévia é local e usa uma cena sintética. O código JavaScript calcula as co
 Python 3.10 ou mais recente, sem pacotes adicionais. `piloto.py` também requer FFmpeg com o filtro `lut3d` no PATH. Os testes do painel usam Node 18 ou mais recente.
 
 ```sh
-python -m unittest -v          # 57 testes; o de paridade com OpenColorIO é pulado sem `pip install opencolorio`
-node --test dashboard/receita.test.js
+python -m unittest -v          # 95 testes; o de paridade com OpenColorIO é pulado sem `pip install opencolorio`
+node --test dashboard/receita.test.js dashboard/painel.test.js   # paridade do painel com o Python
+node tests/interface/painel_e2e.js   # painel no Chromium; requer Playwright
 python setores.py
 python piloto.py
 python -B research/benchmarks/precisao.py     # linha de base de precisão; NumPy opcional
@@ -39,6 +40,11 @@ python -B research/benchmarks/precisao.py     # linha de base de precisão; NumP
 python -m vangogh validar examples/wheat.json
 python -m vangogh aplicar examples/wheat.json 0.18 0.18 0.18 1 0 0
 python -m vangogh migrar vangogh-preview.json --id meu-visual --nome "Meu visual" -o meu-visual.json
+python -m vangogh exportar-lut examples/wheat.json -n 33 -o saida/   # .cube + .manifest.json
+python -m vangogh exportar-lut examples/wheat.json --entrada srgb --saida srgb -o saida/   # LUT para editor
+python -m vangogh validar-lut saida/sol-de-trigo-r1-33.manifest.json --receita examples/wheat.json
+python -B research/experiments/lut_consumidores.py [--dist PASTA_KDENLIVE] [--espaco srgb]   # FFmpeg e MLT contra a fórmula
+python -B research/benchmarks/lut_espacos.py      # LUT codificada contra LUT linear
 ```
 
 O [piloto global](piloto.py) estima exposição, contraste e saturação a partir de uma carta de cores antes e depois do tratamento. O [ensaio de setores](setores.py) testa se um controle adicional reduz o erro e rejeita uma aproximação insuficiente. As LUTs do ensaio são temporárias. Os [vetores](vetores/) são gerados por uma fórmula independente do motor com `python vetores/gerar.py`.

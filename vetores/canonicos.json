@@ -1,0 +1,378 @@
+[
+ {
+  "documento": {
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    }
+   },
+   "id": "identidade",
+   "intensity": 1.0,
+   "name": "Identidade",
+   "operations": [],
+   "revision": 1,
+   "schema": "vangogh.recipe/1"
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"identidade\",\"intensity\":1.0,\"name\":\"Identidade\",\"operations\":[],\"revision\":1,\"schema\":\"vangogh.recipe/1\"}",
+  "hash": "sha256:b141e5cc7047586d84df932aec43d9fe1c6690b4e534a221708b4ededff4db38"
+ },
+ {
+  "documento": {
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    }
+   },
+   "id": "sol-de-trigo",
+   "intensity": 1.0,
+   "name": "Sol de trigo",
+   "operations": [
+    {
+     "enabled": true,
+     "op": "contrast",
+     "pivot": 0.18,
+     "power": 1.12
+    },
+    {
+     "enabled": true,
+     "ev": -0.45,
+     "op": "exposure"
+    },
+    {
+     "amount": 0.97,
+     "enabled": true,
+     "op": "saturation"
+    }
+   ],
+   "provenance": {
+    "generator": "vangogh 0.1.0"
+   },
+   "revision": 1,
+   "schema": "vangogh.recipe/1"
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"sol-de-trigo\",\"intensity\":1.0,\"name\":\"Sol de trigo\",\"operations\":[{\"enabled\":true,\"op\":\"contrast\",\"pivot\":0.18,\"power\":1.12},{\"enabled\":true,\"ev\":-0.45,\"op\":\"exposure\"},{\"amount\":0.97,\"enabled\":true,\"op\":\"saturation\"}],\"provenance\":{\"generator\":\"vangogh 0.1.0\"},\"revision\":1,\"schema\":\"vangogh.recipe/1\"}",
+  "hash": "sha256:cd2082dd7df07fa8f84b5ec5944766966e7132dbd2ea775675de7615760e3176"
+ },
+ {
+  "documento": {
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    }
+   },
+   "id": "piloto-alvo",
+   "intensity": 1.0,
+   "name": "Alvo sintético do piloto",
+   "operations": [
+    {
+     "enabled": true,
+     "op": "contrast",
+     "pivot": 0.18,
+     "power": 1.12
+    },
+    {
+     "enabled": true,
+     "ev": -0.45,
+     "op": "exposure"
+    },
+    {
+     "amount": 0.78,
+     "enabled": true,
+     "op": "saturation"
+    }
+   ],
+   "provenance": {
+    "generator": "vangogh 0.1.0"
+   },
+   "revision": 1,
+   "schema": "vangogh.recipe/1"
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"piloto-alvo\",\"intensity\":1.0,\"name\":\"Alvo sintético do piloto\",\"operations\":[{\"enabled\":true,\"op\":\"contrast\",\"pivot\":0.18,\"power\":1.12},{\"enabled\":true,\"ev\":-0.45,\"op\":\"exposure\"},{\"amount\":0.78,\"enabled\":true,\"op\":\"saturation\"}],\"provenance\":{\"generator\":\"vangogh 0.1.0\"},\"revision\":1,\"schema\":\"vangogh.recipe/1\"}",
+  "hash": "sha256:5349c9d7350ca23c34b2712680e7cc6bfa0e9c9ed28bf59ee5d68f6e37304695"
+ },
+ {
+  "documento": {
+   "schema": "vangogh.recipe/1",
+   "id": "ordem-invertida",
+   "name": "ordem-invertida",
+   "revision": 1,
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    }
+   },
+   "operations": [
+    {
+     "op": "saturation",
+     "amount": 1.6
+    },
+    {
+     "op": "exposure",
+     "ev": 0.7
+    },
+    {
+     "op": "contrast",
+     "power": 0.85,
+     "pivot": 0.18
+    }
+   ],
+   "intensity": 1.0
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"ordem-invertida\",\"intensity\":1.0,\"name\":\"ordem-invertida\",\"operations\":[{\"amount\":1.6,\"enabled\":true,\"op\":\"saturation\"},{\"enabled\":true,\"ev\":0.7,\"op\":\"exposure\"},{\"enabled\":true,\"op\":\"contrast\",\"pivot\":0.18,\"power\":0.85}],\"revision\":1,\"schema\":\"vangogh.recipe/1\"}",
+  "hash": "sha256:7d388f103afcb5a9d1fb5c7b246b802873b933f091c2165aaa421a1ad84fe5ef"
+ },
+ {
+  "documento": {
+   "schema": "vangogh.recipe/1",
+   "id": "meia-intensidade",
+   "name": "meia-intensidade",
+   "revision": 1,
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    }
+   },
+   "operations": [
+    {
+     "op": "contrast",
+     "power": 1.3,
+     "pivot": 0.18
+    },
+    {
+     "op": "exposure",
+     "ev": -0.3
+    },
+    {
+     "op": "saturation",
+     "amount": 0.0
+    }
+   ],
+   "intensity": 0.5
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"meia-intensidade\",\"intensity\":0.5,\"name\":\"meia-intensidade\",\"operations\":[{\"enabled\":true,\"op\":\"contrast\",\"pivot\":0.18,\"power\":1.3},{\"enabled\":true,\"ev\":-0.3,\"op\":\"exposure\"},{\"amount\":0.0,\"enabled\":true,\"op\":\"saturation\"}],\"revision\":1,\"schema\":\"vangogh.recipe/1\"}",
+  "hash": "sha256:e0d19a365bcae80a8a157f4f772fbffd58638e4d827ae5bba92f745afa081aad"
+ },
+ {
+  "documento": {
+   "schema": "vangogh.recipe/1",
+   "id": "desligada",
+   "name": "desligada",
+   "revision": 1,
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    }
+   },
+   "operations": [
+    {
+     "op": "exposure",
+     "ev": 1.5,
+     "enabled": false
+    },
+    {
+     "op": "saturation",
+     "amount": 1.4
+    }
+   ],
+   "intensity": 1.0
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"desligada\",\"intensity\":1.0,\"name\":\"desligada\",\"operations\":[{\"enabled\":false,\"ev\":1.5,\"op\":\"exposure\"},{\"amount\":1.4,\"enabled\":true,\"op\":\"saturation\"}],\"revision\":1,\"schema\":\"vangogh.recipe/1\"}",
+  "hash": "sha256:64ee65170f57a012d6afc27c3fbb69571c71a037c9eafe9d013b3d6245a3dc3c"
+ },
+ {
+  "documento": {
+   "schema": "vangogh.recipe/1",
+   "id": "pequenos",
+   "name": "pequenos",
+   "revision": 1,
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    }
+   },
+   "operations": [
+    {
+     "op": "exposure",
+     "ev": 5e-05
+    },
+    {
+     "op": "contrast",
+     "power": 0.001,
+     "pivot": 0.001
+    }
+   ],
+   "intensity": 1.0
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"pequenos\",\"intensity\":1.0,\"name\":\"pequenos\",\"operations\":[{\"enabled\":true,\"ev\":5e-05,\"op\":\"exposure\"},{\"enabled\":true,\"op\":\"contrast\",\"pivot\":0.001,\"power\":0.001}],\"revision\":1,\"schema\":\"vangogh.recipe/1\"}",
+  "hash": "sha256:89a7c7dc5af480b115c00cd79815637594c7520d5a760d6a0df4a51bed904389"
+ },
+ {
+  "documento": {
+   "schema": "vangogh.recipe/1",
+   "id": "inteiros",
+   "name": "inteiros",
+   "revision": 1,
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    }
+   },
+   "operations": [
+    {
+     "op": "exposure",
+     "ev": 2
+    },
+    {
+     "op": "saturation",
+     "amount": 0
+    }
+   ],
+   "intensity": 1
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"inteiros\",\"intensity\":1.0,\"name\":\"inteiros\",\"operations\":[{\"enabled\":true,\"ev\":2.0,\"op\":\"exposure\"},{\"amount\":0.0,\"enabled\":true,\"op\":\"saturation\"}],\"revision\":1,\"schema\":\"vangogh.recipe/1\"}",
+  "hash": "sha256:c640954ad948338941df42583ba280e60448388987079ee920f8593615eea825"
+ },
+ {
+  "documento": {
+   "schema": "vangogh.recipe/1",
+   "id": "acentuacao",
+   "name": "Acentuação ç \"aspas\" \\ barra",
+   "revision": 1,
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    }
+   },
+   "operations": [
+    {
+     "op": "saturation",
+     "amount": 0.30000000000000004
+    }
+   ],
+   "intensity": 1.0
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"acentuacao\",\"intensity\":1.0,\"name\":\"Acentuação ç \\\"aspas\\\" \\\\ barra\",\"operations\":[{\"amount\":0.30000000000000004,\"enabled\":true,\"op\":\"saturation\"}],\"revision\":1,\"schema\":\"vangogh.recipe/1\"}",
+  "hash": "sha256:de77e83630c745cadbb4f32cd8198251739b3c1cfa4a4965502a2a28da78bfbf"
+ },
+ {
+  "documento": {
+   "schema": "vangogh.recipe/1",
+   "id": "limites",
+   "name": "limites",
+   "revision": 1,
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    }
+   },
+   "operations": [
+    {
+     "op": "exposure",
+     "ev": -10
+    },
+    {
+     "op": "contrast",
+     "power": 4,
+     "pivot": 1
+    },
+    {
+     "op": "saturation",
+     "amount": 4
+    }
+   ],
+   "intensity": 0.0001
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"limites\",\"intensity\":0.0001,\"name\":\"limites\",\"operations\":[{\"enabled\":true,\"ev\":-10.0,\"op\":\"exposure\"},{\"enabled\":true,\"op\":\"contrast\",\"pivot\":1.0,\"power\":4.0},{\"amount\":4.0,\"enabled\":true,\"op\":\"saturation\"}],\"revision\":1,\"schema\":\"vangogh.recipe/1\"}",
+  "hash": "sha256:9876c5fa7674de75ad07a3762c87fd36cf0b9586e426268936c952c4a1f76fff"
+ }
+]

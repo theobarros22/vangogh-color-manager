@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 const el = id => document.getElementById(id);
-const [W, H] = [960, 540];
+const Rc = window.VanGoghReceita;
+let [W, H] = [960, 540];
 const src = el("source").getContext("2d");
 const dst = el("result").getContext("2d");
 let seed = 101;
@@ -64,47 +65,23 @@ function landscape() {
   }
 }
 landscape();
-const input=src.getImageData(0,0,W,H).data;
-const frame=dst.createImageData(W,H);
-const keys=["ev","power","sat"];
+let input=src.getImageData(0,0,W,H).data;
+let frame=dst.createImageData(W,H);
+const synthetic={data:input,w:W,h:H};
+const keys=["ev","power","sat","intensity"];
 // Os valores exatos ficam no estado. O controle deslizante arredonda ao passo
 // de 0,01; uma receita importada precisa ser reproduzida sem esse arredondamento.
-const state={ev:0,power:1,sat:1};
+const state={ev:0,power:1,sat:1,intensity:1};
 const params=()=>keys.map(k=>state[k]);
-const RANGES={ev:[-2,2],power:[.5,1.5],sat:[0,2]};
+const RANGES={ev:[-2,2],power:[.5,1.5],sat:[0,2],intensity:[0,1]};
 let lookName="Ajuste do painel";
-const looks=[["Neutro",0,1,1],["Sol de trigo",-.45,1.12,.97],["Bruma",.31,.8,.64],["Prata",-.2,1.21,0]];
-function linear(i){
-  const x=i/255;
-  return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;
-}
-function encode(v){
-  return Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055));
-}
-function transform(rgb,[ev,p,s]){
-  const [r,g,b]=rgb.map(x=>.18*2**ev*(linear(x)/.18)**p);
-  const y=.2126*r+.7152*g+.0722*b;
-  return [r,g,b].map(c=>encode(y+s*(c-y)));
-}
+const looks=[["Neutro",0,1,1,1],["Sol de trigo",-.45,1.12,.97,1],["Bruma",.31,.8,.64,1],["Prata",-.2,1.21,0,1]];
 function draw(){
-  const values=params(), [ev,p,s]=values;
-  const table=Array.from({length:256},(_,i)=>.18*2**ev*(linear(i)/.18)**p);
-  const hist=Array.from({length:3},()=>new Uint32Array(256));
-  let clipped=0;
-  for(let i=0;i<input.length;i+=4){
-    const r=table[input[i]],g=table[input[i+1]],b=table[input[i+2]];
-    const y=.2126*r+.7152*g+.0722*b;
-    let outside=false;
-    for(let k=0;k<3;k++){
-      const v=y+s*(table[input[i+k]]-y);
-      if(v< -1e-10||v>1+1e-10)outside=true;
-      frame.data[i+k]=encode(v);
-      hist[k][frame.data[i+k]]++;
-    }
-    if(outside)clipped++;
-    frame.data[i+3]=255;
-  }
+  const values=params();
+  const t0=performance.now();
+  const {outside,hist}=VanGoghCor.render(input,frame.data,currentRecipe());
   dst.putImageData(frame,0,0);
+  const ms=performance.now()-t0;
   const chart=el("hist").getContext("2d");
   chart.clearRect(0,0,512,175);
   chart.globalCompositeOperation="screen";
@@ -113,11 +90,14 @@ function draw(){
     chart.fillStyle=["#f3535bba","#42d084ba","#568dffba"][k];
     bins.forEach((n,i)=>chart.fillRect(2*i,175,2,-165*Math.log1p(n)/peak));
   });
-  el("clip").textContent=(100*clipped/(W*H)).toFixed(2).replace(".",",")+"% dos pixels fora da faixa antes do recorte.";
-  keys.forEach((k,i)=>el(k+"Val").textContent=values[i].toFixed(2).replace(".",",")+(i?"":" EV"));
+  el("clip").textContent=(100*outside/(W*H)).toFixed(2).replace(".",",")+"% dos pixels fora da faixa antes do recorte · "+
+    Math.round(ms)+" ms para "+W+" × "+H+".";
+  keys.forEach((k,i)=>el(k+"Val").textContent=k==="intensity"?Math.round(values[i]*100)+"%":
+    values[i].toFixed(2).replace(".",",")+(i?"":" EV"));
   [...el("presets").children].forEach((btn,i)=>{
     btn.setAttribute("aria-pressed",String(values.every((v,k)=>v===looks[i][k+1])));
   });
+  document.body.dataset.rendered=String(Number(document.body.dataset.rendered||0)+1);
 }
 function setParams(values){
   keys.forEach((k,i)=>{state[k]=values[i];el(k).value=values[i];});
@@ -126,6 +106,7 @@ function choose(look){
   setParams(look.slice(1));
   lookName=look[0];
   draw();
+  commit("Visual "+look[0]);
   el("status").textContent="Visual selecionado · "+look[0];
 }
 looks.forEach(look=>{
@@ -133,7 +114,9 @@ looks.forEach(look=>{
   strip.className="strip";
   for(const color of [[23,46,48],[57,94,121],[145,183,195],[238,194,138],[209,152,55],[135,69,50]]){
     const swatch=document.createElement("span");
-    swatch.style.background="rgb("+transform(color,look.slice(1)).join(",")+")";
+    const [ev,power,amount]=look.slice(1), px=new Uint8ClampedArray(4);
+    VanGoghCor.render(Uint8ClampedArray.from([...color,255]),px,recipeFrom(look[0],ev,power,amount,1));
+    swatch.style.background="rgb("+px[0]+","+px[1]+","+px[2]+")";
     strip.append(swatch);
   }
   btn.append(strip,look[0]);
@@ -150,34 +133,39 @@ function split(){
 }
 el("split").oninput=split;
 let pending;
-keys.forEach(k=>el(k).oninput=()=>{
-  state[k]=Number(el(k).value);
-  lookName="Ajuste do painel";
-  el("status").textContent="";
-  cancelAnimationFrame(pending);
-  pending=requestAnimationFrame(draw);
+keys.forEach(k=>{
+  el(k).oninput=()=>{
+    state[k]=Number(el(k).value);
+    lookName="Ajuste do painel";
+    el("status").textContent="";
+    cancelAnimationFrame(pending);
+    pending=requestAnimationFrame(draw);
+  };
+  // Uma revisão por gesto concluído (soltar o controle ou cada tecla), não por quadro.
+  el(k).onchange=()=>commit("Ajuste de "+el(k).labels[0].firstChild.textContent.trim());
 });
 el("reset").onclick=()=>choose(looks[0]);
-const Rc=window.VanGoghReceita;
 function slug(text){
   const s=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
   return s.slice(0,64)||"painel";
 }
-function currentRecipe(){
-  const [ev,power,amount]=params();
-  return Rc.validate({schema:Rc.SCHEMA,id:slug(lookName),name:lookName,revision:1,
+function recipeFrom(name,ev,power,amount,intensity){
+  return Rc.validate({schema:Rc.SCHEMA,id:slug(name),name,revision:1,
     domain:{input:{...Rc.DOMAIN},output:{...Rc.DOMAIN}},
     operations:[{op:"contrast",power,pivot:.18},{op:"exposure",ev},{op:"saturation",amount}],
-    provenance:{generator:"vangogh painel"}});
+    intensity,provenance:{generator:"vangogh painel"}});
+}
+function currentRecipe(){
+  const [ev,power,amount,intensity]=params();
+  return recipeFrom(lookName,ev,power,amount,intensity);
 }
 // O painel só representa contraste (pivô 0,18) -> exposição -> saturação, ativos,
 // com intensidade 1 e dentro das faixas dos controles. O resto é recusado, nunca ajustado.
 function toPanel(rec){
-  const problems=[], v={ev:0,power:1,sat:1};
+  const problems=[], v={ev:0,power:1,sat:1,intensity:rec.intensity};
   const order=["contrast","exposure","saturation"];
   const used=rec.operations.map(o=>o.op);
   if(used.join()!==order.filter(o=>used.includes(o)).join())problems.push("ordem "+used.join(" → ")+" difere da ordem do painel");
-  if(rec.intensity!==1)problems.push("intensidade "+rec.intensity+" (o painel ainda não tem esse controle)");
   for(const op of rec.operations){
     if(!op.enabled){problems.push(op.op+" desligada");continue;}
     if(op.op==="contrast"){if(op.pivot!==.18)problems.push("pivô "+op.pivot);v.power=op.power;}
@@ -185,7 +173,7 @@ function toPanel(rec){
     if(op.op==="saturation")v.sat=op.amount;
   }
   for(const k of keys){const [lo,hi]=RANGES[k];if(v[k]<lo||v[k]>hi)problems.push(k+" = "+v[k]+" fora de ["+lo+", "+hi+"]");}
-  return {values:[v.ev,v.power,v.sat],problems};
+  return {values:[v.ev,v.power,v.sat,v.intensity],problems};
 }
 function openRecipe(text,fileName){
   let rec,note="";
@@ -202,7 +190,8 @@ function openRecipe(text,fileName){
   setParams(values);
   lookName=rec.name;
   draw();
-  el("status").textContent="Receita aberta · "+rec.name+" (revisão "+rec.revision+")."+note;
+  commit("Receita "+rec.name);
+  el("status").textContent="Receita aberta · "+rec.name+" (revisão "+rec.revision+" do arquivo)."+note;
 }
 el("open").onclick=()=>el("file").click();
 el("file").onchange=async()=>{
@@ -221,5 +210,72 @@ el("save").onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   el("status").textContent="Download da receita v1 solicitado.";
 };
+// Histórico: mesma regra de vangogh.pilha.Historico. Desfazer restaura os valores exatos.
+let history=null;
+function showHistory(){
+  el("undo").disabled=!history.canUndo;
+  el("redo").disabled=!history.canRedo;
+  el("rev").textContent="Revisão "+history.revision+" de "+history.states.length+" · "+history.current.hash.slice(0,15)+"…";
+  el("rev").title=history.current.hash;
+}
+function commit(label){
+  if(!history)return;
+  if(history.change(currentRecipe(),label))showHistory();
+}
+function restore(entry,verb){
+  const {values}=toPanel(entry.recipe);
+  setParams(values);
+  lookName=entry.recipe.name;
+  draw();
+  showHistory();
+  el("status").textContent=verb+" · "+(entry.label||"estado inicial");
+}
+el("undo").onclick=()=>{ if(history.canUndo){const label=history.current.label;history.undo();restore({...history.current,label},"Desfeito");} };
+el("redo").onclick=()=>{ if(history.canRedo)restore(history.redo(),"Refeito"); };
+document.addEventListener("keydown",e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
+  const k=e.key.toLowerCase();
+  if(k==="z"&&!e.shiftKey){e.preventDefault();el("undo").click();}
+  else if((k==="z"&&e.shiftKey)||k==="y"){e.preventDefault();el("redo").click();}
+});
+// Imagem local: lida no navegador, nunca enviada. Tratada como sRGB de 8 bits.
+const MAX_LADO=1600;
+function useImage(data,w,h,label){
+  [W,H]=[w,h];
+  for(const c of [el("source"),el("result")]){c.width=w;c.height=h;}
+  src.putImageData(new ImageData(new Uint8ClampedArray(data),w,h),0,0);
+  input=data;
+  frame=dst.createImageData(w,h);
+  el("dims").textContent=label+" · "+w+" × "+h;
+  draw();
+}
+async function openImage(file){
+  let bmp;
+  try{bmp=await createImageBitmap(file,{colorSpaceConversion:"none",imageOrientation:"from-image"});}
+  catch(err){
+    try{bmp=await createImageBitmap(file);}
+    catch(err2){el("status").textContent="Imagem recusada: o navegador não conseguiu decodificar "+file.name+".";return;}
+  }
+  const s=Math.min(1,MAX_LADO/Math.max(bmp.width,bmp.height));
+  const w=Math.max(1,Math.round(bmp.width*s)),h=Math.max(1,Math.round(bmp.height*s));
+  const tmp=document.createElement("canvas");tmp.width=w;tmp.height=h;
+  const ctx=tmp.getContext("2d");ctx.imageSmoothingQuality="high";ctx.drawImage(bmp,0,0,w,h);
+  bmp.close&&bmp.close();
+  useImage(ctx.getImageData(0,0,w,h).data,w,h,"Imagem local");
+  el("scene").textContent=file.name;
+  el("source").setAttribute("aria-label","Imagem local "+file.name);
+  el("status").textContent="Imagem aberta localmente · "+file.name+(s<1?" · reduzida para a prévia":"")+
+    ". Tratada como sRGB de 8 bits; perfil ICC ignorado; nada é enviado.";
+}
+el("openImg").onclick=()=>el("img").click();
+el("img").onchange=()=>{const f=el("img").files[0];el("img").value="";if(f)openImage(f);};
+el("synthetic").onclick=()=>{
+  useImage(synthetic.data,synthetic.w,synthetic.h,"Cena sintética");
+  el("scene").textContent="Fim de tarde em Arles";
+  el("source").setAttribute("aria-label","Sol baixo entre colinas, ciprestes e um campo florido");
+  el("status").textContent="Cena sintética restaurada.";
+};
 choose(looks[1]);
+history=new VanGoghHistorico.History(currentRecipe(),"Visual Sol de trigo");
+showHistory();
 split();

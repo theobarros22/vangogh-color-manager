@@ -16,6 +16,7 @@ h1,h2,p{margin:0}h1{font:500 clamp(24px,2vw,34px) Georgia,serif}h2{font-size:18p
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,328px);gap:2.3vw;padding:26px 3vw;max-width:1700px;margin:auto}
 main>*{min-width:0}
 aside{background:#1f2228;border:1px solid var(--edge);padding:22px;border-radius:13px;align-self:start}
+button:disabled{opacity:.45;cursor:default}
 button{font:inherit;font-weight:550;font-size:14px;background:#292d34;border:1px solid #535964;padding:8px 14px;border-radius:7px;cursor:pointer}
 button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#373126}
 button.primary{color:#211a0d;background:var(--accent);border-color:var(--accent);padding-inline:18px}
@@ -40,11 +41,11 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
 </style>
 <header>
  <div class="row"><strong>VanGogh</strong><small>Color Manager</small></div>
- <div class="row"><span class="muted">Protótipo local · sRGB</span><button id="open">Abrir receita</button><input type="file" id="file" accept=".json,application/json" hidden><button class="primary" id="save">Baixar receita ↓</button></div>
+ <div class="row"><span class="muted">Local · sRGB</span><button id="undo" title="Ctrl+Z">Desfazer</button><button id="redo" title="Ctrl+Shift+Z ou Ctrl+Y">Refazer</button><button id="openImg">Abrir imagem</button><input type="file" id="img" accept="image/png,image/jpeg,image/webp" hidden><button id="open">Abrir receita</button><input type="file" id="file" accept=".json,application/json" hidden><button class="primary" id="save">Baixar receita ↓</button></div>
 </header>
 <main>
  <section aria-labelledby="scene">
-  <div class="row"><h1 id="scene">Fim de tarde em Arles</h1><span class="muted">Cena sintética · 960 × 540</span></div>
+  <div class="row"><h1 id="scene">Fim de tarde em Arles</h1><span class="row"><span class="muted" id="dims">Cena sintética · 960 × 540</span><button id="synthetic">Cena sintética</button></span></div>
   <figure>
    <canvas id="source" width="960" height="540" role="img" aria-label="Sol baixo entre colinas, ciprestes e um campo florido"></canvas>
    <canvas id="result" width="960" height="540" aria-hidden="true"></canvas>
@@ -65,6 +66,9 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
    <input id="power" type="range" min="0.5" max="1.5" step="0.01"></div>
   <div class="control"><label for="sat" class="row">Saturação <output id="satVal"></output></label>
    <input id="sat" type="range" min="0" max="2" step="0.01"></div>
+  <div class="control"><label for="intensity" class="row">Intensidade <output id="intensityVal"></output></label>
+   <input id="intensity" type="range" min="0" max="1" step="0.01"></div>
+  <p class="muted" id="rev" aria-live="polite"></p>
   <div class="group">
    <h2>Histograma RGB</h2>
    <canvas id="hist" width="512" height="175" role="img" aria-label="Distribuição RGB da imagem ajustada"></canvas>
@@ -75,5 +79,7 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
  </aside>
 </main>
 <script src="receita.js"></script>
+<script src="cor.js"></script>
+<script src="historico.js"></script>
 <script src="studio.js"></script>
 </html>

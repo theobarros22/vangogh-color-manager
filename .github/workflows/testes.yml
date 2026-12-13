@@ -25,11 +25,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Testar motor, receita v1, LUT e espaços de cor (com FFmpeg, sem pacotes Python)
         run: python -m unittest -v
-      - name: Paridade com OpenColorIO (dependência só de teste, BSD-3)
+      - name: Paridade com OpenColorIO e NumPy (opcionais, BSD-3)
         run: |
           python -m venv /tmp/ocio
-          /tmp/ocio/bin/pip install --quiet opencolorio==2.6.0
-          /tmp/ocio/bin/python -m unittest -v test_motor tests.color_spaces.test_espacos
+          /tmp/ocio/bin/pip install --quiet opencolorio==2.6.0 numpy==2.5.3
+          /tmp/ocio/bin/python -m unittest -v test_motor tests.color_spaces.test_espacos tests.batch.test_lote
       - name: Testar o leitor de receita do painel
         run: node --test dashboard/receita.test.js dashboard/painel.test.js
       - name: Conferir vetores contra a fórmula independente

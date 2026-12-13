@@ -1,0 +1,51 @@
+{
+ "python": "3.13.18",
+ "numpy": "2.5.3",
+ "maquina": "x86_64",
+ "lado": [
+  1920,
+  1080
+ ],
+ "casos": {
+  "8bits/ruido": {
+   "tabela_s": 0.048,
+   "puro_s": 18.84,
+   "puro_s_por_megapixel": 9.08,
+   "cores_distintas": 1950917,
+   "numpy_s": 0.612,
+   "numpy_s_por_megapixel": 0.295,
+   "ganho": 30.8,
+   "bytes_identicos": true
+  },
+  "8bits/gradiente": {
+   "tabela_s": 0.002,
+   "puro_s": 1.81,
+   "puro_s_por_megapixel": 0.87,
+   "cores_distintas": 119697,
+   "numpy_s": 0.463,
+   "numpy_s_por_megapixel": 0.223,
+   "ganho": 3.9,
+   "bytes_identicos": true
+  },
+  "16bits/ruido": {
+   "tabela_s": 0.301,
+   "puro_s": 25.13,
+   "puro_s_por_megapixel": 12.12,
+   "cores_distintas": 2073600,
+   "numpy_s": 1.012,
+   "numpy_s_por_megapixel": 0.488,
+   "ganho": 24.8,
+   "bytes_identicos": true
+  },
+  "16bits/gradiente": {
+   "tabela_s": 0.319,
+   "puro_s": 25.13,
+   "puro_s_por_megapixel": 12.12,
+   "cores_distintas": 2073600,
+   "numpy_s": 1.35,
+   "numpy_s_por_megapixel": 0.651,
+   "ganho": 18.6,
+   "bytes_identicos": true
+  }
+ }
+}

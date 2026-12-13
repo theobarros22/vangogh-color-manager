@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, cadencia as C, casar as K, espacos as E, lote as B, lut as L, receita as R, video as V
+from . import __version__, cadencia as CAD, casar as K, espacos as E, lote as B, lut as L, receita as R, video as V
 
 
 def _ler(caminho):
@@ -35,6 +35,9 @@ def main(argv=None):
     m.add_argument("--id", default="preview")
     m.add_argument("--nome", default="Receita do painel")
     m.add_argument("-o", "--saida")
+    m2 = sub.add_parser("migrar-v2", help="converte uma receita v1 em v2 sem mudar o efeito")
+    m2.add_argument("arquivo")
+    m2.add_argument("-o", "--saida")
     h = sub.add_parser("hash", help="imprime o hash canônico")
     h.add_argument("arquivo")
     a = sub.add_parser("aplicar", help="aplica a receita a cores RGB lineares")
@@ -83,7 +86,7 @@ def main(argv=None):
     vf = sub.add_parser("video-conformar", help="converte a cadência de um vídeo: conformar, descartar ou interpolar")
     vf.add_argument("entrada")
     vf.add_argument("saida")
-    vf.add_argument("--modo", required=True, choices=C.MODOS)
+    vf.add_argument("--modo", required=True, choices=CAD.MODOS)
     vf.add_argument("--alvo", default="24000/1001")
     vf.add_argument("--codec", default="prores", choices=list(V.CODECS),
                     help="usado quando há recodificação (descartar, interpolar, ou conformar codec sem cópia)")
@@ -113,6 +116,8 @@ def main(argv=None):
     modo.add_argument("--origem", help="vídeo a graduar (modo só referência: com --referencia)")
     cl.add_argument("--depois")
     cl.add_argument("--referencia", help="vídeo com o look desejado, sem correspondência com a origem")
+    cl.add_argument("--balanco", action="store_true",
+                    help="modo pares: se a v1 não bastar, tenta a receita v2 com balanço de branco")
     cl.add_argument("--quadros", help="índices separados por vírgula (padrão: 4 espalhados pelo vídeo)")
     cl.add_argument("--quadros-referencia", help="índices na referência (modo só referência)")
     cl.add_argument("--id", default="look-clonado")
@@ -131,6 +136,14 @@ def main(argv=None):
             return _lote(args)
         if args.cmd.startswith("video-"):
             return _video(args)
+        if args.cmd == "migrar-v2":
+            texto = R.serializar(R.migrar_v1(R.ler(_ler(args.arquivo))))
+            if args.saida:
+                Path(args.saida).write_text(texto, encoding="utf-8", newline="\n")
+                print(f"gravado {args.saida}", file=sys.stderr)
+            else:
+                sys.stdout.write(texto)
+            return 0
         if args.cmd == "migrar":
             texto = R.serializar(R.migrar_preview0(_ler(args.arquivo), args.id, args.nome))
             if args.saida:
@@ -202,7 +215,8 @@ def _clonar(args, ap):
         sig2, depois = V.quadros_rgb(args.depois, q, largura=120, declarado=declarado, bloco=4)
         if sig2["espaco"] != sig["espaco"]:
             raise ValueError(f"antes é {sig['espaco']} e depois é {sig2['espaco']}")
-        r = C.clonar_pares(C.preparar_pares(antes, depois, sig["espaco"]), sig["espaco"], id_=args.id, nome=args.nome)
+        r = C.clonar_pares(C.preparar_pares(antes, depois, sig["espaco"]), sig["espaco"], id_=args.id, nome=args.nome,
+                           balanco=args.balanco)
         r["quadros"] = q
     else:
         if not args.referencia:
@@ -323,11 +337,11 @@ def _video(args):
     if args.cmd == "video-cadencia":
         for v in args.videos:
             info = V.sondar(v)
-            modo, motivo = C.recomendar(info["fps"], Fraction(args.alvo))
+            modo, motivo = CAD.recomendar(info["fps"], Fraction(args.alvo))
             print(f"{v}: {info['fps']} → {modo or 'nada a fazer'} · {motivo}")
         return 0
     if args.cmd == "video-conformar":
-        r = C.conformar(args.entrada, args.saida, args.modo, Fraction(args.alvo), args.codec, args.audio,
+        r = CAD.conformar(args.entrada, args.saida, args.modo, Fraction(args.alvo), args.codec, args.audio,
                         copiar=not args.recodificar)
         print(f"gravado {args.saida}: {r['saida']['quadros']} quadros a {r['saida']['fps']} · {r['codec']} · "
               f"velocidade {r['velocidade']:.0%} · manifesto em {args.saida}.cadencia.json")

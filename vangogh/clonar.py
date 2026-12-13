@@ -41,6 +41,12 @@ def _modelo(x, ev, pot, sat):
     return tuple(y + sat * (c - y) for c in t)
 
 
+def _modelo_v2(x, ev, pot, sat, gr, gb):
+    """Receita v2 estimada: balanço de branco (ganhos de R e B; G fica em 1, a exposição cuida do
+    nível) -> contraste -> exposição -> saturação."""
+    return _modelo((x[0] * gr, x[1], x[2] * gb), ev, pot, sat)
+
+
 def _codificar(rgb, espaco):
     return E.de_linear(tuple(min(max(c, 0.0), 1.0) for c in rgb), espaco)
 
@@ -95,6 +101,90 @@ def _subamostrar(seq, maximo):
         return list(seq)
     passo = len(seq) / maximo
     return [seq[int(i * passo)] for i in range(maximo)]
+
+
+def documento_v2(ev, pot, sat, gr, gb, id_="look-clonado", nome="Look clonado"):
+    doc = {"schema": R.ESQUEMA_V2, "id": id_, "name": nome, "revision": 1,
+           "domain": {"input": dict(R.DOMINIO_V1), "output": dict(R.DOMINIO_V1)},
+           "operations": [{"op": "white_balance", "gains": [gr, 1.0, gb]},
+                          {"op": "contrast", "power": pot, "pivot": PIVO_PADRAO},
+                          {"op": "exposure", "ev": ev},
+                          {"op": "saturation", "amount": sat}]}
+    return R.validar(doc)
+
+
+def _resolver(a, b):
+    """Eliminação de Gauss com pivotamento parcial (n×n). Devolve None se singular."""
+    n = len(b)
+    m = [list(a[i]) + [b[i]] for i in range(n)]
+    for c in range(n):
+        piv = max(range(c, n), key=lambda i: abs(m[i][c]))
+        if abs(m[piv][c]) < 1e-300:
+            return None
+        m[c], m[piv] = m[piv], m[c]
+        for i in range(c + 1, n):
+            f = m[i][c] / m[c][c]
+            for j in range(c, n + 1):
+                m[i][j] -= f * m[c][j]
+    x = [0.0] * n
+    for i in range(n - 1, -1, -1):
+        x[i] = (m[i][n] - sum(m[i][j] * x[j] for j in range(i + 1, n))) / m[i][i]
+    return x
+
+
+def _lm_n(residuos, inicio, limites, iteracoes=60, h=1e-6):
+    """Levenberg-Marquardt em n parâmetros (usado pela receita v2). O de 3 parâmetros (`_lm`)
+    fica intocado para não mudar resultados registrados da v1."""
+    n = len(inicio)
+
+    def prender(q):
+        return [min(hi, max(lo, v)) for v, (lo, hi) in zip(q, limites)]
+    p = prender(list(inicio))
+    r = residuos(p)
+    custo = sum(v * v for v in r)
+    lam = 1e-3
+    for _ in range(iteracoes):
+        jac = []
+        for k in range(n):
+            q = list(p)
+            q[k] += h
+            jac.append([(a - b) / h for a, b in zip(residuos(q), r)])
+        jtj = [[sum(a * b for a, b in zip(jac[i], jac[j])) for j in range(n)] for i in range(n)]
+        jtr = [sum(a * b for a, b in zip(jac[i], r)) for i in range(n)]
+        melhorou = False
+        for _ in range(10):
+            m = [[jtj[i][j] * (1 + lam if i == j else 1) + (1e-12 if i == j else 0) for j in range(n)]
+                 for i in range(n)]
+            passo = _resolver(m, [-v for v in jtr])
+            if passo is None:
+                lam *= 10
+                continue
+            q = prender([a + b for a, b in zip(p, passo)])
+            rq = residuos(q)
+            cq = sum(v * v for v in rq)
+            if cq < custo:
+                p, r, lam = q, rq, max(lam / 10, 1e-9)
+                melhorou = custo - cq > 1e-12 * max(custo, 1e-30)
+                custo = cq
+                break
+            lam *= 10
+        if not melhorou:
+            break
+    return tuple(p)
+
+
+def _ajustar_v2(pares, espaco, inicio):
+    def residuos(p):
+        r = []
+        for xs, s in pares:
+            soma = [0.0, 0.0, 0.0]
+            for x in xs:
+                for k, c in enumerate(_codificar(_modelo_v2(x, *p), espaco)):
+                    soma[k] += c
+            r.extend(a / len(xs) - b for a, b in zip(soma, s))
+        return r
+    lim = ((-10.0, 10.0), (1e-3, 4.0), (0.0, 4.0), (0.25, 4.0), (0.25, 4.0))
+    return _lm_n(residuos, inicio, lim)
 
 
 def _resolver3(a, b):
@@ -218,7 +308,7 @@ def preparar_pares(antes, depois, espaco):
 
 
 def clonar_pares(quadros_pares, espaco="rec709-bt1886", limite_p95=LIMITE_P95_CODIGOS, max_ajuste=6000,
-                 id_="look-clonado", nome="Look clonado"):
+                 id_="look-clonado", nome="Look clonado", balanco=False):
     """Estima a receita v1 que leva `antes` a `depois`, com validação disjunta.
 
     `quadros_pares` vem de `preparar_pares`. Com dois quadros ou mais, ajusta nos quadros
@@ -261,9 +351,35 @@ def clonar_pares(quadros_pares, espaco="rec709-bt1886", limite_p95=LIMITE_P95_CO
     motivo = (f"p95 da validação {m_va['p95']:.2f} códigos ≤ {limite_p95}" if aceito else
               f"p95 da validação {m_va['p95']:.2f} códigos > {limite_p95}: o look usa controles que a receita v1 "
               "não tem (balanço de branco, curvas, secundárias) ou os quadros não estão alinhados")
-    return {**base, "veredito": "aceito" if aceito else "recusado", "receita": rec if aceito else None,
-            "candidata": rec, "parametros": {"ev": ev, "contraste": pot, "saturacao": sat},
-            "motivo": motivo, "ajuste": m_aj, "validacao": m_va}
+    v1 = {**base, "veredito": "aceito" if aceito else "recusado", "receita": rec if aceito else None,
+          "candidata": rec, "parametros": {"ev": ev, "contraste": pot, "saturacao": sat},
+          "motivo": motivo, "ajuste": m_aj, "validacao": m_va}
+    if aceito or not balanco:
+        return v1
+    # Receita v2: balanço de branco antes do contraste. Começa da v1 com ganhos que igualam as
+    # médias de R/G e B/G entre origem e destino.
+    lin = [(x, E.para_linear(s, espaco)) for x, s in amostra]
+    med = lambda k, ys: sum(ys[k] for ys in ys) / len(ys)  # noqa: E731
+    xo = [tuple(sum(c[k] for c in xs) / len(xs) for k in range(3)) for xs, _ in lin]
+    yo = [s for _, s in lin]
+    gr0 = (med(0, yo) / med(1, yo)) / (med(0, xo) / med(1, xo))
+    gb0 = (med(2, yo) / med(1, yo)) / (med(2, xo) / med(1, xo))
+    p2 = _ajustar_v2(amostra, espaco, (ev, pot, sat, min(4.0, max(0.25, gr0)), min(4.0, max(0.25, gb0))))
+    try:
+        rec2 = documento_v2(*p2, id_, nome)
+    except R.ReceitaInvalida as e:
+        return {**v1, "v2": {"veredito": "recusado", "motivo": f"parâmetros fora do contrato v2: {e}"}}
+    m_aj2, m_va2 = _erro_blocos(ajuste, rec2, espaco), _erro_blocos(valid, rec2, espaco)
+    aceito2 = m_va2["p95"] <= limite_p95
+    par2 = {"ev": p2[0], "contraste": p2[1], "saturacao": p2[2], "ganho_r": p2[3], "ganho_b": p2[4]}
+    if not aceito2:
+        return {**v1, "v2": {"veredito": "recusado", "candidata": rec2, "parametros": par2, "validacao": m_va2,
+                             "motivo": f"com balanço de branco, p95 {m_va2['p95']:.2f} > {limite_p95}: curvas ou "
+                                       "secundárias, ou quadros desalinhados"}}
+    return {**base, "veredito": "aceito", "receita": rec2, "candidata": rec2, "parametros": par2,
+            "motivo": f"receita v2 (balanço de branco): p95 da validação {m_va2['p95']:.2f} códigos ≤ {limite_p95}; "
+                      f"a v1 sozinha ficava em {m_va['p95']:.2f}",
+            "ajuste": m_aj2, "validacao": m_va2, "v1": {"parametros": v1["parametros"], "validacao": m_va}}
 
 
 # --- Modo só referência -------------------------------------------------------------

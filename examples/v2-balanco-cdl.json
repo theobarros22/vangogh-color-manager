@@ -1,0 +1,16 @@
+{
+  "domain": {
+    "input": {"model": "rgb", "primaries": "bt709", "transfer": "linear", "white": "d65"},
+    "output": {"model": "rgb", "primaries": "bt709", "transfer": "linear", "white": "d65"}
+  },
+  "id": "exemplo-v2",
+  "intensity": 1.0,
+  "name": "Exemplo v2: balanço quente e CDL",
+  "operations": [
+    {"enabled": true, "gains": [1.08, 1.0, 0.9], "op": "white_balance"},
+    {"enabled": true, "offset": [0.002, 0.0, -0.002], "op": "cdl", "power": [0.97, 1.0, 1.04], "slope": [1.02, 1.0, 0.97]},
+    {"amount": 0.92, "enabled": true, "op": "saturation"}
+  ],
+  "revision": 1,
+  "schema": "vangogh.recipe/2"
+}

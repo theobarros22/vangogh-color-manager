@@ -22,6 +22,14 @@ PRIMARIAS = {
     "bt2020": ((0.708, 0.292), (0.170, 0.797), (0.131, 0.046)),
     # SMPTE EG 432-1 (P3); com branco D65 forma o Display P3
     "p3": ((0.680, 0.320), (0.265, 0.690), (0.150, 0.060)),
+    # Gamas de câmera (F3), todas com branco D65. Fontes em docs/LOG.md.
+    "arri-awg3": ((0.6840, 0.3130), (0.2210, 0.8480), (0.0861, -0.1020)),
+    "arri-awg4": ((0.7347, 0.2653), (0.1424, 0.8576), (0.0991, -0.0308)),
+    "sony-sgamut3": ((0.730, 0.280), (0.140, 0.855), (0.100, -0.050)),
+    "sony-sgamut3cine": ((0.766, 0.275), (0.225, 0.800), (0.089, -0.087)),
+    "panasonic-vgamut": ((0.730, 0.280), (0.165, 0.840), (0.100, -0.030)),
+    "red-wg": ((0.780308, 0.304253), (0.121595, 1.493994), (0.095612, -0.084589)),
+    "davinci-wg": ((0.8000, 0.3130), (0.1682, 0.9877), (0.0790, -0.1155)),
 }
 BRANCOS = {"d65": (0.3127, 0.3290)}
 
@@ -34,7 +42,16 @@ ESPACOS = {
     "linear-bt2020": {"primaries": "bt2020", "white": "d65", "transfer": "linear"},
     "linear-p3d65": {"primaries": "p3", "white": "d65", "transfer": "linear"},
     "display-p3": {"primaries": "p3", "white": "d65", "transfer": "srgb"},
+    # Log de câmera (F3): sinal da câmera, só como entrada. Validados contra OCIO 2.6.
+    "arri-logc3-awg3": {"primaries": "arri-awg3", "white": "d65", "transfer": "arri-logc3"},
+    "arri-logc4-awg4": {"primaries": "arri-awg4", "white": "d65", "transfer": "arri-logc4"},
+    "sony-slog3-sgamut3": {"primaries": "sony-sgamut3", "white": "d65", "transfer": "sony-slog3"},
+    "sony-slog3-sgamut3cine": {"primaries": "sony-sgamut3cine", "white": "d65", "transfer": "sony-slog3"},
+    "panasonic-vlog-vgamut": {"primaries": "panasonic-vgamut", "white": "d65", "transfer": "panasonic-vlog"},
+    "red-log3g10-rwg": {"primaries": "red-wg", "white": "d65", "transfer": "red-log3g10"},
+    "davinci-intermediate-dwg": {"primaries": "davinci-wg", "white": "d65", "transfer": "davinci-intermediate"},
 }
+LOG_CAMERA = tuple(n for n, e in ESPACOS.items() if e["transfer"] in T.LOGS)
 TRABALHO_V1 = "linear-bt709"
 
 

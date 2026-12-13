@@ -10,7 +10,7 @@ dependências, para validar consumidores.
 import hashlib
 import json
 import re
-from math import isfinite
+from math import isfinite, tanh
 
 from . import __version__
 from . import espacos as E
@@ -19,7 +19,8 @@ from . import receita as R
 ESQUEMA_MANIFESTO = "vangogh.lut-manifest/1"
 TAMANHOS = (2, 17, 33, 65)
 CASAS = 10
-POLITICAS = ("recortar", "recusar")
+POLITICAS = ("recortar", "recusar", "suave")
+OMBRO_INICIO = 0.6  # política "suave": luz linear de tela a partir da qual o ombro começa
 INTERPOLACOES = ("tetraedrica", "trilinear")
 
 
@@ -27,16 +28,28 @@ class LutInvalida(ValueError):
     pass
 
 
-def cadeia(receita, entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1):
+def ombro(x, k=OMBRO_INICIO):
+    """Compressão das altas luzes por canal, em luz linear de tela: identidade até `k`, depois
+    k + (1 − k)·tanh((x − k)/(1 − k)). Contínua com a primeira derivada em `k`, monotônica,
+    tende a 1 sem atingir. Abaixo de 0 não mexe (o recorte em 0 continua)."""
+    return x if x <= k else k + (1 - k) * tanh((x - k) / (1 - k))
+
+
+def cadeia(receita, entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1, suave=False):
     """Função exata sinal de `entrada` -> receita no espaço de trabalho v1 -> sinal de `saida`.
 
     Com entrada e saída iguais ao espaço de trabalho, é a própria receita (mesmos bits).
+    Com `suave`, aplica `ombro` na luz linear do espaço de saída antes de codificar.
     """
     rec = R.validar(receita)
-    if entrada == E.TRABALHO_V1 and saida == E.TRABALHO_V1:
+    if entrada == E.TRABALHO_V1 and saida == E.TRABALHO_V1 and not suave:
         return lambda rgb: R.aplicar(rgb, rec)
     ida, volta = E.Conversor(entrada, E.TRABALHO_V1), E.Conversor(E.TRABALHO_V1, saida)
-    return lambda rgb: volta(R.aplicar(ida(rgb), rec))
+    if not suave:
+        return lambda rgb: volta(R.aplicar(ida(rgb), rec))
+    para_saida_lin = E.Conversor(E.TRABALHO_V1, {**E.espaco(saida), "transfer": "linear"})
+    codificar = E.Conversor({**E.espaco(saida), "transfer": "linear"}, saida)
+    return lambda rgb: codificar(tuple(ombro(c) for c in para_saida_lin(R.aplicar(ida(rgb), rec))))
 
 
 def gerar_grade(receita, n, politica="recortar", entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1):
@@ -48,7 +61,9 @@ def gerar_grade(receita, n, politica="recortar", entrada=E.TRABALHO_V1, saida=E.
         raise LutInvalida(f"tamanho {n} fora de {TAMANHOS}")
     if politica not in POLITICAS:
         raise LutInvalida(f"política desconhecida {politica!r}")
-    f = cadeia(receita, entrada, saida)
+    if politica == "suave" and (E.espaco(saida)["transfer"] == "linear" or saida in E.LOG_CAMERA):
+        raise LutInvalida("a política suave só vale para saída de tela (sinal codificado)")
+    f = cadeia(receita, entrada, saida, suave=politica == "suave")
     passos = [i / (n - 1) for i in range(n)]
     grade, recortados = [], 0
     for b in passos:

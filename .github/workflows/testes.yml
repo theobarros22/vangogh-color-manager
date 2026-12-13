@@ -29,7 +29,7 @@ jobs:
         run: |
           python -m venv /tmp/ocio
           /tmp/ocio/bin/pip install --quiet opencolorio==2.6.0 numpy==2.5.3
-          /tmp/ocio/bin/python -m unittest -v test_motor tests.color_spaces.test_espacos tests.batch.test_lote
+          /tmp/ocio/bin/python -m unittest -v test_motor tests.color_spaces.test_espacos tests.color_spaces.test_log tests.batch.test_lote
       - name: Testar o leitor de receita do painel
         run: node --test dashboard/receita.test.js dashboard/painel.test.js
       - name: Conferir vetores contra a fórmula independente

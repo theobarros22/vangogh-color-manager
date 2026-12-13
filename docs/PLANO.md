@@ -1,10 +1,12 @@
 # Plano de produto, implementação e melhoria
 
-[Retomada para agentes](RETOMADA.md) · [Base experimental](ESTUDO.md) · [Dashboard](DASHBOARD.md) · [Integrações](INTEGRACOES.md)
+[Retomada para agentes](RETOMADA.md) · [Vídeo](VIDEO.md) · [Base experimental](ESTUDO.md) · [Dashboard](DASHBOARD.md) · [Integrações](INTEGRACOES.md)
 
 ## Objetivo
 
-Criar, comparar e reutilizar um tratamento de cor entre fotos e vídeos sem perder correções locais. O usuário deve conseguir ver o que será alterado, rejeitar a proposta e desfazer um lote. O motor deve identificar quando os controles disponíveis são insuficientes.
+**Foco decidido pelo dono do projeto em 12/12/2026: color grading de filmes** (longa, curta, sequências de planos). Clonar um look a partir de quadros de referência, criar looks, controlar todos os aspectos de cor e exportar LUT para editores. Fotografia não é objetivo; o lote de PNG (P5) fica como infraestrutura para sequências de quadros.
+
+Criar, comparar e reutilizar um tratamento de cor entre planos sem perder correções locais. O usuário deve conseguir ver o que será alterado, rejeitar a proposta e desfazer um lote. O motor deve identificar quando os controles disponíveis são insuficientes.
 
 ## Arquitetura proposta
 
@@ -43,6 +45,20 @@ As fases são propostas. Os scripts em Python e o painel atual são experimentos
 | P7 · Editores | Provas separadas de intercâmbio por arquivo, painel de automação e efeito nativo. | P3 para intercâmbio | Matriz de versões e evidências de render, persistência, desfazer e ausência do plugin. |
 | P8 · Pesquisa | Zonas, setores adicionais, otimização e eventual aprendizado de máquina. | Referência medida em material autorizado | Ganho medido em eventos inéditos com custo e taxa de rejeição conhecidos. |
 
+## Ordem para filmes (a partir de 12/12/2026)
+
+P0 a P4 continuam valendo (receita, motor, LUT, espaços, painel). A sequência seguinte substitui P5 a P8 na prioridade:
+
+| Etapa | Trabalho | Aceite |
+|---|---|---|
+| F1 · Pipeline de vídeo | Ler e gravar 10 bits pelo FFmpeg, separar planos por corte, aplicar LUT com manifesto | Identidade exata em 10 bits, erro medido contra a referência, aplicação dupla recusada, planos sintéticos exatos, fps por codec. **Concluída para SDR BT.709**: [VIDEO.md](VIDEO.md) |
+| F2 · Clonar look | Estimar a receita a partir de quadros de referência: pares (antes/depois) e sem pares (só o look de outro filme) | Erro em validação disjunta, recusa quando os controles não bastam, comparação com caixa-preta de referência |
+| F3 · Log de câmera e ACES | Entradas log (por fabricante, com tabelas publicadas), superbrancos, ACES | Validação contra documentos dos fabricantes e OCIO |
+| F4 · Primária e secundária (receita v2) | Lift/gamma/gain, curvas, balanço, HSL por faixa, chaves | Vetores e paridade Python/painel/LUT |
+| F5 · Casamento entre planos | Igualar planos da mesma cena, estabilidade temporal | Erro entre planos e cintilação medidos |
+| F6 · Painel de vídeo | Quadros do filme, waveform, vectorscope, lista de planos | Paridade com o motor, teclado |
+| F7 · Editores | Kdenlive/MLT (rgba64), Resolve, Premiere | Evidência de render por versão |
+
 ## Situação em 12/12/2026
 
 | Etapa | Situação | Evidência |
@@ -53,7 +69,8 @@ As fases são propostas. Os scripts em Python e o painel atual são experimentos
 | P3 | **Concluída para SDR D65.** CUBE + manifesto com hashes e guarda contra aplicação dupla. Sete espaços (BT.709, BT.2020, P3; linear, sRGB, OETF BT.709, BT.1886) validados contra tabelas publicadas, zscale e OCIO. LUT para sinal codificado comprovada no FFmpeg e no MLT em rgba64. Fora do escopo por ora: PQ/HLG, ACES e adaptação cromática; rgba do MLT em RE-05 | [ESPACOS-DE-COR.md](ESPACOS-DE-COR.md), [LUT.md](benchmarks/LUT.md), [pendências](research/PENDENCIAS-ENGENHARIA-REVERSA.md) |
 | P4 | **Concluída no Chromium.** Painel renderiza pela cadeia v1 com sRGB e bate com o Python em 0 de 13.824 canais; abre imagem local sem rede; histórico com desfazer/refazer e restauração exata; intensidade; hash canônico igual ao do Python; tudo alcançável por teclado. Falta Firefox/Safari, leitor de tela, waveform e vectorscope | [DASHBOARD.md](DASHBOARD.md), [evidência](evidencias/p4-painel-chromium.json) |
 | P5 | **Concluída na CLI para PNG.** Plano com previsão de diferenças, aplicação atômica sem sobrescrever, conflito se o original mudar, cancelamento sem arquivo parcial, manifesto e reversão. Pixels iguais ao motor e ao painel. NumPy opcional, 19× a 31× mais rápido com os mesmos bytes. Falta agrupamento por câmera e iluminação, exceções por item e outros formatos | [LOTE.md](LOTE.md) |
-| P6 a P8 | Pendentes | — |
+| F1 | **Concluída para SDR BT.709 D65.** `video-sondar`, `video-planos`, `video-aplicar`; identidade exata em 10 bits, Sol de trigo até 2 códigos da referência, inversora sem o desvio do swscale, planos sintéticos exatos. Linux (FFmpeg 6.1.1) e Windows (FFmpeg 8.1.1 do Kdenlive). HDR, 2020 e log recusados | [VIDEO.md](VIDEO.md) |
+| P6 a P8 | Substituídas por F2 a F7 | — |
 
 ## Validação de precisão por consumidor
 

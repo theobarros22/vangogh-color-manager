@@ -64,6 +64,15 @@ def _descartados(arquivo):
     return sum(1 for f in out.split() if "D" in f)
 
 
+def _conferir_duracoes(arquivo, alvo):
+    """Todo pacote de vídeo dura exatamente 1/alvo (até 1 µs)."""
+    out = subprocess.check_output([V.ferramenta("ffprobe"), "-v", "error", "-select_streams", "v:0",
+                                   "-show_entries", "packet=duration_time", "-of", "csv=p=0", str(arquivo)],
+                                  timeout=600).decode().split()
+    alvo_s = float(1 / alvo)
+    return bool(out) and all(abs(float(x) - alvo_s) < 1e-6 for x in out)
+
+
 def conformar(entrada, saida, modo, alvo=ALVO_PADRAO, codec="prores", audio=False, ffmpeg_extra=(), copiar=True):
     """Gera `saida` na cadência `alvo`. Nunca sobrescreve. Devolve o manifesto (também gravado ao lado)."""
     entrada, saida, alvo = Path(entrada), Path(saida), Fraction(alvo)
@@ -89,11 +98,18 @@ def conformar(entrada, saida, modo, alvo=ALVO_PADRAO, codec="prores", audio=Fals
         # Sem recodificar: o mesmo carimbo de tempo, lido numa base de tempo maior (setts). Com
         # 29,97p em 1/30000 a base vira 1/24000 e cada quadro passa a durar 1001/24000 s exatos;
         # -itsscale arredondava em ponto flutuante e deixava o último quadro sem escala.
-        base = Fraction(info["base_tempo"]) * fps / alvo
+        # O FFmpeg mudou a semântica: até a 6.x a nova base só reinterpreta os valores; na 8.x o
+        # valor da expressão é convertido para a nova base. As duas formas são tentadas e a saída
+        # é conferida pacote a pacote (_conferir_duracoes).
+        escala = fps / alvo
+        base = Fraction(info["base_tempo"]) * escala
+        tb = f"time_base={base.numerator}/{base.denominator}"
+        e = f"*{escala.numerator}/{escala.denominator}"
         tick = alvo * 2 if info["codec"] == "h264" else alvo
-        bsf = (f"setts=pts=PTS:dts=DTS:duration=DURATION:time_base={base.numerator}/{base.denominator},"
-               + BSF_TICK[info["codec"]].format(t=f"{tick.numerator}/{tick.denominator}"))
-        cmd = [ff, "-v", "error", "-nostdin", "-i", str(entrada), "-map", "0:v:0", "-c:v", "copy", "-bsf:v", bsf]
+        meta = BSF_TICK[info["codec"]].format(t=f"{tick.numerator}/{tick.denominator}")
+        variantes = [("reinterpreta", f"setts=pts=PTS:dts=DTS:duration=DURATION:{tb},{meta}"),
+                     ("reescala", f"setts=pts=PTS{e}:dts=DTS{e}:duration=DURATION{e}:{tb},{meta}")]
+        cmd = [ff, "-v", "error", "-nostdin", "-i", str(entrada), "-map", "0:v:0", "-c:v", "copy", "-bsf:v", None]
         if audio:
             if saida.suffix.lower() == ".mp4":
                 raise CadenciaInvalida("áudio PCM desacelerado precisa de .mov ou .mkv")
@@ -125,10 +141,20 @@ def conformar(entrada, saida, modo, alvo=ALVO_PADRAO, codec="prores", audio=Fals
         cmd.append("-an")
     tmp = saida.with_name(f".{saida.stem}.parcial-{os.getpid()}{saida.suffix}")
     cmd += [*etiquetas, "-map_metadata", "0", *ffmpeg_extra, str(tmp)]
+    semantica = None
     try:
-        p = subprocess.run(cmd, capture_output=True, timeout=48 * 3600)
-        if p.returncode:
-            raise CadenciaInvalida(f"ffmpeg falhou: {p.stderr.decode('utf8', 'replace')[-400:]}")
+        for semantica, bsf in (variantes if copia else [(None, None)]):
+            if copia:
+                cmd[cmd.index("-bsf:v") + 1] = bsf
+            if tmp.exists():
+                tmp.unlink()
+            p = subprocess.run(cmd, capture_output=True, timeout=48 * 3600)
+            if p.returncode:
+                raise CadenciaInvalida(f"ffmpeg falhou: {p.stderr.decode('utf8', 'replace')[-400:]}")
+            if not copia or _conferir_duracoes(tmp, alvo):
+                break
+        else:
+            raise CadenciaInvalida("o FFmpeg instalado não gerou durações exatas de quadro na cópia; use --recodificar")
         if saida.exists():
             raise CadenciaInvalida(f"{saida} apareceu durante o processamento; não sobrescrevo")
         os.replace(tmp, saida)
@@ -150,6 +176,7 @@ def conformar(entrada, saida, modo, alvo=ALVO_PADRAO, codec="prores", audio=Fals
            # ficam fora da lista de edição que o muxer do FFmpeg grava; uma cópia simples perde o
            # mesmo número. Os demais saem idênticos aos da câmera.
            "quadros_iniciais_perdidos": perdidos,
+           "setts": semantica,
            "comando": [c for c in cmd[1:-1]]}
     Path(str(saida) + ".cadencia.json").write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n", "utf-8")
     return man

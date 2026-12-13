@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, espacos as E, lote as B, lut as L, receita as R, video as V
+from . import __version__, cadencia as C, casar as K, espacos as E, lote as B, lut as L, receita as R, video as V
 
 
 def _ler(caminho):
@@ -47,6 +47,8 @@ def main(argv=None):
     e.add_argument("--interpolacao", default="tetraedrica", choices=L.INTERPOLACOES)
     e.add_argument("--entrada", default=E.TRABALHO_V1, choices=list(E.ESPACOS), help="sinal que o consumidor entrega")
     e.add_argument("--saida", default=E.TRABALHO_V1, choices=list(E.ESPACOS), help="sinal que o consumidor espera")
+    e.add_argument("--superbrancos", action="store_true",
+                   help="domínio 0..1,1: códigos acima do branco legal (Sony Rec.709 vai a 109 %%) não são cortados")
     e.add_argument("-o", "--pasta", default=".")
     vl = sub.add_parser("validar-lut", help="confere manifesto, LUT e, opcionalmente, a receita")
     vl.add_argument("manifesto")
@@ -75,6 +77,36 @@ def main(argv=None):
     va.add_argument("--espaco", help="declara o espaço quando o arquivo não tem etiqueta (ex.: rec709-bt1886)")
     va.add_argument("--faixa", choices=["limited", "full"], help="declara a faixa quando falta etiqueta")
     va.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE), help="declara a matriz quando falta etiqueta")
+    vc = sub.add_parser("video-cadencia", help="sugere como levar cada vídeo à cadência da timeline (não grava nada)")
+    vc.add_argument("videos", nargs="+")
+    vc.add_argument("--alvo", default="24000/1001", help="quadros/s da timeline (padrão 24000/1001)")
+    vf = sub.add_parser("video-conformar", help="converte a cadência de um vídeo: conformar, descartar ou interpolar")
+    vf.add_argument("entrada")
+    vf.add_argument("saida")
+    vf.add_argument("--modo", required=True, choices=C.MODOS)
+    vf.add_argument("--alvo", default="24000/1001")
+    vf.add_argument("--codec", default="prores", choices=list(V.CODECS),
+                    help="usado quando há recodificação (descartar, interpolar, ou conformar codec sem cópia)")
+    vf.add_argument("--audio", action="store_true", help="mantém o áudio (em conformar, desacelerado com atempo)")
+    vf.add_argument("--recodificar", action="store_true",
+                    help="em conformar, recodifica em vez de copiar (não perde os quadros iniciais de GOP aberto)")
+    cc = sub.add_parser("casar-cameras", help="LUT que leva uma câmera à cor da câmera de referência (carta ou plano comum)")
+    cc.add_argument("--referencia", required=True, help="vídeo da câmera de referência (ex.: Osmo Pocket 4)")
+    cc.add_argument("--camera", required=True, help="vídeo da câmera a casar")
+    cc.add_argument("--modo", choices=["carta", "plano"], default="carta")
+    cc.add_argument("--quadro-referencia", type=int, default=0)
+    cc.add_argument("--quadro", type=int, default=0)
+    cc.add_argument("--carta-referencia", help="x0,y0,x1,y1 da carta 6×4 na referência, em fração da imagem")
+    cc.add_argument("--carta", help="x0,y0,x1,y1 da carta 6×4 na câmera")
+    cc.add_argument("--espaco-referencia", help="declara o espaço da referência (padrão: etiquetas do arquivo)")
+    cc.add_argument("--espaco", help="declara o espaço da câmera (padrão: etiquetas do arquivo)")
+    cc.add_argument("--receita", help="receita v1 de look a compor na mesma LUT (aplicada depois do casamento)")
+    cc.add_argument("--saida-espaco", choices=list(E.ESPACOS), help="sinal de saída (padrão: o da câmera)")
+    cc.add_argument("-n", "--tamanho", type=int, default=33, choices=L.TAMANHOS)
+    cc.add_argument("--politica", default="recortar", choices=L.POLITICAS)
+    cc.add_argument("--superbrancos", action="store_true")
+    cc.add_argument("--id", default="casamento")
+    cc.add_argument("-o", "--pasta", default=".")
     cl = sub.add_parser("clonar", help="estima uma receita v1 a partir de quadros de referência de vídeo")
     modo = cl.add_mutually_exclusive_group(required=True)
     modo.add_argument("--antes", help="vídeo original (modo pares: com --depois, o mesmo material graduado)")
@@ -93,6 +125,8 @@ def main(argv=None):
     try:
         if args.cmd == "clonar":
             return _clonar(args, ap)
+        if args.cmd == "casar-cameras":
+            return _casar(args, ap)
         if args.cmd.startswith("lote-"):
             return _lote(args)
         if args.cmd.startswith("video-"):
@@ -116,7 +150,7 @@ def main(argv=None):
         rec = R.ler(_ler(args.arquivo))
         if args.cmd == "exportar-lut":
             nome, dados, man = L.exportar(rec, args.tamanho, args.politica, args.interpolacao,
-                                       args.entrada, args.saida)
+                                       args.entrada, args.saida, superbrancos=args.superbrancos)
             pasta = Path(args.pasta)
             pasta.mkdir(parents=True, exist_ok=True)
             (pasta / nome).write_bytes(dados)
@@ -244,6 +278,39 @@ def _lote(args):
     return 0
 
 
+def _casar(args, ap):
+    dec_ref = {"espaco": args.espaco_referencia} if args.espaco_referencia else None
+    dec_cam = {"espaco": args.espaco} if args.espaco else None
+    if args.modo == "carta":
+        if not (args.carta and args.carta_referencia):
+            ap.error("modo carta precisa de --carta e --carta-referencia")
+        ler = lambda txt: [float(v) for v in txt.split(",")]  # noqa: E731
+        sig_r, ref, _ = K.amostrar_carta(args.referencia, args.quadro_referencia, ler(args.carta_referencia), dec_ref)
+        sig_c, cam, _ = K.amostrar_carta(args.camera, args.quadro, ler(args.carta), dec_cam)
+        r = K.casar_carta(cam, ref, sig_c["espaco"], sig_r["espaco"])
+    else:
+        sig_r, qr = V.quadros_rgb(args.referencia, [args.quadro_referencia], declarado=dec_ref)
+        sig_c, qc = V.quadros_rgb(args.camera, [args.quadro], declarado=dec_cam)
+        r = K.casar_plano(qc[0]["rgb"], qr[0]["rgb"], sig_c["espaco"], sig_r["espaco"])
+    rec = R.ler(_ler(args.receita)) if args.receita else None
+    nome, dados, man = K.exportar(r["matriz"], sig_c["espaco"], args.tamanho, rec, args.saida_espaco,
+                                  args.politica, args.superbrancos, args.id)
+    man["camera_match"]["report"] = r
+    pasta = Path(args.pasta)
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / nome).write_bytes(dados)
+    manifesto = pasta / (nome[:-5] + ".manifest.json")
+    manifesto.write_text(L.serializar_manifesto(man), encoding="utf-8", newline="\n")
+    if r["modo"] == "carta":
+        v = r["validacao_deixando_uma_de_fora"]
+        print(f"{r['veredito']}: erro antes p95 {r['erro_antes']['p95']:.1f} códigos; "
+              f"validação p95 {v['p95']:.2f} (limite {r['limite_p95_codigos']:g})")
+    else:
+        print(f"{r['veredito']}: ganhos R G B {', '.join(f'{g:.3f}' for g in r['ganhos'])} ({r['nota']})")
+    print(f"gravados {pasta / nome} e {manifesto}")
+    return 0 if r["veredito"] != "parcial" else 2
+
+
 def _video(args):
     if args.cmd == "video-sondar":
         info = V.sondar(args.video)
@@ -252,6 +319,21 @@ def _video(args):
             print("sinal:", json.dumps(V.sinal(info), ensure_ascii=False))
         except V.VideoInvalido as e:
             print(f"sinal: {e}")
+        return 0
+    if args.cmd == "video-cadencia":
+        for v in args.videos:
+            info = V.sondar(v)
+            modo, motivo = C.recomendar(info["fps"], Fraction(args.alvo))
+            print(f"{v}: {info['fps']} → {modo or 'nada a fazer'} · {motivo}")
+        return 0
+    if args.cmd == "video-conformar":
+        r = C.conformar(args.entrada, args.saida, args.modo, Fraction(args.alvo), args.codec, args.audio,
+                        copiar=not args.recodificar)
+        print(f"gravado {args.saida}: {r['saida']['quadros']} quadros a {r['saida']['fps']} · {r['codec']} · "
+              f"velocidade {r['velocidade']:.0%} · manifesto em {args.saida}.cadencia.json")
+        if r.get("quadros_iniciais_perdidos"):
+            print(f"atenção: {r['quadros_iniciais_perdidos']} quadros iniciais de GOP aberto ficaram de fora; "
+                  "use --recodificar se precisar deles")
         return 0
     if args.cmd == "video-planos":
         info = V.sondar(args.video)

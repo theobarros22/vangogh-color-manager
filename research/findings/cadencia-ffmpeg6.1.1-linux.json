@@ -1,0 +1,37 @@
+{
+ "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+ "sintetico_1080p_2s_2997": {
+  "conformar": {
+   "segundos": 0.32,
+   "quadros_por_segundo": 189.5,
+   "quadros": 60,
+   "velocidade_do_movimento": 0.8
+  },
+  "descartar": {
+   "segundos": 1.77,
+   "quadros_por_segundo": 27.0,
+   "quadros": 48,
+   "velocidade_do_movimento": 1.0,
+   "psnr_db_contra_23976_real": 30.38789
+  },
+  "interpolar": {
+   "segundos": 43.69,
+   "quadros_por_segundo": 1.1,
+   "quadros": 47,
+   "velocidade_do_movimento": 1.0,
+   "psnr_db_contra_23976_real": 35.219713
+  }
+ },
+ "real": {
+  "clipe": "C3876.MP4",
+  "entrada_fps": "60000/1001",
+  "saida_fps": "24000/1001",
+  "quadros": [
+   450,
+   448
+  ],
+  "quadros_iniciais_perdidos": 2,
+  "demais_quadros_identicos": true,
+  "velocidade": 0.4
+ }
+}

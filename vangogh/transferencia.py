@@ -147,11 +147,50 @@ def davinci_decodificar(y):
     return y / k["M"] if y <= k["LOG_CUT"] else 2 ** (y / k["C"] - k["B"]) - k["A"]
 
 
+# Sony, "S-Log2 Technical Paper" (2012). Reflexão de cena: o branco de 90 % vale 1 em x/0,9;
+# a câmera multiplica a entrada por 155/219 e grava em faixa legal de 10 bits.
+_SL2 = dict(a=0.432699, b=0.037584, c=0.616596 + 0.03, inc=5.0, off=0.030001222851889303)
+
+
+def slog2_codificar(x):
+    k = _SL2
+    r = x * 155 / 219 / 0.9
+    y = k["a"] * log10(r + k["b"]) + k["c"] if r >= 0 else r * k["inc"] + k["off"]
+    return (y * 876 + 64) / 1023
+
+
+def slog2_decodificar(t):
+    k = _SL2
+    y = (t * 1023 - 64) / 876
+    r = 10 ** ((y - k["c"]) / k["a"]) - k["b"] if y >= k["off"] else (y - k["off"]) / k["inc"]
+    return r * 0.9 * 219 / 155
+
+
+# DJI, "White Paper on D-Log and D-Gamut of DJI Cinema Color System" (Zenmuse X9, 2021).
+# A DJI não publica a curva da Osmo Pocket 4; a correspondência foi medida contra a LUT
+# oficial "Osmo Pocket 4 D-Log to Rec.709" (docs/CAMERAS.md).
+_DL = dict(cut=0.0078, m=6.025, n=0.0929, a=0.9892, b=0.0108, c=0.256663, d=0.584555)
+
+
+def dlog_codificar(x):
+    k = _DL
+    return k["m"] * x + k["n"] if x <= k["cut"] else log10(x * k["a"] + k["b"]) * k["c"] + k["d"]
+
+
+def dlog_decodificar(t):
+    k = _DL
+    if t <= k["m"] * k["cut"] + k["n"]:
+        return (t - k["n"]) / k["m"]
+    return (10 ** ((t - k["d"]) / k["c"]) - k["b"]) / k["a"]
+
+
 # Curvas de câmera: não são ímpares nem limitadas a [0, 1] na luz linear.
 LOGS = {
     "arri-logc3": (logc3_codificar, logc3_decodificar),
     "arri-logc4": (logc4_codificar, logc4_decodificar),
     "sony-slog3": (slog3_codificar, slog3_decodificar),
+    "sony-slog2": (slog2_codificar, slog2_decodificar),
+    "dji-dlog": (dlog_codificar, dlog_decodificar),
     "panasonic-vlog": (vlog_codificar, vlog_decodificar),
     "red-log3g10": (log3g10_codificar, log3g10_decodificar),
     "davinci-intermediate": (davinci_codificar, davinci_decodificar),

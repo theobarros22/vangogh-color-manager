@@ -55,7 +55,7 @@ P0 a P4 continuam valendo (receita, motor, LUT, espaços, painel). A sequência 
 | F2 · Clonar look | Estimar a receita a partir de quadros de referência: pares (antes/depois) e sem pares (só o look de outro filme) | Erro em validação disjunta, recusa quando os controles não bastam. **Pares concluído; só referência é protótipo**: [CLONAR.md](CLONAR.md) |
 | F3 · Log de câmera e ACES | Entradas log (por fabricante, com tabelas publicadas), superbrancos, ACES | Validação contra documentos dos fabricantes e OCIO. **Log concluído para 7 espaços; ACES pendente**: [LOG.md](LOG.md) |
 | F4 · Primária e secundária (receita v2) | Lift/gamma/gain, curvas, balanço, HSL por faixa, chaves | Vetores e paridade Python/painel/LUT |
-| F5 · Casamento entre planos | Igualar planos da mesma cena, estabilidade temporal | Erro entre planos e cintilação medidos |
+| F5 · Casamento entre planos | Igualar planos da mesma cena e câmeras diferentes, estabilidade temporal | Erro entre planos e cintilação medidos. **Câmeras por carta concluído no sintético**: [CASAR-CAMERAS.md](CASAR-CAMERAS.md) |
 | F6 · Painel de vídeo | Quadros do filme, waveform, vectorscope, lista de planos | Paridade com o motor, teclado |
 | F7 · Editores | Kdenlive/MLT (rgba64), Resolve, Premiere | Evidência de render por versão |
 
@@ -72,6 +72,8 @@ P0 a P4 continuam valendo (receita, motor, LUT, espaços, painel). A sequência 
 | F1 | **Concluída para SDR BT.709 D65.** `video-sondar`, `video-planos`, `video-aplicar`; identidade exata em 10 bits, Sol de trigo até 2 códigos da referência, inversora sem o desvio do swscale, planos sintéticos exatos. Linux (FFmpeg 6.1.1) e Windows (FFmpeg 8.1.1 do Kdenlive). HDR, 2020 e log recusados | [VIDEO.md](VIDEO.md) |
 | F2 | **Modo pares concluído**: `clonar --antes --depois` recupera a receita com erro ≤ 0,003 em 16 de 16 casos (4:2:2, grão, quatro codecs) e recusa 4 de 4 looks fora da v1. **Modo só referência é protótipo**: exato com o mesmo conteúdo, enviesado pelo conteúdo quando ele muda; nunca diz "aceito" | [CLONAR.md](CLONAR.md) |
 | F3 | **Log de câmera concluído** para ARRI LogC3/LogC4, Sony S-Log3 (S-Gamut3 e .Cine), Panasonic V-Log, RED Log3G10 e DaVinci Intermediate: cinza 18 % e matrizes dos fabricantes conferidos, curvas iguais ao OCIO. LUT log → Rec.709 com política de altas luzes `suave`; 65³ erra p99 ≤ 4,5 códigos no FFmpeg. ACES e HDR pendentes | [LOG.md](LOG.md) |
+| F3b · Câmeras do projeto (13/12) | **Concluído com limitações.** Superbrancos Sony preservados por LUT de domínio 0..1,1 (clipe real A7 IV: erro 16,9 → 0,04 códigos). S-Log2/S-Gamut e DJI D-Log/D-Gamut (X9) conferidos com colour-science; D-Log da Pocket 4 compatível com as LUTs oficiais, mas não comprovado. Cadência 29,97/59,94 → 23,976 por conformar (sem recodificar), descartar ou interpolar | [VIDEO.md](VIDEO.md), [CADENCIA.md](CADENCIA.md), [CAMERAS.md](CAMERAS.md) |
+| F5 (parcial) | **Casamento entre câmeras por carta**: matriz 3×3 em luz linear, validação deixando uma cor de fora, LUT com o look composto. Sintético: carta nunca vista de 89,5 → 1,2 códigos. Plano comum (sem carta) só estima ganho por canal. Falta material real com carta e a estabilidade entre planos | [CASAR-CAMERAS.md](CASAR-CAMERAS.md) |
 | P6 a P8 | Substituídas por F2 a F7 | — |
 
 ## Validação de precisão por consumidor

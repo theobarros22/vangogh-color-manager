@@ -22,6 +22,13 @@ CASAS = 10
 POLITICAS = ("recortar", "recusar", "suave")
 OMBRO_INICIO = 0.6  # política "suave": luz linear de tela a partir da qual o ombro começa
 INTERPOLACOES = ("tetraedrica", "trilinear")
+# Domínio estendido para superbrancos (lacuna 9, docs/CAMERAS.md). Em faixa limitada, o
+# código 255 de 8 bits é (255 − 16)/219 = 1,0913 e o 1023 de 10 bits é (1023 − 64)/876 =
+# 1,0947 depois da conversão para faixa total. Com DOMAIN_MAX 1,1 a LUT cobre os dois e o
+# lut3d do FFmpeg escala a entrada em vez de cortá-la em 1 (medido em 6.1.1 e 8.1.1).
+DOMINIO_PADRAO = 1.0
+DOMINIO_ESTENDIDO = 1.1
+DOMINIOS = (DOMINIO_PADRAO, DOMINIO_ESTENDIDO)
 
 
 class LutInvalida(ValueError):
@@ -52,11 +59,19 @@ def cadeia(receita, entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1, suave=False):
     return lambda rgb: codificar(tuple(ombro(c) for c in para_saida_lin(R.aplicar(ida(rgb), rec))))
 
 
-def gerar_grade(receita, n, politica="recortar", entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1):
-    """Amostra a cadeia nos n³ vértices de [0, 1]³ do sinal de entrada. Devolve (grade, recortados).
+def gerar_grade(receita, n, politica="recortar", entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1,
+                dominio=DOMINIO_PADRAO):
+    """Amostra a cadeia nos n³ vértices de [0, dominio]³ do sinal de entrada. Devolve (grade, recortados).
 
     A grade é indexada [b][g][r] -> (R, G, B); na serialização R varia mais rápido.
+    Com domínio estendido, "recortar" limita a saída a [0, dominio]: a identidade preserva os
+    superbrancos; "suave" os comprime abaixo de 1 (branco legal) sem achatá-los.
     """
+    if dominio not in DOMINIOS:
+        raise LutInvalida(f"domínio {dominio} fora de {DOMINIOS}")
+    if dominio != DOMINIO_PADRAO and (E.espaco(entrada)["transfer"] == "linear"
+                                      or E.espaco(saida)["transfer"] == "linear"):
+        raise LutInvalida("superbrancos só existem em sinal codificado; entrada e saída não podem ser lineares")
     if n not in TAMANHOS:
         raise LutInvalida(f"tamanho {n} fora de {TAMANHOS}")
     if politica not in POLITICAS:
@@ -64,7 +79,7 @@ def gerar_grade(receita, n, politica="recortar", entrada=E.TRABALHO_V1, saida=E.
     if politica == "suave" and (E.espaco(saida)["transfer"] == "linear" or saida in E.LOG_CAMERA):
         raise LutInvalida("a política suave só vale para saída de tela (sinal codificado)")
     f = cadeia(receita, entrada, saida, suave=politica == "suave")
-    passos = [i / (n - 1) for i in range(n)]
+    passos = [dominio * i / (n - 1) for i in range(n)]
     grade, recortados = [], 0
     for b in passos:
         plano = []
@@ -72,22 +87,24 @@ def gerar_grade(receita, n, politica="recortar", entrada=E.TRABALHO_V1, saida=E.
             linha = []
             for r in passos:
                 v = f((r, g, b))
-                if min(v) < 0 or max(v) > 1:
+                if min(v) < 0 or max(v) > dominio:
                     if politica == "recusar":
-                        raise LutInvalida(f"saída {v} fora de [0, 1] em {(r, g, b)}")
+                        raise LutInvalida(f"saída {v} fora de [0, {dominio:g}] em {(r, g, b)}")
                     recortados += 1
-                    v = tuple(min(1.0, max(0.0, c)) for c in v)
+                    v = tuple(min(dominio, max(0.0, c)) for c in v)
                 linha.append(v)
             plano.append(linha)
         grade.append(plano)
     return grade, recortados
 
 
-def serializar_cube(grade, titulo):
+def serializar_cube(grade, titulo, dominio=DOMINIO_PADRAO):
     n = len(grade)
     if not re.fullmatch(r"[A-Za-z0-9 ._-]{1,80}", titulo):
         raise LutInvalida("título com caracteres não permitidos")
-    linhas = [f'TITLE "{titulo}"', f"LUT_3D_SIZE {n}", "DOMAIN_MIN 0 0 0", "DOMAIN_MAX 1 1 1"]
+    if dominio not in DOMINIOS:
+        raise LutInvalida(f"domínio {dominio} fora de {DOMINIOS}")
+    linhas = [f'TITLE "{titulo}"', f"LUT_3D_SIZE {n}", "DOMAIN_MIN 0 0 0", "DOMAIN_MAX " + " ".join([f"{dominio:g}"] * 3)]
     fmt = f"%.{CASAS}f %.{CASAS}f %.{CASAS}f"
     for plano in grade:
         for linha in plano:
@@ -97,7 +114,13 @@ def serializar_cube(grade, titulo):
 
 
 def ler_cube(dados):
-    """Leitor estrito: um LUT_3D_SIZE, domínio 0..1, exatamente N³ linhas finitas."""
+    """Leitor estrito: um LUT_3D_SIZE, domínio 0..1 (ou 0..1,1), exatamente N³ linhas finitas."""
+    return ler_cube_dominio(dados)[0]
+
+
+def ler_cube_dominio(dados):
+    """Como `ler_cube`, devolvendo (grade, dominio)."""
+    dominio = DOMINIO_PADRAO
     try:
         texto = dados.decode("ascii") if isinstance(dados, bytes) else dados
     except UnicodeDecodeError:
@@ -119,9 +142,17 @@ def ler_cube(dados):
                 raise LutInvalida(f"linha {i}: tamanho {n} inválido")
             continue
         if chave in ("DOMAIN_MIN", "DOMAIN_MAX"):
-            esperado = ["0", "0", "0"] if chave == "DOMAIN_MIN" else ["1", "1", "1"]
-            if [str(float(x)).rstrip("0").rstrip(".") for x in linha.split()[1:]] != esperado:
-                raise LutInvalida(f"linha {i}: domínio diferente de 0..1 não suportado")
+            try:
+                lidos = [float(x) for x in linha.split()[1:]]
+            except ValueError:
+                raise LutInvalida(f"linha {i}: domínio inválido") from None
+            if chave == "DOMAIN_MIN":
+                if lidos != [0.0] * 3:
+                    raise LutInvalida(f"linha {i}: DOMAIN_MIN diferente de 0 não suportado")
+            elif len(lidos) != 3 or len(set(lidos)) != 1 or lidos[0] not in DOMINIOS:
+                raise LutInvalida(f"linha {i}: DOMAIN_MAX deve ser {' ou '.join(f'{d:g}' for d in DOMINIOS)} nos três canais")
+            else:
+                dominio = lidos[0]
             continue
         if chave in ("LUT_1D_SIZE", "LUT_3D_INPUT_RANGE", "LUT_1D_INPUT_RANGE"):
             raise LutInvalida(f"linha {i}: {chave} não suportado")
@@ -140,15 +171,15 @@ def ler_cube(dados):
     if len(valores) != n ** 3:
         raise LutInvalida(f"esperadas {n ** 3} linhas, encontradas {len(valores)}")
     it = iter(valores)
-    return [[[next(it) for _ in range(n)] for _ in range(n)] for _ in range(n)]
+    return [[[next(it) for _ in range(n)] for _ in range(n)] for _ in range(n)], dominio
 
 
-def interpolar(rgb, grade, modo="tetraedrica"):
-    """Interpolação própria. Entradas fora de [0, 1] são limitadas à borda da grade."""
+def interpolar(rgb, grade, modo="tetraedrica", dominio=DOMINIO_PADRAO):
+    """Interpolação própria. Entradas fora de [0, dominio] são limitadas à borda da grade."""
     if modo not in INTERPOLACOES:
         raise LutInvalida(f"interpolação desconhecida {modo!r}")
     n = len(grade)
-    pos = [min(1.0, max(0.0, c)) * (n - 1) for c in rgb]
+    pos = [min(1.0, max(0.0, c / dominio)) * (n - 1) for c in rgb]
     i0 = [min(int(p), n - 2) for p in pos]
     f = [p - i for p, i in zip(pos, i0)]
     r0, g0, b0 = i0
@@ -194,11 +225,11 @@ def _dominio(nome):
 
 
 def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica",
-             entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1):
+             entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1, superbrancos=False):
     """Gera (nome_cube, bytes_cube, manifesto_dict) para uma receita v1.
 
     `entrada` e `saida` são nomes de `espacos.ESPACOS`. O padrão (linear-bt709 nos dois)
-    mantém os bytes da LUT de antes de P3.
+    mantém os bytes da LUT de antes de P3. `superbrancos` estende o domínio a 0..1,1.
     """
     rec = R.validar(receita)
     if interpolacao not in INTERPOLACOES:
@@ -206,11 +237,12 @@ def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica",
     for e in (entrada, saida):
         if not isinstance(e, str) or e not in E.ESPACOS:
             raise LutInvalida(f"espaço {e!r} desconhecido; use um de {', '.join(E.ESPACOS)}")
-    grade, recortados = gerar_grade(rec, n, politica, entrada, saida)
+    dominio = DOMINIO_ESTENDIDO if superbrancos else DOMINIO_PADRAO
+    grade, recortados = gerar_grade(rec, n, politica, entrada, saida, dominio)
     sufixo = "" if entrada == saida == E.TRABALHO_V1 else (
         f"-{entrada}" if entrada == saida else f"-{entrada}-para-{saida}")
-    nome = f"{rec['id']}-r{rec['revision']}-{n}{sufixo}.cube"
-    dados = serializar_cube(grade, f"{rec['id']} r{rec['revision']}")
+    nome = f"{rec['id']}-r{rec['revision']}-{n}{sufixo}{'-sb' if superbrancos else ''}.cube"
+    dados = serializar_cube(grade, f"{rec['id']} r{rec['revision']}", dominio)
     ops = [op["op"] for op in rec["operations"] if op["enabled"]]
     manifesto = {
         "schema": ESQUEMA_MANIFESTO,
@@ -219,7 +251,7 @@ def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica",
                    "schema": rec["schema"]},
         "domain": {"input": _dominio(entrada), "output": _dominio(saida),
                    "working": dict(rec["domain"]["input"]),
-                   "numeric_range": [0.0, 1.0],
+                   "numeric_range": [0.0, dominio],
                    "stage": ("espaço de trabalho linear, depois da conversão de entrada e antes da saída"
                              if entrada == saida == E.TRABALHO_V1 else
                              "sinal RGB codificado de faixa total; a LUT inclui as conversões de entrada e saída")},
@@ -232,6 +264,12 @@ def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica",
             "mlt": "mlt_image_format=rgba64; o caminho padrão e o rgba falham (docs/benchmarks/LUT.md)",
             "range_conversion": "branco de vídeo deve chegar a 1,0; validar com a LUT inversora, não só com a identidade",
             "apply_once": True},
+        **({"superwhites": {
+            "domain_max": dominio,
+            "note": ("CUBE com DOMAIN_MAX 1,1: códigos acima do branco legal (Y 236-255 em 8 bits, "
+                     "941-1019 em 10 bits) entram na LUT em vez de serem cortados em 1"),
+            "consumer": "o consumidor precisa respeitar DOMAIN_MAX (FFmpeg lut3d, MLT avfilter e Resolve respeitam)"}}
+           if superbrancos else {}),
         "artifact": {"file": nome, "format": "cube", "size": n, "order": "r-fastest",
                      "decimals": CASAS, "bytes": len(dados), "hash": sha256(dados)},
     }
@@ -249,9 +287,11 @@ def validar_par(manifesto, dados_cube, receita=None):
     art = manifesto["artifact"]
     if sha256(dados_cube) != art["hash"] or len(dados_cube) != art["bytes"]:
         raise LutInvalida("bytes da LUT não correspondem ao manifesto (arquivo trocado ou alterado)")
-    grade = ler_cube(dados_cube)
+    grade, dominio = ler_cube_dominio(dados_cube)
     if len(grade) != art["size"] or art["order"] != "r-fastest":
         raise LutInvalida("tamanho ou ordem diferentes do manifesto")
+    if dominio != manifesto["domain"].get("numeric_range", [0.0, 1.0])[1]:
+        raise LutInvalida("domínio da LUT diferente do manifesto")
     if receita is not None and R.hash_receita(receita) != manifesto["recipe"]["hash"]:
         raise LutInvalida("a LUT foi gerada de outra receita ou revisão")
     return grade

@@ -77,6 +77,16 @@ Leitura:
 - **Gravação recomendada:** igual à A7 III, preferindo **4K 24/25p** (sem o recorte de 30p) e S-Log2 assim que suportado. Sensor APS-C: espere mais ruído que nas full frame a igual ISO, o que pesa contra log em pouca luz. Em interiores escuros, um perfil Rec.709 bem exposto pode render mais que S-Log em 8 bits. Isso deve ser medido com material real (proposta abaixo).
 - **No VanGogh:** S-Log3 sim; S-Log2 não.
 
+## Estado em 13/12 (depois das PRs 8 a 10)
+
+| Lacuna | Situação |
+|---|---|
+| 1 · S-Log2 + S-Gamut | **Feito**: `sony-slog2-sgamut`, conferido com colour-science (curva idêntica até 1e-12; cinza 347/1023) |
+| 2 · DJI D-Log + D-Gamut | **Curva X9 implementada** (`dji-dlog-dgamut`). Comparada com as LUTs oficiais "Osmo Pocket 4 D-Log to Rec.709" V1 e V2: o cinza do X9 (408) sai a +0,03 e −0,05 stop do esperado, e o D-Gamut é a gama que melhor explica as cores (2,4° contra 2,9° ou mais das outras). As LUTs da DJI têm curva de tom própria (contraste 0,87, resíduo em S de 0,12 stop), então o eixo neutro não separa D-Log de LogC3 ou S-Log3. **Compatível, não comprovado**: [dados V2](../research/findings/dlog-lut-oficial-pocket4-V2.0.json), [V1](../research/findings/dlog-lut-oficial-pocket4-V1.0.json) |
+| 7 · Casamento entre câmeras | **Feito no sintético** (carta 6×4, matriz 3×3): [CASAR-CAMERAS.md](CASAR-CAMERAS.md) |
+| 9 · Superbrancos | **Feito**: `--superbrancos` (LUT 0..1,1), [VIDEO.md](VIDEO.md#superbrancos-sony-rec709-e-similares) |
+| Cadência 29,97/59,94 | **Feito**: [CADENCIA.md](CADENCIA.md) |
+
 ## Lacunas do motor (estado da PR 8)
 
 | # | Lacuna | Câmeras afetadas | Fonte pública? | Esforço | Prioridade |

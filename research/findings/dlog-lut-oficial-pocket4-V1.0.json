@@ -1,0 +1,76 @@
+{
+ "lut": "DJI OSMO Pocket 4 D-Log to Rec.709 V1.0.cube",
+ "tamanho": 33,
+ "neutro": {
+  "cinza_dlog_408": [
+   0.40159,
+   0.40159,
+   0.40159
+  ],
+  "entrada_preto_dlog_95": [
+   0.03756,
+   0.03756,
+   0.03756
+  ]
+ },
+ "eixo_neutro_reta_em_stops": {
+  "D-Log X9": {
+   "pontos": 61,
+   "exposicao_stops": -0.173,
+   "contraste": 0.8708,
+   "residuo_rms_stops": 0.0908,
+   "residuo_max_stops": 0.2111
+  },
+  "S-Log3": {
+   "pontos": 61,
+   "exposicao_stops": -0.043,
+   "contraste": 0.8623,
+   "residuo_rms_stops": 0.0946,
+   "residuo_max_stops": 0.2399
+  },
+  "LogC3": {
+   "pontos": 61,
+   "exposicao_stops": -0.262,
+   "contraste": 0.865,
+   "residuo_rms_stops": 0.0862,
+   "residuo_max_stops": 0.2045
+  },
+  "V-Log": {
+   "pontos": 61,
+   "exposicao_stops": 0.104,
+   "contraste": 0.8118,
+   "residuo_rms_stops": 0.0953,
+   "residuo_max_stops": 0.2512
+  },
+  "S-Log2": {
+   "pontos": 61,
+   "exposicao_stops": -0.802,
+   "contraste": 0.9526,
+   "residuo_rms_stops": 0.2466,
+   "residuo_max_stops": 0.6128
+  }
+ },
+ "gama_angulo_da_cor": {
+  "D-Gamut -> BT.709": {
+   "cores": 10,
+   "angulo_medio_graus": 2.4,
+   "angulo_max_graus": 8.9
+  },
+  "sem conversão (BT.709)": {
+   "cores": 10,
+   "angulo_medio_graus": 5.87,
+   "angulo_max_graus": 14.53
+  },
+  "S-Gamut3.Cine -> BT.709": {
+   "cores": 10,
+   "angulo_medio_graus": 4.02,
+   "angulo_max_graus": 9.98
+  },
+  "ARRI AWG3 -> BT.709": {
+   "cores": 10,
+   "angulo_medio_graus": 3.13,
+   "angulo_max_graus": 13.67
+  }
+ },
+ "origem": "LUT oficial baixada de dji.com (HG214 Lut), não incluída no repositório; script research/experiments/dlog_lut_oficial.py, commit a06fbd0, Python 3.14 no Windows"
+}

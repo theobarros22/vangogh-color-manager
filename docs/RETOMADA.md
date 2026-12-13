@@ -28,7 +28,8 @@ A pesquisa produziu um estudo estático, dois ensaios numéricos, um painel de d
 
 - **F2 (clonar look)**: modo pares concluído e modo só referência como protótipo, na branch `claude/f2-clonar`, empilhada sobre a PR 6. [CLONAR.md](CLONAR.md).
 
-- **F3 (log de câmera)**: 7 espaços de câmera como entrada, LUT log → Rec.709 com política de altas luzes, na branch `claude/f3-log`. [LOG.md](LOG.md).
+- **F3 (log de câmera)**: 9 espaços de câmera como entrada (inclui S-Log2 e DJI D-Log X9), LUT log → Rec.709 com política de altas luzes. [LOG.md](LOG.md).
+- **Câmeras do projeto (13/12)**: superbrancos Sony preservados (`--superbrancos`), cadência 29,97/59,94 → 23,976 ([CADENCIA.md](CADENCIA.md)), casamento entre câmeras por carta ([CASAR-CAMERAS.md](CASAR-CAMERAS.md)). Estudo das câmeras em [CAMERAS.md](CAMERAS.md).
 
 Não há plugin, HDR, ACES nem receita com balanço de branco ou curvas. Sol de trigo usa saturação 0,97 (painel). O alvo do piloto e dos ensaios do Kdenlive usa 0,78. São receitas diferentes.
 
@@ -48,11 +49,11 @@ Leia o [estudo](kdenlive/README.md), os [ensaios reproduzíveis](kdenlive/ENSAIO
 ## 🚀 Próxima ação para o agente receptor
 
 ```text
-Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. O produto é color grading de FILMES, não de fotos. Confira a main e as PRs abertas (PR 4 = P2-P4; PR 5 = lote, infraestrutura; PR de vídeo = F1, branch claude/video-pipeline). Leia docs/RETOMADA.md, docs/PLANO.md (ordem F1-F7), docs/VIDEO.md, docs/CLONAR.md, docs/LOG.md, docs/ARQUITETURA.md e docs/ESPACOS-DE-COR.md.
+Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. O produto é color grading de FILMES, não de fotos. Confira a main e as PRs abertas (até a PR 10, tudo mesclado na main). Leia docs/RETOMADA.md, docs/PLANO.md (ordem F1-F7), docs/VIDEO.md, docs/CLONAR.md, docs/LOG.md, docs/CAMERAS.md, docs/CADENCIA.md, docs/CASAR-CAMERAS.md, docs/ARQUITETURA.md e docs/ESPACOS-DE-COR.md.
 
 Rode python -m unittest -v (requer FFmpeg com zscale, lut3d e scdet), node --test dashboard/receita.test.js dashboard/painel.test.js e python -B research/benchmarks/video.py.
 
-Faça F4, receita v2: balanço de branco (temperatura/tint ou ganhos por canal), lift/gamma/gain e curvas, com contrato JSON novo, migração da v1, vetores de teste, paridade Python/painel/LUT e o clonar look (F2) estendido para estimar os controles novos (hoje ele recusa looks com balanço de branco). Depois, F5: casamento entre planos.
+Faça F4, receita v2: balanço de branco (temperatura/tint ou ganhos por canal), lift/gamma/gain e curvas, com contrato JSON novo, migração da v1, vetores de teste, paridade Python/painel/LUT e o clonar look (F2) estendido para estimar os controles novos (hoje ele recusa looks com balanço de branco). Depois, F5: casamento entre planos (o casamento entre câmeras por carta já existe) e o teste com carta nas quatro câmeras.
 
 Acompanhe RE-01, RE-02 e RE-05. Não altere resultados históricos. Não publique mídia privada nem binários de terceiros. Atualize este checkpoint, docs/PLANO.md e as evidências no mesmo PR.
 ```

@@ -28,15 +28,20 @@ def quadro444(semente=1):
     return y, cb, cr
 
 
-def gravar_444(caminho, quadros=3, semente=1, faixa="tv", com_etiquetas=True):
-    y, cb, cr = quadro444(semente)
-    bruto = struct.pack(f"<{3 * W * H}H", *(y + cb + cr)) * quadros
+def gravar_444(caminho, quadros=3, semente=1, faixa="tv", com_etiquetas=True, sementes=None):
+    """Grava `quadros` cópias do quadro `semente`, ou um quadro diferente por semente em `sementes`."""
+    planos = [quadro444(s) for s in (sementes or [semente])]
+    if sementes:
+        bruto = b"".join(struct.pack(f"<{3 * W * H}H", *(y + cb + cr)) for y, cb, cr in planos)
+    else:
+        y, cb, cr = planos[0]
+        bruto = struct.pack(f"<{3 * W * H}H", *(y + cb + cr)) * quadros
     tags = ["-vf", f"setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range={faixa}"
             ] if com_etiquetas else []
     subprocess.run([ferramenta("ffmpeg"), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv444p10le",
                     "-s", f"{W}x{H}", "-r", "24", "-i", "-", *tags, "-c:v", "ffv1", "-level", "3", str(caminho)],
                    input=bruto, check=True, timeout=120)
-    return y, cb, cr
+    return planos[0]
 
 
 def ler_444(caminho):

@@ -64,8 +64,24 @@ def main(argv=None):
     va.add_argument("--espaco", help="declara o espaço quando o arquivo não tem etiqueta (ex.: rec709-bt1886)")
     va.add_argument("--faixa", choices=["limited", "full"], help="declara a faixa quando falta etiqueta")
     va.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE), help="declara a matriz quando falta etiqueta")
+    cl = sub.add_parser("clonar", help="estima uma receita v1 a partir de quadros de referência de vídeo")
+    modo = cl.add_mutually_exclusive_group(required=True)
+    modo.add_argument("--antes", help="vídeo original (modo pares: com --depois, o mesmo material graduado)")
+    modo.add_argument("--origem", help="vídeo a graduar (modo só referência: com --referencia)")
+    cl.add_argument("--depois")
+    cl.add_argument("--referencia", help="vídeo com o look desejado, sem correspondência com a origem")
+    cl.add_argument("--quadros", help="índices separados por vírgula (padrão: 4 espalhados pelo vídeo)")
+    cl.add_argument("--quadros-referencia", help="índices na referência (modo só referência)")
+    cl.add_argument("--id", default="look-clonado")
+    cl.add_argument("--nome", default="Look clonado")
+    cl.add_argument("--espaco", help="declara o espaço quando o arquivo não tem etiqueta (ex.: rec709-bt1886)")
+    cl.add_argument("--faixa", choices=["limited", "full"])
+    cl.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE))
+    cl.add_argument("-o", "--saida", required=True, help="receita v1 (.json); o relatório vai em <saida>.relatorio.json")
     args = ap.parse_args(argv)
     try:
+        if args.cmd == "clonar":
+            return _clonar(args, ap)
         if args.cmd.startswith("lote-"):
             return _lote(args)
         if args.cmd.startswith("video-"):
@@ -113,9 +129,59 @@ def main(argv=None):
         for erro in e.erros:
             print(f"erro: {erro}", file=sys.stderr)
         return 2
-    except (OSError, ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError) as e:  # inclui VideoInvalido e ClonagemInvalida
         print(f"erro: {e}", file=sys.stderr)
         return 2
+
+
+def _quadros_padrao(arquivo, n=4):
+    total = V.sondar(arquivo).get("quadros") or 1
+    return sorted({min(total - 1, round((k + 0.5) * total / n)) for k in range(n)})
+
+
+def _indices(texto, arquivo):
+    return [int(x) for x in texto.split(",")] if texto else _quadros_padrao(arquivo)
+
+
+def _clonar(args, ap):
+    from . import clonar as C
+    declarado = {k: v for k, v in (("espaco", args.espaco), ("faixa", args.faixa), ("matriz", args.matriz)) if v} or None
+    saida = Path(args.saida)
+    if saida.exists():
+        raise ValueError(f"{saida} já existe; o VanGogh nunca sobrescreve")
+    if args.antes:
+        if not args.depois:
+            ap.error("--antes exige --depois")
+        q = _indices(args.quadros, args.antes)
+        sig, antes = V.quadros_rgb(args.antes, q, largura=120, declarado=declarado, bloco=4)
+        sig2, depois = V.quadros_rgb(args.depois, q, largura=120, declarado=declarado, bloco=4)
+        if sig2["espaco"] != sig["espaco"]:
+            raise ValueError(f"antes é {sig['espaco']} e depois é {sig2['espaco']}")
+        r = C.clonar_pares(C.preparar_pares(antes, depois, sig["espaco"]), sig["espaco"], id_=args.id, nome=args.nome)
+        r["quadros"] = q
+    else:
+        if not args.referencia:
+            ap.error("--origem exige --referencia")
+        sig, origem = V.quadros_rgb(args.origem, _indices(args.quadros, args.origem), largura=240, declarado=declarado)
+        sig2, ref = V.quadros_rgb(args.referencia, _indices(args.quadros_referencia, args.referencia), largura=240,
+                                  declarado=declarado)
+        r = C.clonar_referencia(origem, ref, sig["espaco"], id_=args.id, nome=args.nome)
+        if sig2["espaco"] != sig["espaco"]:
+            r["motivo"] += f"; a referência é {sig2['espaco']}, comparada como sinal {sig['espaco']}"
+    relatorio = {k: v for k, v in r.items() if k not in ("receita", "candidata")}
+    relatorio["receita_hash"] = R.hash_receita(r["receita"]) if r.get("receita") else None
+    Path(str(saida) + ".relatorio.json").write_text(json.dumps(relatorio, indent=1, ensure_ascii=False) + "\n", "utf-8")
+    p = r.get("parametros") or {}
+    resumo = ", ".join(f"{k} {v:.4f}" for k, v in p.items())
+    print(f"{r['veredito']}: {r['motivo']}")
+    if resumo:
+        print(f"parâmetros: {resumo}")
+    if r.get("receita"):
+        saida.write_text(R.serializar(r["receita"]), encoding="utf-8", newline="\n")
+        print(f"gravados {saida} e {saida}.relatorio.json")
+        return 0
+    print(f"receita não gravada; relatório em {saida}.relatorio.json")
+    return 3
 
 
 def _resumo(plano):

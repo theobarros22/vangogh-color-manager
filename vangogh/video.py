@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from fractions import Fraction
 from pathlib import Path
 
@@ -278,3 +279,61 @@ def planos(arquivo, **opcoes):
     cortes = detectar_cortes(pont, **opcoes)
     bordas = [0] + cortes + [len(pont)]
     return [(a, b - 1) for a, b in zip(bordas, bordas[1:]) if b > a]
+
+
+def quadros_rgb(arquivo, indices, largura=480, declarado=None, bloco=1):
+    """Lê quadros escolhidos como R'G'B' codificado de faixa total, em float.
+
+    A conversão Y'CbCr -> R'G'B' é a mesma do render (zscale, D23), na resolução cheia.
+    Depois o Python escolhe uma grade (passo = largura original / `largura`), sem média
+    no sinal não linear. Com `bloco` > 1, cada amostra é o bloco de `bloco`×`bloco`
+    pixels que começa no ponto da grade (lista de cores em "blocos"): em 4:2:2 e 4:2:0
+    a croma de um pixel depende dos vizinhos, mas a média do bloco é preservada.
+    Devolve (sinal, [quadro]), quadro = {"indice", "largura", "altura", "rgb"[, "blocos"]}.
+    """
+    from array import array
+    info = sondar(arquivo)
+    sig = sinal(info, declarado)
+    indices = sorted(set(int(i) for i in indices))
+    if not indices or indices[0] < 0:
+        raise VideoInvalido("informe quadros com índice >= 0")
+    if info.get("quadros") and indices[-1] >= info["quadros"]:
+        raise VideoInvalido(f"o vídeo tem {info['quadros']} quadros; pedido o {indices[-1]}")
+    w0, h0 = info["largura"], info["altura"]
+    passo = max(bloco, w0 // max(1, largura))
+    t = TRC[sig["espaco"]][0]
+    sel = "+".join(f"eq(n\\,{i})" for i in indices)
+    grafo = (f"select='{sel}',zscale=primariesin=709:primaries=709:"
+             f"transferin={t}:transfer={t}:matrixin={MATRIZ_ZSCALE[sig['matriz']]}:"
+             f"rangein={sig['faixa']}:range=full,format=gbrpf32le")
+    p = subprocess.run([ferramenta("ffmpeg"), "-v", "error", "-nostdin", "-i", str(arquivo), "-map", "0:v:0",
+                        "-vf", grafo, "-fps_mode", "passthrough", "-f", "rawvideo", "-"],
+                       capture_output=True, timeout=3600)
+    if p.returncode:
+        raise VideoInvalido(f"ffmpeg falhou: {p.stderr.decode('utf8', 'replace')[-300:]}")
+    n = w0 * h0
+    por_quadro = 3 * n * 4
+    if len(p.stdout) != por_quadro * len(indices):
+        raise VideoInvalido(f"esperados {len(indices)} quadros, lidos {len(p.stdout) / por_quadro:g}")
+    margem = (passo - bloco) // 2
+    xs = range(margem, w0 - bloco + 1, passo)
+    ys = range(margem, h0 - bloco + 1, passo)
+    quadros = []
+    for k, idx in enumerate(indices):
+        v = array("f")
+        v.frombytes(p.stdout[k * por_quadro:(k + 1) * por_quadro])
+        if sys.byteorder == "big":
+            v.byteswap()
+        g, b, r = v[:n], v[n:2 * n], v[2 * n:]  # gbrp: planos na ordem G, B, R
+        q = {"indice": idx, "largura": len(xs), "altura": len(ys), "rgb": []}
+        if bloco > 1:
+            q["blocos"] = []
+        for y in ys:
+            for x in xs:
+                i = y * w0 + x
+                q["rgb"].append((r[i], g[i], b[i]))
+                if bloco > 1:
+                    q["blocos"].append([(r[j], g[j], b[j]) for yy in range(y, y + bloco)
+                                        for j in range(yy * w0 + x, yy * w0 + x + bloco)])
+        quadros.append(q)
+    return sig, quadros

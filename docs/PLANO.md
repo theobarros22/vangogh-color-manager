@@ -52,7 +52,7 @@ P0 a P4 continuam valendo (receita, motor, LUT, espaços, painel). A sequência 
 | Etapa | Trabalho | Aceite |
 |---|---|---|
 | F1 · Pipeline de vídeo | Ler e gravar 10 bits pelo FFmpeg, separar planos por corte, aplicar LUT com manifesto | Identidade exata em 10 bits, erro medido contra a referência, aplicação dupla recusada, planos sintéticos exatos, fps por codec. **Concluída para SDR BT.709**: [VIDEO.md](VIDEO.md) |
-| F2 · Clonar look | Estimar a receita a partir de quadros de referência: pares (antes/depois) e sem pares (só o look de outro filme) | Erro em validação disjunta, recusa quando os controles não bastam, comparação com caixa-preta de referência |
+| F2 · Clonar look | Estimar a receita a partir de quadros de referência: pares (antes/depois) e sem pares (só o look de outro filme) | Erro em validação disjunta, recusa quando os controles não bastam. **Pares concluído; só referência é protótipo**: [CLONAR.md](CLONAR.md) |
 | F3 · Log de câmera e ACES | Entradas log (por fabricante, com tabelas publicadas), superbrancos, ACES | Validação contra documentos dos fabricantes e OCIO |
 | F4 · Primária e secundária (receita v2) | Lift/gamma/gain, curvas, balanço, HSL por faixa, chaves | Vetores e paridade Python/painel/LUT |
 | F5 · Casamento entre planos | Igualar planos da mesma cena, estabilidade temporal | Erro entre planos e cintilação medidos |
@@ -70,6 +70,7 @@ P0 a P4 continuam valendo (receita, motor, LUT, espaços, painel). A sequência 
 | P4 | **Concluída no Chromium.** Painel renderiza pela cadeia v1 com sRGB e bate com o Python em 0 de 13.824 canais; abre imagem local sem rede; histórico com desfazer/refazer e restauração exata; intensidade; hash canônico igual ao do Python; tudo alcançável por teclado. Falta Firefox/Safari, leitor de tela, waveform e vectorscope | [DASHBOARD.md](DASHBOARD.md), [evidência](evidencias/p4-painel-chromium.json) |
 | P5 | **Concluída na CLI para PNG.** Plano com previsão de diferenças, aplicação atômica sem sobrescrever, conflito se o original mudar, cancelamento sem arquivo parcial, manifesto e reversão. Pixels iguais ao motor e ao painel. NumPy opcional, 19× a 31× mais rápido com os mesmos bytes. Falta agrupamento por câmera e iluminação, exceções por item e outros formatos | [LOTE.md](LOTE.md) |
 | F1 | **Concluída para SDR BT.709 D65.** `video-sondar`, `video-planos`, `video-aplicar`; identidade exata em 10 bits, Sol de trigo até 2 códigos da referência, inversora sem o desvio do swscale, planos sintéticos exatos. Linux (FFmpeg 6.1.1) e Windows (FFmpeg 8.1.1 do Kdenlive). HDR, 2020 e log recusados | [VIDEO.md](VIDEO.md) |
+| F2 | **Modo pares concluído**: `clonar --antes --depois` recupera a receita com erro ≤ 0,003 em 16 de 16 casos (4:2:2, grão, quatro codecs) e recusa 4 de 4 looks fora da v1. **Modo só referência é protótipo**: exato com o mesmo conteúdo, enviesado pelo conteúdo quando ele muda; nunca diz "aceito" | [CLONAR.md](CLONAR.md) |
 | P6 a P8 | Substituídas por F2 a F7 | — |
 
 ## Validação de precisão por consumidor

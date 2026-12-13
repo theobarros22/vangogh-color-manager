@@ -75,7 +75,8 @@ class Gamas(unittest.TestCase):
 
 class LutLog(unittest.TestCase):
     def test_lut_log_para_rec709(self):
-        rec = R.ler(open("examples/identity.json", "rb").read())
+        with open("examples/identity.json", "rb") as f:
+            rec = R.ler(f.read())
         for nome in E.LOG_CAMERA:
             with self.subTest(espaco=nome):
                 _, dados, man = L.exportar(rec, 33, entrada=nome, saida="rec709-bt1886")

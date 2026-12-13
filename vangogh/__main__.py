@@ -13,7 +13,18 @@ def _ler(caminho):
     return Path(caminho).read_bytes()
 
 
+def _saida_tolerante():
+    """No Windows, stdout redirecionado usa cp1252, que não tem "≤", "³" e outros: um print
+    derrubava o comando depois do trabalho feito. Troca o caractere em vez de falhar."""
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv=None):
+    _saida_tolerante()
     ap = argparse.ArgumentParser(prog="python -m vangogh", description="Receitas de cor VanGogh v1")
     ap.add_argument("--version", action="version", version=f"vangogh {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)

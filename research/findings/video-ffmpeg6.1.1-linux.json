@@ -1,0 +1,45 @@
+{
+ "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+ "cpu": "x86_64",
+ "nucleos": 4,
+ "fonte": "testsrc2 1920x1080 24p 10 s, yuv422p10le",
+ "casos": {
+  "ffv1": {
+   "segundos": 11.09,
+   "fps": 21.6,
+   "tempo_real_24p": 0.9,
+   "megabytes": 58.5
+  },
+  "prores": {
+   "segundos": 17.52,
+   "fps": 13.7,
+   "tempo_real_24p": 0.57,
+   "megabytes": 89.8,
+   "erro_luma_max": 128,
+   "erro_luma_p99": 3,
+   "erro_luma_medio": 0.125
+  },
+  "dnxhr": {
+   "segundos": 9.23,
+   "fps": 26.0,
+   "tempo_real_24p": 1.08,
+   "megabytes": 220.2,
+   "erro_luma_max": 5,
+   "erro_luma_p99": 1,
+   "erro_luma_medio": 0.032
+  },
+  "h264-10": {
+   "segundos": 19.07,
+   "fps": 12.6,
+   "tempo_real_24p": 0.52,
+   "megabytes": 18.1,
+   "erro_luma_max": 104,
+   "erro_luma_p99": 7,
+   "erro_luma_medio": 0.265
+  },
+  "so_grafo_sem_codificar": {
+   "fps": 39.1,
+   "tempo_real_24p": 1.63
+  }
+ }
+}

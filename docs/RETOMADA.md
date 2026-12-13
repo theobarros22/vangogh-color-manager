@@ -4,7 +4,7 @@
 
 ## 🎯 Objetivo
 
-Permitir que uma equipe aprove um tratamento de cor e o reutilize em fotos e vídeos sem perder os ajustes específicos de cada imagem. O primeiro marco é conseguir salvar, reabrir e reproduzir a mesma receita de cor.
+**Color grading de filmes** (decisão do dono, 12/12/2026): clonar um look de referência, criar looks, controlar todos os aspectos de cor e exportar LUT para editores, preservando os ajustes de cada plano. Fotografia não é objetivo. O primeiro marco é conseguir salvar, reabrir e reproduzir a mesma receita de cor.
 
 ## 🛑 Regras e parâmetros definidos
 
@@ -23,7 +23,9 @@ A pesquisa produziu um estudo estático, dois ensaios numéricos, um painel de d
 - **Precisão.** [Linha de base](benchmarks/PRECISAO.md): float32 para processar e float64 como referência. O modelo reproduz os níveis do MLT. O desvio de 3 códigos vem do swscale (branco 0,99615), e não da LUT. Ferramentas de pesquisa e pedidos ao agente de engenharia reversa em [docs/research](research/FERRAMENTAS.md).
 - **P4 concluída no Chromium.** Painel com a mesma cadeia do motor (0 canais diferentes do Python), imagem local sem rede, histórico com desfazer/refazer, intensidade e hash canônico. [DASHBOARD.md](DASHBOARD.md).
 
-Não há plugin, HDR, ACES, leitura de mídia real ou processamento em lote. Sol de trigo usa saturação 0,97 (painel). O alvo do piloto e dos ensaios do Kdenlive usa 0,78. São receitas diferentes.
+- **F1 (pipeline de vídeo) concluída para SDR BT.709**, na branch `claude/video-pipeline`, empilhada sobre a PR 4: `video-sondar`, `video-planos`, `video-aplicar`, testes no Linux e no FFmpeg 8.1.1 do Kdenlive. [VIDEO.md](VIDEO.md).
+
+Não há plugin, HDR, ACES, log de câmera nem clonagem de look. Sol de trigo usa saturação 0,97 (painel). O alvo do piloto e dos ensaios do Kdenlive usa 0,78. São receitas diferentes.
 
 ## Ordem de leitura
 
@@ -41,11 +43,11 @@ Leia o [estudo](kdenlive/README.md), os [ensaios reproduzíveis](kdenlive/ENSAIO
 ## 🚀 Próxima ação para o agente receptor
 
 ```text
-Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. Confira a main, as PRs abertas e a branch claude/project-thread-noa6xv. Leia docs/RETOMADA.md, docs/ARQUITETURA.md, docs/PLANO.md (P5), docs/DASHBOARD.md e docs/ESPACOS-DE-COR.md.
+Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. O produto é color grading de FILMES, não de fotos. Confira a main e as PRs abertas (PR 4 = P2-P4; PR 5 = lote, infraestrutura; PR de vídeo = F1, branch claude/video-pipeline). Leia docs/RETOMADA.md, docs/PLANO.md (ordem F1-F7), docs/VIDEO.md, docs/ARQUITETURA.md e docs/ESPACOS-DE-COR.md.
 
-Rode python -m unittest -v, node --test dashboard/receita.test.js dashboard/painel.test.js, node tests/interface/painel_e2e.js, python setores.py e python piloto.py.
+Rode python -m unittest -v (requer FFmpeg com zscale, lut3d e scdet), node --test dashboard/receita.test.js dashboard/painel.test.js e python -B research/benchmarks/video.py.
 
-Faça P5 (lote) na CLI primeiro: aplicar uma receita a uma pasta de imagens de teste sintéticas, gravando numa pasta nova com manifesto por item (hash da origem, receita, revisão, espaço), sem sobrescrever originais. Cancelar não pode deixar gravações parciais (escrever em temporário e renomear). Mostrar as diferenças antes de confirmar. Agrupamento por câmera e iluminação só depois de haver metadados reais para testar.
+Faça F2, clonar look: a partir de quadros de referência (pares antes/depois e, separadamente, só o look de outro filme), estimar uma receita v1 com validação disjunta e veredito, reaproveitando vangogh/ajuste.py. Recusar quando os controles da v1 não bastam e registrar o erro residual. Não introduza IA sem referência determinística e ganho medido.
 
 Acompanhe RE-01, RE-02 e RE-05. Não altere resultados históricos. Não publique mídia privada nem binários de terceiros. Atualize este checkpoint, docs/PLANO.md e as evidências no mesmo PR.
 ```

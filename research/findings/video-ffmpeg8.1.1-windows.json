@@ -1,0 +1,19 @@
+{
+ "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+ "origem": "FFmpeg do Kdenlive 26.08.3 standalone, Windows, disco L:",
+ "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel (i5-13450HX)",
+ "nucleos": 16,
+ "commit": "f0ccbc6",
+ "fonte": "testsrc2 1920x1080 24p 10 s, yuv422p10le",
+ "casos": {
+  "ffv1": {"segundos": 2.61, "fps": 92.0, "tempo_real_24p": 3.83, "megabytes": 59.8},
+  "prores": {"segundos": 5.63, "fps": 42.6, "tempo_real_24p": 1.78, "megabytes": 89.8,
+             "erro_luma_max": 128, "erro_luma_p99": 3, "erro_luma_medio": 0.125},
+  "dnxhr": {"segundos": 12.44, "fps": 19.3, "tempo_real_24p": 0.8, "megabytes": 220.2,
+            "erro_luma_max": 5, "erro_luma_p99": 1, "erro_luma_medio": 0.032},
+  "h264-10": {"segundos": 6.04, "fps": 39.8, "tempo_real_24p": 1.66, "megabytes": 18.5,
+              "erro_luma_max": 100, "erro_luma_p99": 7, "erro_luma_medio": 0.267},
+  "so_grafo_sem_codificar": {"fps": 172.3, "tempo_real_24p": 7.18}
+ },
+ "testes": "python -B -m unittest tests.video.test_video tests.lut.test_lut tests.color_spaces.test_espacos: 42 OK, 1 pulado (OpenColorIO ausente)"
+}

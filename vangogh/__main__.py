@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, espacos as E, lote as B, lut as L, receita as R, video as V
+from . import __version__, cadencia as C, espacos as E, lote as B, lut as L, receita as R, video as V
 
 
 def _ler(caminho):
@@ -77,6 +77,19 @@ def main(argv=None):
     va.add_argument("--espaco", help="declara o espaço quando o arquivo não tem etiqueta (ex.: rec709-bt1886)")
     va.add_argument("--faixa", choices=["limited", "full"], help="declara a faixa quando falta etiqueta")
     va.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE), help="declara a matriz quando falta etiqueta")
+    vc = sub.add_parser("video-cadencia", help="sugere como levar cada vídeo à cadência da timeline (não grava nada)")
+    vc.add_argument("videos", nargs="+")
+    vc.add_argument("--alvo", default="24000/1001", help="quadros/s da timeline (padrão 24000/1001)")
+    vf = sub.add_parser("video-conformar", help="converte a cadência de um vídeo: conformar, descartar ou interpolar")
+    vf.add_argument("entrada")
+    vf.add_argument("saida")
+    vf.add_argument("--modo", required=True, choices=C.MODOS)
+    vf.add_argument("--alvo", default="24000/1001")
+    vf.add_argument("--codec", default="prores", choices=list(V.CODECS),
+                    help="usado quando há recodificação (descartar, interpolar, ou conformar codec sem cópia)")
+    vf.add_argument("--audio", action="store_true", help="mantém o áudio (em conformar, desacelerado com atempo)")
+    vf.add_argument("--recodificar", action="store_true",
+                    help="em conformar, recodifica em vez de copiar (não perde os quadros iniciais de GOP aberto)")
     cl = sub.add_parser("clonar", help="estima uma receita v1 a partir de quadros de referência de vídeo")
     modo = cl.add_mutually_exclusive_group(required=True)
     modo.add_argument("--antes", help="vídeo original (modo pares: com --depois, o mesmo material graduado)")
@@ -254,6 +267,21 @@ def _video(args):
             print("sinal:", json.dumps(V.sinal(info), ensure_ascii=False))
         except V.VideoInvalido as e:
             print(f"sinal: {e}")
+        return 0
+    if args.cmd == "video-cadencia":
+        for v in args.videos:
+            info = V.sondar(v)
+            modo, motivo = C.recomendar(info["fps"], Fraction(args.alvo))
+            print(f"{v}: {info['fps']} → {modo or 'nada a fazer'} · {motivo}")
+        return 0
+    if args.cmd == "video-conformar":
+        r = C.conformar(args.entrada, args.saida, args.modo, Fraction(args.alvo), args.codec, args.audio,
+                        copiar=not args.recodificar)
+        print(f"gravado {args.saida}: {r['saida']['quadros']} quadros a {r['saida']['fps']} · {r['codec']} · "
+              f"velocidade {r['velocidade']:.0%} · manifesto em {args.saida}.cadencia.json")
+        if r.get("quadros_iniciais_perdidos"):
+            print(f"atenção: {r['quadros_iniciais_perdidos']} quadros iniciais de GOP aberto ficaram de fora; "
+                  "use --recodificar se precisar deles")
         return 0
     if args.cmd == "video-planos":
         info = V.sondar(args.video)

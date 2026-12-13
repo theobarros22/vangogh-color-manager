@@ -80,7 +80,7 @@ def sondar(arquivo):
     tags = {**j.get("format", {}).get("tags", {}), **s.get("tags", {})}
     return {"arquivo": str(arquivo), "codec": s.get("codec_name"), "pix_fmt": s.get("pix_fmt"),
             "bits": _bits(s.get("pix_fmt")), "largura": s.get("width"), "altura": s.get("height"),
-            "fps": f"{fps.numerator}/{fps.denominator}", "quadros": int(s.get("nb_read_packets") or 0),
+            "fps": f"{fps.numerator}/{fps.denominator}", "base_tempo": s.get("time_base"), "quadros": int(s.get("nb_read_packets") or 0),
             # ProRes é sempre faixa de vídeo (limitada); o MOV não guarda essa etiqueta.
             "faixa": {"tv": "limited", "pc": "full"}.get(s.get("color_range"),
                                                        "limited" if s.get("codec_name") == "prores" else None),

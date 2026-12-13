@@ -1,6 +1,6 @@
 # Log de câmera (F3)
 
-[Plano](PLANO.md) · [Espaços de cor](ESPACOS-DE-COR.md) · [Vídeo](VIDEO.md) · [Clonar look](CLONAR.md)
+[Plano](PLANO.md) · [Espaços de cor](ESPACOS-DE-COR.md) · [Vídeo](VIDEO.md) · [Clonar look](CLONAR.md) · [Câmeras iniciais](CAMERAS.md)
 
 O VanGogh lê material de câmera em log e o leva para Rec.709 numa única LUT. A LUT inclui a decodificação do log, a troca de gama para BT.709, a receita e a codificação de tela. Log só entra no pipeline: a saída é sempre um sinal de tela (`rec709-bt1886` ou `srgb`).
 

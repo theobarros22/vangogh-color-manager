@@ -31,7 +31,7 @@ from vangogh import video as V  # noqa: E402
 ESP = "rec709-bt1886"
 TAGS = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
 FONTES = {
-    "gradientes": "gradients=s=1920x1080:r=24:speed=0.05:n=6",
+    "gradientes": "gradients=s=1920x1080:r=24:speed=0.05:n=6:seed=7",
     "mandelbrot": "mandelbrot=s=1920x1080:r=24",
     "testsrc2": "testsrc2=s=1920x1080:r=24",
 }

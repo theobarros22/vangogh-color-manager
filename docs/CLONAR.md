@@ -49,15 +49,15 @@ Condições: Sol de trigo (ev −0,45, contraste 1,12, saturação 0,97), LUT 33
 
 | Caso | Resultado |
 |---|---|
-| Pares, gradientes e mandelbrot × sem grão e grão 3 × FFV1, ProRes, DNxHR, H.264 (16 casos) | 16 aceitos. Erro máximo de parâmetro 0,0031. p95 de validação de 0,6 a 3,7 códigos (H.264 com grão é o pior) |
+| Pares, gradientes e mandelbrot × sem grão e grão 3 × FFV1, ProRes, DNxHR, H.264 (16 casos) | 16 aceitos. Erro máximo de parâmetro 0,0032. p95 de validação de 0,6 a 3,7 códigos (H.264 com grão é o pior) |
 | Pares, testsrc2 (barras saturadas com canais em 0) | Recusado: blocos sem recorte insuficientes |
-| Fora da v1 (Sol de trigo + ganhos 1,08/1/0,92 no sinal), 4 casos | 4 recusados, p95 de 53 a 71 códigos |
+| Fora da v1 (Sol de trigo + ganhos 1,08/1/0,92 no sinal), 4 casos | 4 recusados, p95 de 47 a 70 códigos |
 | Só referência, mesmos quadros | `estimado`, erro de parâmetro ≤ 0,004 |
-| Só referência, outros quadros do mesmo material animado | `parcial`; ev errado em até 0,40 |
-| Só referência, outro material | `parcial`; ev errado em até 4,0 |
+| Só referência, outros quadros do mesmo material animado | `parcial`; ev errado em até 0,27 |
+| Só referência, outro material | `parcial`; ev errado em até 0,42 e saturação em até 0,33 |
 
 Leitura dos resultados:
-- O modo pares é o caminho confiável. Com um plano graduado como referência, ele clona o look e diz quando a v1 não basta.
+- O modo pares é o caminho confiável. Com um plano graduado como referência, ele clona o look e diz quando a v1 não basta. O erro de parâmetro de 0,003 equivale a cerca de 0,2 % de exposição.
 - O modo só referência é um protótipo. Ele casa distribuições e não sabe o que é conteúdo e o que é grading. Serve como ponto de partida quando não há pares, e o relatório diz quanto ficou sem casar.
 
 ## Limitações

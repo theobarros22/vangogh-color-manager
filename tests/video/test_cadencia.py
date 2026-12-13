@@ -71,9 +71,10 @@ class Modos(unittest.TestCase):
         _ff("-f", "lavfi", "-i", f"testsrc2=s={W}x{H}:r=120000/1001", "-t", str(SEG + 1), "-c:v", "ffv1", d / "f120.mkv")
         for nome, passo, r in (("c30.mp4", 4, "30000/1001"), ("c60.mp4", 2, "60000/1001"), ("v24.mkv", 5, "24000/1001")):
             cod = ["-c:v", "ffv1"] if nome.endswith(".mkv") else ["-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p"]
-            _ff("-i", d / "f120.mkv", "-vf", f"select='not(mod(n\\,{passo}))',setpts=N/({r})/TB", "-r", r,
-                "-t", str(SEG), *cod, "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-                "-color_range", "tv", d / nome)
+            # Etiquetas pelo setparams: no FFmpeg 8.1 as opções de saída não chegam ao libx264.
+            _ff("-i", d / "f120.mkv", "-vf", f"select='not(mod(n\\,{passo}))',setpts=N/({r})/TB,"
+                "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv", "-r", r,
+                "-t", str(SEG), *cod, d / nome)
 
     @classmethod
     def tearDownClass(cls):

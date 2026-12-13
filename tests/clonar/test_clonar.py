@@ -80,6 +80,31 @@ class Pares(unittest.TestCase):
         self.assertIn("balanço de branco", r["motivo"])
         self.assertGreater(r["validacao"]["p95"], C.LIMITE_P95_CODIGOS)
 
+    def test_balanco_de_branco_com_receita_v2(self):
+        """Com balanco=True, um look com balanço de branco antes do contraste é recuperado em v2."""
+        rec = C.documento_v2(0.2, 1.1, 0.9, 1.12, 0.88)
+        cs = cena(8000, 5)
+        antes = [quadro(cs[:4000]), quadro(cs[4000:], indice=1)]
+        depois = [quadro(graduar(cs[:4000], rec)), quadro(graduar(cs[4000:], rec), indice=1)]
+        pares = C.preparar_pares(antes, depois, ESP)
+        self.assertEqual(C.clonar_pares(pares, ESP)["veredito"], "recusado")  # padrão continua v1
+        r = C.clonar_pares(pares, ESP, balanco=True)
+        self.assertEqual(r["veredito"], "aceito", r["motivo"])
+        self.assertEqual(r["receita"]["schema"], R.ESQUEMA_V2)
+        for k, v in (("ev", 0.2), ("contraste", 1.1), ("saturacao", 0.9), ("ganho_r", 1.12), ("ganho_b", 0.88)):
+            self.assertAlmostEqual(r["parametros"][k], v, places=5)
+        self.assertGreater(r["v1"]["validacao"]["p95"], C.LIMITE_P95_CODIGOS)
+
+    def test_balanco_depois_do_grading_vira_aproximacao_v2(self):
+        """Ganho aplicado depois da saturação não é exatamente o modelo v2; o veredito mede isso."""
+        rec = C.documento(0.2, 1.1, 0.9)
+        cs = cena(8000, 5)
+        depois_c = [(c[0] * 1.12, c[1], c[2] * 0.88) for c in graduar(cs, rec)]
+        r = C.clonar_pares(C.preparar_pares([quadro(cs)], [quadro(depois_c)], ESP), ESP, balanco=True)
+        p95_v1 = r["v1"]["validacao"]["p95"] if r["veredito"] == "aceito" else r["validacao"]["p95"]
+        p95_v2 = r["validacao"]["p95"] if r["veredito"] == "aceito" else r["v2"]["validacao"]["p95"]
+        self.assertLess(p95_v2, p95_v1 / 2, "o balanço de branco explica a maior parte do erro")
+
     def test_quadros_desalinhados_sao_recusados(self):
         cs = cena(6000, 6)
         rec = C.documento(0.3, 1.2, 1.1)

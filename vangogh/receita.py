@@ -11,9 +11,11 @@ import re
 from math import isfinite
 
 from . import __version__
-from .motor import PESOS_BT709, contraste, exposicao, misturar, rgb_finito, saturacao
+from .motor import PESOS_BT709, balanco_branco, cdl, contraste, exposicao, misturar, rgb_finito, saturacao
 
 ESQUEMA = "vangogh.recipe/1"
+ESQUEMA_V2 = "vangogh.recipe/2"
+ESQUEMAS = (ESQUEMA, ESQUEMA_V2)
 ESQUEMA_PREVIEW = "vangogh.preview/0"
 PREFIXO = "vangogh.recipe/"
 
@@ -28,11 +30,22 @@ OPERACOES = {
     "exposure": {"ev": (-10.0, 10.0)},
     "saturation": {"amount": (0.0, 4.0)},
 }
+# v2 (F4): as operações da v1 mais balanço de branco e ASC CDL, todas em luz linear BT.709.
+# Parâmetros vetoriais são listas [R, G, B].
+OPERACOES_V2 = {
+    **OPERACOES,
+    "white_balance": {"gains": (0.25, 4.0)},
+    "cdl": {"slope": (0.0, 8.0), "offset": (-1.0, 1.0), "power": (0.1, 4.0)},
+}
+OPS_VETORIAIS = {"white_balance", "cdl"}  # parâmetros dessas operações são [R, G, B]
+NEUTROS = {"contrast": {"power": 1.0}, "exposure": {"ev": 0.0}, "saturation": {"amount": 1.0},
+           "white_balance": {"gains": [1.0, 1.0, 1.0]},
+           "cdl": {"slope": [1.0, 1.0, 1.0], "offset": [0.0, 0.0, 0.0], "power": [1.0, 1.0, 1.0]}}
 CHAVES_RAIZ = {"schema", "id", "name", "revision", "domain", "operations", "intensity", "provenance"}
 OBRIGATORIAS = {"schema", "id", "name", "revision", "domain", "operations"}
 CHAVES_PROVENIENCIA = {"generator", "migrated_from"}
 RE_GERADOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,79}$")
-MIGRACOES = {"vangogh.preview/0"}
+MIGRACOES = {"vangogh.preview/0", "vangogh.recipe/1"}
 RE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 MAX_NOME = 120
 
@@ -79,18 +92,19 @@ def _dominio(d, caminho, erros):
             erros.append(f"{caminho}.{k}: {d[k]!r} não suportado em v1 (esperado {DOMINIO_V1[k]!r})")
 
 
-def _operacao(op, caminho, erros, vistos):
+def _operacao(op, caminho, erros, vistos, tabela=OPERACOES):
     if not isinstance(op, dict):
         erros.append(f"{caminho}: esperado objeto")
         return None
     tipo = op.get("op")
-    if tipo not in OPERACOES:
-        erros.append(f"{caminho}.op: operação desconhecida {tipo!r}")
+    if tipo not in tabela:
+        extra = " (só existe em vangogh.recipe/2)" if tipo in OPERACOES_V2 else ""
+        erros.append(f"{caminho}.op: operação desconhecida {tipo!r}{extra}")
         return None
     if tipo in vistos:
-        erros.append(f"{caminho}.op: {tipo!r} repetida; v1 aceita cada operação uma vez")
+        erros.append(f"{caminho}.op: {tipo!r} repetida; cada operação aparece uma vez")
     vistos.add(tipo)
-    params = OPERACOES[tipo]
+    params = tabela[tipo]
     saida = {"op": tipo}
     for k in sorted(set(op) - set(params) - {"op", "enabled"}):
         erros.append(f"{caminho}.{k}: parâmetro desconhecido para {tipo!r}")
@@ -98,7 +112,15 @@ def _operacao(op, caminho, erros, vistos):
         if k not in op:
             erros.append(f"{caminho}.{k}: parâmetro obrigatório ausente")
             continue
-        saida[k] = _num_finito(op[k], f"{caminho}.{k}", faixa, erros)
+        if tipo in OPS_VETORIAIS:
+            v = op[k]
+            if not (isinstance(v, list) and len(v) == 3):
+                erros.append(f"{caminho}.{k}: esperada lista [R, G, B]")
+                saida[k] = None
+                continue
+            saida[k] = [_num_finito(c, f"{caminho}.{k}[{i}]", faixa, erros) for i, c in enumerate(v)]
+        else:
+            saida[k] = _num_finito(op[k], f"{caminho}.{k}", faixa, erros)
     ativo = op.get("enabled", True)
     if not isinstance(ativo, bool):
         erros.append(f"{caminho}.enabled: esperado booleano")
@@ -118,15 +140,17 @@ def validar(doc):
         raise ReceitaInvalida([f"$.schema: {ESQUEMA_PREVIEW} exige migração explícita (migrar_preview0)"])
     if not isinstance(esquema, str) or not esquema.startswith(PREFIXO):
         raise ReceitaInvalida([f"$.schema: esquema desconhecido {esquema!r}"])
-    if esquema != ESQUEMA:
-        raise ReceitaInvalida([f"$.schema: versão não suportada {esquema!r}; este leitor aceita {ESQUEMA}"])
+    if esquema not in ESQUEMAS:
+        raise ReceitaInvalida([f"$.schema: versão não suportada {esquema!r}; este leitor aceita "
+                               f"{' e '.join(ESQUEMAS)}"])
+    tabela = OPERACOES_V2 if esquema == ESQUEMA_V2 else OPERACOES
 
     erros = []
     for k in sorted(set(doc) - CHAVES_RAIZ):
         erros.append(f"$.{k}: campo desconhecido")
     for k in sorted(OBRIGATORIAS - set(doc)):
         erros.append(f"$.{k}: campo obrigatório ausente")
-    saida = {"schema": ESQUEMA}
+    saida = {"schema": esquema}
 
     ident = doc.get("id")
     if "id" in doc and not (isinstance(ident, str) and RE_ID.match(ident)):
@@ -163,7 +187,7 @@ def validar(doc):
         else:
             vistos = set()
             for i, op in enumerate(ops):
-                lista.append(_operacao(op, f"$.operations[{i}]", erros, vistos))
+                lista.append(_operacao(op, f"$.operations[{i}]", erros, vistos, tabela))
     saida["operations"] = lista
 
     saida["intensity"] = _num_finito(doc.get("intensity", 1.0), "$.intensity", (0.0, 1.0), erros)
@@ -290,6 +314,10 @@ def aplicar(rgb, receita):
             x = exposicao(x, op["ev"])
         elif op["op"] == "saturation":
             x = saturacao(x, op["amount"], PESOS_BT709)
+        elif op["op"] == "white_balance":
+            x = balanco_branco(x, op["gains"])
+        elif op["op"] == "cdl":
+            x = cdl(x, op["slope"], op["offset"], op["power"])
         else:  # validar() impede este caso.
             raise AssertionError(op["op"])
     return misturar(origem, x, receita["intensity"])
@@ -297,8 +325,18 @@ def aplicar(rgb, receita):
 
 def neutra(receita):
     """Verdadeiro se nenhuma operação ativa altera a cor."""
-    neutros = {"contrast": ("power", 1.0), "exposure": ("ev", 0.0), "saturation": ("amount", 1.0)}
     if receita["intensity"] == 0:
         return True
-    return all(not op["enabled"] or op[neutros[op["op"]][0]] == neutros[op["op"]][1]
+    return all(not op["enabled"] or all(op[k] == v for k, v in NEUTROS[op["op"]].items())
                for op in receita["operations"])
+
+
+def migrar_v1(doc, gerador=None):
+    """v1 -> v2 sem perda: as operações da v1 existem na v2 com o mesmo efeito, bit a bit."""
+    r = validar(doc)
+    if r["schema"] == ESQUEMA_V2:
+        return r
+    novo = {k: v for k, v in r.items() if k != "provenance"}
+    novo["schema"] = ESQUEMA_V2
+    novo["provenance"] = {"generator": gerador or f"vangogh {__version__}", "migrated_from": ESQUEMA}
+    return validar(novo)

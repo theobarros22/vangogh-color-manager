@@ -1,0 +1,699 @@
+{
+ "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+ "cpu": "x86_64",
+ "nucleos": 4,
+ "receita_alvo": {
+  "ev": -0.45,
+  "contraste": 1.12,
+  "saturacao": 0.97
+ },
+ "quadros": [
+  0,
+  12,
+  24,
+  36
+ ],
+ "amostragem": "grade 120 colunas, blocos 4x4",
+ "pares": {
+  "gradientes/sem_grao/ffv1": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 0.95 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.452,
+    "contraste": 1.1212,
+    "saturacao": 0.9693
+   },
+   "erro_parametros": {
+    "ev": 0.002,
+    "contraste": 0.0012,
+    "saturacao": 0.0007
+   },
+   "validacao": {
+    "n": 16080,
+    "medio": 0.557,
+    "p95": 0.95,
+    "p99": 1.246,
+    "maximo": 1.586
+   },
+   "amostras_ajuste": 16080,
+   "amostras_validacao": 16080,
+   "segundos_ajuste": 4.2
+  },
+  "gradientes/sem_grao/prores": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 1.04 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.452,
+    "contraste": 1.121,
+    "saturacao": 0.9692
+   },
+   "erro_parametros": {
+    "ev": 0.002,
+    "contraste": 0.001,
+    "saturacao": 0.0008
+   },
+   "validacao": {
+    "n": 16080,
+    "medio": 0.594,
+    "p95": 1.04,
+    "p99": 1.336,
+    "maximo": 1.914
+   },
+   "amostras_ajuste": 16080,
+   "amostras_validacao": 16080,
+   "segundos_ajuste": 3.9
+  },
+  "gradientes/sem_grao/dnxhr": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 1.12 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4519,
+    "contraste": 1.1213,
+    "saturacao": 0.9692
+   },
+   "erro_parametros": {
+    "ev": 0.0019,
+    "contraste": 0.0013,
+    "saturacao": 0.0008
+   },
+   "validacao": {
+    "n": 16080,
+    "medio": 0.616,
+    "p95": 1.122,
+    "p99": 1.467,
+    "maximo": 2.217
+   },
+   "amostras_ajuste": 16080,
+   "amostras_validacao": 16080,
+   "segundos_ajuste": 4.0
+  },
+  "gradientes/sem_grao/h264-10": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 1.83 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4513,
+    "contraste": 1.1211,
+    "saturacao": 0.9692
+   },
+   "erro_parametros": {
+    "ev": 0.0013,
+    "contraste": 0.0011,
+    "saturacao": 0.0008
+   },
+   "validacao": {
+    "n": 16080,
+    "medio": 0.897,
+    "p95": 1.835,
+    "p99": 2.42,
+    "maximo": 3.464
+   },
+   "amostras_ajuste": 16080,
+   "amostras_validacao": 16080,
+   "segundos_ajuste": 4.0
+  },
+  "gradientes/grao_3/ffv1": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 0.64 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4486,
+    "contraste": 1.1197,
+    "saturacao": 0.9698
+   },
+   "erro_parametros": {
+    "ev": 0.0014,
+    "contraste": 0.0003,
+    "saturacao": 0.0002
+   },
+   "validacao": {
+    "n": 9915,
+    "medio": 0.351,
+    "p95": 0.635,
+    "p99": 0.785,
+    "maximo": 1.468
+   },
+   "amostras_ajuste": 9906,
+   "amostras_validacao": 9915,
+   "segundos_ajuste": 2.9
+  },
+  "gradientes/grao_3/prores": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 1.61 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4481,
+    "contraste": 1.119,
+    "saturacao": 0.9696
+   },
+   "erro_parametros": {
+    "ev": 0.0019,
+    "contraste": 0.001,
+    "saturacao": 0.0004
+   },
+   "validacao": {
+    "n": 9915,
+    "medio": 0.824,
+    "p95": 1.609,
+    "p99": 2.103,
+    "maximo": 3.456
+   },
+   "amostras_ajuste": 9906,
+   "amostras_validacao": 9915,
+   "segundos_ajuste": 2.8
+  },
+  "gradientes/grao_3/dnxhr": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 1.71 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.448,
+    "contraste": 1.1195,
+    "saturacao": 0.9698
+   },
+   "erro_parametros": {
+    "ev": 0.002,
+    "contraste": 0.0005,
+    "saturacao": 0.0002
+   },
+   "validacao": {
+    "n": 9915,
+    "medio": 0.851,
+    "p95": 1.712,
+    "p99": 2.194,
+    "maximo": 3.247
+   },
+   "amostras_ajuste": 9906,
+   "amostras_validacao": 9915,
+   "segundos_ajuste": 2.8
+  },
+  "gradientes/grao_3/h264-10": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 3.15 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4479,
+    "contraste": 1.1195,
+    "saturacao": 0.9697
+   },
+   "erro_parametros": {
+    "ev": 0.0021,
+    "contraste": 0.0005,
+    "saturacao": 0.0003
+   },
+   "validacao": {
+    "n": 9915,
+    "medio": 1.647,
+    "p95": 3.147,
+    "p99": 4.062,
+    "maximo": 6.127
+   },
+   "amostras_ajuste": 9906,
+   "amostras_validacao": 9915,
+   "segundos_ajuste": 2.8
+  },
+  "mandelbrot/sem_grao/ffv1": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 0.94 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4501,
+    "contraste": 1.1208,
+    "saturacao": 0.9692
+   },
+   "erro_parametros": {
+    "ev": 0.0001,
+    "contraste": 0.0008,
+    "saturacao": 0.0008
+   },
+   "validacao": {
+    "n": 8555,
+    "medio": 0.708,
+    "p95": 0.942,
+    "p99": 9.65,
+    "maximo": 49.536
+   },
+   "amostras_ajuste": 9178,
+   "amostras_validacao": 8555,
+   "segundos_ajuste": 2.8
+  },
+  "mandelbrot/sem_grao/prores": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 1.39 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4506,
+    "contraste": 1.1212,
+    "saturacao": 0.9681
+   },
+   "erro_parametros": {
+    "ev": 0.0006,
+    "contraste": 0.0012,
+    "saturacao": 0.0019
+   },
+   "validacao": {
+    "n": 8555,
+    "medio": 0.979,
+    "p95": 1.392,
+    "p99": 13.791,
+    "maximo": 59.936
+   },
+   "amostras_ajuste": 9178,
+   "amostras_validacao": 8555,
+   "segundos_ajuste": 2.9
+  },
+  "mandelbrot/sem_grao/dnxhr": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 1.29 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4499,
+    "contraste": 1.1208,
+    "saturacao": 0.9692
+   },
+   "erro_parametros": {
+    "ev": 0.0001,
+    "contraste": 0.0008,
+    "saturacao": 0.0008
+   },
+   "validacao": {
+    "n": 8555,
+    "medio": 0.848,
+    "p95": 1.293,
+    "p99": 9.35,
+    "maximo": 49.486
+   },
+   "amostras_ajuste": 9178,
+   "amostras_validacao": 8555,
+   "segundos_ajuste": 2.9
+  },
+  "mandelbrot/sem_grao/h264-10": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 2.66 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4501,
+    "contraste": 1.1208,
+    "saturacao": 0.9693
+   },
+   "erro_parametros": {
+    "ev": 0.0001,
+    "contraste": 0.0008,
+    "saturacao": 0.0007
+   },
+   "validacao": {
+    "n": 8555,
+    "medio": 1.268,
+    "p95": 2.663,
+    "p99": 10.53,
+    "maximo": 46.816
+   },
+   "amostras_ajuste": 9178,
+   "amostras_validacao": 8555,
+   "segundos_ajuste": 2.6
+  },
+  "mandelbrot/grao_3/ffv1": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 0.87 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4496,
+    "contraste": 1.1206,
+    "saturacao": 0.9691
+   },
+   "erro_parametros": {
+    "ev": 0.0004,
+    "contraste": 0.0006,
+    "saturacao": 0.0009
+   },
+   "validacao": {
+    "n": 8254,
+    "medio": 0.705,
+    "p95": 0.873,
+    "p99": 10.04,
+    "maximo": 48.704
+   },
+   "amostras_ajuste": 8904,
+   "amostras_validacao": 8254,
+   "segundos_ajuste": 2.9
+  },
+  "mandelbrot/grao_3/prores": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 2.54 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4502,
+    "contraste": 1.1208,
+    "saturacao": 0.9669
+   },
+   "erro_parametros": {
+    "ev": 0.0002,
+    "contraste": 0.0008,
+    "saturacao": 0.0031
+   },
+   "validacao": {
+    "n": 8254,
+    "medio": 1.556,
+    "p95": 2.537,
+    "p99": 19.492,
+    "maximo": 88.779
+   },
+   "amostras_ajuste": 8904,
+   "amostras_validacao": 8254,
+   "segundos_ajuste": 2.5
+  },
+  "mandelbrot/grao_3/dnxhr": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 2.54 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4493,
+    "contraste": 1.1206,
+    "saturacao": 0.9692
+   },
+   "erro_parametros": {
+    "ev": 0.0007,
+    "contraste": 0.0006,
+    "saturacao": 0.0008
+   },
+   "validacao": {
+    "n": 8254,
+    "medio": 1.42,
+    "p95": 2.54,
+    "p99": 10.067,
+    "maximo": 47.998
+   },
+   "amostras_ajuste": 8904,
+   "amostras_validacao": 8254,
+   "segundos_ajuste": 2.9
+  },
+  "mandelbrot/grao_3/h264-10": {
+   "veredito": "aceito",
+   "motivo": "p95 da validação 3.67 códigos ≤ 4.0",
+   "parametros": {
+    "ev": -0.4496,
+    "contraste": 1.1209,
+    "saturacao": 0.969
+   },
+   "erro_parametros": {
+    "ev": 0.0004,
+    "contraste": 0.0009,
+    "saturacao": 0.001
+   },
+   "validacao": {
+    "n": 8254,
+    "medio": 1.883,
+    "p95": 3.673,
+    "p99": 10.2,
+    "maximo": 48.204
+   },
+   "amostras_ajuste": 8904,
+   "amostras_validacao": 8254,
+   "segundos_ajuste": 2.9
+  },
+  "testsrc2/sem_grao/ffv1": {
+   "veredito": "recusado",
+   "motivo": "amostras úteis insuficientes (mínimo 500 em cada parte; pixels recortados ficam fora)",
+   "amostras_ajuste": 308,
+   "amostras_validacao": 353,
+   "segundos_ajuste": 0.0
+  },
+  "testsrc2/sem_grao/prores": {
+   "veredito": "recusado",
+   "motivo": "amostras úteis insuficientes (mínimo 500 em cada parte; pixels recortados ficam fora)",
+   "amostras_ajuste": 308,
+   "amostras_validacao": 353,
+   "segundos_ajuste": 0.0
+  },
+  "testsrc2/sem_grao/dnxhr": {
+   "veredito": "recusado",
+   "motivo": "amostras úteis insuficientes (mínimo 500 em cada parte; pixels recortados ficam fora)",
+   "amostras_ajuste": 308,
+   "amostras_validacao": 353,
+   "segundos_ajuste": 0.0
+  },
+  "testsrc2/sem_grao/h264-10": {
+   "veredito": "recusado",
+   "motivo": "amostras úteis insuficientes (mínimo 500 em cada parte; pixels recortados ficam fora)",
+   "amostras_ajuste": 308,
+   "amostras_validacao": 353,
+   "segundos_ajuste": 0.0
+  },
+  "testsrc2/grao_3/ffv1": {
+   "veredito": "recusado",
+   "motivo": "amostras úteis insuficientes (mínimo 500 em cada parte; pixels recortados ficam fora)",
+   "amostras_ajuste": 304,
+   "amostras_validacao": 353,
+   "segundos_ajuste": 0.0
+  },
+  "testsrc2/grao_3/prores": {
+   "veredito": "recusado",
+   "motivo": "amostras úteis insuficientes (mínimo 500 em cada parte; pixels recortados ficam fora)",
+   "amostras_ajuste": 304,
+   "amostras_validacao": 353,
+   "segundos_ajuste": 0.0
+  },
+  "testsrc2/grao_3/dnxhr": {
+   "veredito": "recusado",
+   "motivo": "amostras úteis insuficientes (mínimo 500 em cada parte; pixels recortados ficam fora)",
+   "amostras_ajuste": 304,
+   "amostras_validacao": 353,
+   "segundos_ajuste": 0.0
+  },
+  "testsrc2/grao_3/h264-10": {
+   "veredito": "recusado",
+   "motivo": "amostras úteis insuficientes (mínimo 500 em cada parte; pixels recortados ficam fora)",
+   "amostras_ajuste": 304,
+   "amostras_validacao": 353,
+   "segundos_ajuste": 0.1
+  }
+ },
+ "fora_da_v1": {
+  "gradientes/sem_grao": {
+   "veredito": "recusado",
+   "motivo": "p95 da validação 70.19 códigos > 4.0: o look usa controles que a receita v1 não tem (balanço de branco, curvas, secundárias) ou os quadros não estão alinhados",
+   "parametros": {
+    "ev": -0.5253,
+    "contraste": 1.1185,
+    "saturacao": 0.9252
+   },
+   "erro_parametros": {
+    "ev": 0.0753,
+    "contraste": 0.0015,
+    "saturacao": 0.0448
+   },
+   "validacao": {
+    "n": 16080,
+    "medio": 32.92,
+    "p95": 70.189,
+    "p99": 82.197,
+    "maximo": 84.616
+   },
+   "amostras_ajuste": 16080,
+   "amostras_validacao": 16080
+  },
+  "gradientes/grao_3": {
+   "veredito": "recusado",
+   "motivo": "p95 da validação 47.80 códigos > 4.0: o look usa controles que a receita v1 não tem (balanço de branco, curvas, secundárias) ou os quadros não estão alinhados",
+   "parametros": {
+    "ev": -0.5174,
+    "contraste": 1.1859,
+    "saturacao": 0.9613
+   },
+   "erro_parametros": {
+    "ev": 0.0674,
+    "contraste": 0.0659,
+    "saturacao": 0.0087
+   },
+   "validacao": {
+    "n": 9915,
+    "medio": 38.264,
+    "p95": 47.802,
+    "p99": 50.057,
+    "maximo": 51.054
+   },
+   "amostras_ajuste": 9906,
+   "amostras_validacao": 9915
+  },
+  "mandelbrot/sem_grao": {
+   "veredito": "recusado",
+   "motivo": "p95 da validação 69.85 códigos > 4.0: o look usa controles que a receita v1 não tem (balanço de branco, curvas, secundárias) ou os quadros não estão alinhados",
+   "parametros": {
+    "ev": -0.4881,
+    "contraste": 1.1519,
+    "saturacao": 0.9595
+   },
+   "erro_parametros": {
+    "ev": 0.0381,
+    "contraste": 0.0319,
+    "saturacao": 0.0105
+   },
+   "validacao": {
+    "n": 8170,
+    "medio": 51.844,
+    "p95": 69.853,
+    "p99": 72.648,
+    "maximo": 92.919
+   },
+   "amostras_ajuste": 8803,
+   "amostras_validacao": 8170
+  },
+  "mandelbrot/grao_3": {
+   "veredito": "recusado",
+   "motivo": "p95 da validação 66.73 códigos > 4.0: o look usa controles que a receita v1 não tem (balanço de branco, curvas, secundárias) ou os quadros não estão alinhados",
+   "parametros": {
+    "ev": -0.4854,
+    "contraste": 1.1505,
+    "saturacao": 0.9501
+   },
+   "erro_parametros": {
+    "ev": 0.0354,
+    "contraste": 0.0305,
+    "saturacao": 0.0199
+   },
+   "validacao": {
+    "n": 7854,
+    "medio": 51.363,
+    "p95": 66.735,
+    "p99": 69.558,
+    "maximo": 91.337
+   },
+   "amostras_ajuste": 8511,
+   "amostras_validacao": 7854
+  },
+  "testsrc2/sem_grao": {
+   "veredito": "recusado",
+   "motivo": "amostras úteis insuficientes (mínimo 500 em cada parte; pixels recortados ficam fora)",
+   "amostras_ajuste": 308,
+   "amostras_validacao": 353
+  },
+  "testsrc2/grao_3": {
+   "veredito": "recusado",
+   "motivo": "amostras úteis insuficientes (mínimo 500 em cada parte; pixels recortados ficam fora)",
+   "amostras_ajuste": 304,
+   "amostras_validacao": 353
+  }
+ },
+ "so_referencia": {
+  "mandelbrot <- mandelbrot [0, 12]": {
+   "veredito": "estimado",
+   "motivo": "distribuições casadas; estimativa sem verdade de referência (o conteúdo das cenas influi)",
+   "parametros": {
+    "ev": -0.4517,
+    "contraste": 1.1213,
+    "saturacao": 0.9663
+   },
+   "diferenca_quantis_codigos": {
+    "tons": 5.675,
+    "croma": 5.979
+   },
+   "dominante": {
+    "r_menos_g": 0.0,
+    "b_menos_g": 0.001
+   },
+   "erro_parametros": {
+    "ev": 0.0017,
+    "contraste": 0.0013,
+    "saturacao": 0.0037
+   }
+  },
+  "gradientes <- gradientes [0, 12]": {
+   "veredito": "estimado",
+   "motivo": "distribuições casadas; estimativa sem verdade de referência (o conteúdo das cenas influi)",
+   "parametros": {
+    "ev": -0.4525,
+    "contraste": 1.1217,
+    "saturacao": 0.9693
+   },
+   "diferenca_quantis_codigos": {
+    "tons": 1.055,
+    "croma": 0.734
+   },
+   "dominante": {
+    "r_menos_g": 0.001,
+    "b_menos_g": -0.001
+   },
+   "erro_parametros": {
+    "ev": 0.0025,
+    "contraste": 0.0017,
+    "saturacao": 0.0007
+   }
+  },
+  "mandelbrot <- mandelbrot [24, 36]": {
+   "veredito": "parcial",
+   "motivo": "distribuição: quantis diferem até 189 códigos depois do ajuste (curvas ou conteúdo diferente; curvas na receita v2, F4)",
+   "parametros": {
+    "ev": -0.5576,
+    "contraste": 1.1896,
+    "saturacao": 0.9837
+   },
+   "diferenca_quantis_codigos": {
+    "tons": 188.695,
+    "croma": 54.435
+   },
+   "dominante": {
+    "r_menos_g": 0.011,
+    "b_menos_g": 0.018
+   },
+   "erro_parametros": {
+    "ev": 0.1076,
+    "contraste": 0.0696,
+    "saturacao": 0.0137
+   }
+  },
+  "gradientes <- gradientes [24, 36]": {
+   "veredito": "parcial",
+   "motivo": "dominante de cor: a referência é mais quente (Δ R'−G' -17, Δ B'−G' -105 códigos); a receita v1 não tem balanço de branco (receita v2, F4); distribuição: quantis diferem até 183 códigos depois do ajuste (curvas ou conteúdo diferente; curvas na receita v2, F4)",
+   "parametros": {
+    "ev": 0.0136,
+    "contraste": 0.8957,
+    "saturacao": 0.96
+   },
+   "diferenca_quantis_codigos": {
+    "tons": 182.747,
+    "croma": 38.906
+   },
+   "dominante": {
+    "r_menos_g": -0.02,
+    "b_menos_g": -0.12
+   },
+   "erro_parametros": {
+    "ev": 0.4636,
+    "contraste": 0.2243,
+    "saturacao": 0.01
+   }
+  },
+  "mandelbrot <- gradientes [24, 36]": {
+   "veredito": "parcial",
+   "motivo": "dominante de cor: a referência é mais fria (Δ R'−G' -263, Δ B'−G' -42 códigos); a receita v1 não tem balanço de branco (receita v2, F4); distribuição: quantis diferem até 263 códigos depois do ajuste (curvas ou conteúdo diferente; curvas na receita v2, F4)",
+   "parametros": {
+    "ev": -2.3027,
+    "contraste": 1.8556,
+    "saturacao": 0.4211
+   },
+   "diferenca_quantis_codigos": {
+    "tons": 263.334,
+    "croma": 203.841
+   },
+   "dominante": {
+    "r_menos_g": -0.301,
+    "b_menos_g": -0.048
+   },
+   "erro_parametros": {
+    "ev": 1.8527,
+    "contraste": 0.7356,
+    "saturacao": 0.5489
+   }
+  },
+  "gradientes <- mandelbrot [24, 36]": {
+   "veredito": "parcial",
+   "motivo": "dominante de cor: a referência é mais quente (Δ R'−G' +327, Δ B'−G' +137 códigos); a receita v1 não tem balanço de branco (receita v2, F4); distribuição: quantis diferem até 430 códigos depois do ajuste (curvas ou conteúdo diferente; curvas na receita v2, F4)",
+   "parametros": {
+    "ev": 0.8508,
+    "contraste": 0.1188,
+    "saturacao": 4.0
+   },
+   "diferenca_quantis_codigos": {
+    "tons": 429.704,
+    "croma": 137.829
+   },
+   "dominante": {
+    "r_menos_g": 0.374,
+    "b_menos_g": 0.157
+   },
+   "erro_parametros": {
+    "ev": 1.3008,
+    "contraste": 1.0012,
+    "saturacao": 3.03
+   }
+  }
+ }
+}

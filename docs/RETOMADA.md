@@ -25,7 +25,9 @@ A pesquisa produziu um estudo estático, dois ensaios numéricos, um painel de d
 
 - **F1 (pipeline de vídeo) concluída para SDR BT.709**, na branch `claude/video-pipeline`, empilhada sobre a PR 4: `video-sondar`, `video-planos`, `video-aplicar`, testes no Linux e no FFmpeg 8.1.1 do Kdenlive. [VIDEO.md](VIDEO.md).
 
-Não há plugin, HDR, ACES, log de câmera nem clonagem de look. Sol de trigo usa saturação 0,97 (painel). O alvo do piloto e dos ensaios do Kdenlive usa 0,78. São receitas diferentes.
+- **F2 (clonar look)**: modo pares concluído e modo só referência como protótipo, na branch `claude/f2-clonar`, empilhada sobre a PR 6. [CLONAR.md](CLONAR.md).
+
+Não há plugin, HDR, ACES, log de câmera nem receita com balanço de branco ou curvas. Sol de trigo usa saturação 0,97 (painel). O alvo do piloto e dos ensaios do Kdenlive usa 0,78. São receitas diferentes.
 
 ## Ordem de leitura
 
@@ -43,11 +45,11 @@ Leia o [estudo](kdenlive/README.md), os [ensaios reproduzíveis](kdenlive/ENSAIO
 ## 🚀 Próxima ação para o agente receptor
 
 ```text
-Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. O produto é color grading de FILMES, não de fotos. Confira a main e as PRs abertas (PR 4 = P2-P4; PR 5 = lote, infraestrutura; PR de vídeo = F1, branch claude/video-pipeline). Leia docs/RETOMADA.md, docs/PLANO.md (ordem F1-F7), docs/VIDEO.md, docs/ARQUITETURA.md e docs/ESPACOS-DE-COR.md.
+Continue a implementação do VanGogh Color Manager em https://github.com/theobarros22/vangogh-color-manager. O produto é color grading de FILMES, não de fotos. Confira a main e as PRs abertas (PR 4 = P2-P4; PR 5 = lote, infraestrutura; PR de vídeo = F1, branch claude/video-pipeline). Leia docs/RETOMADA.md, docs/PLANO.md (ordem F1-F7), docs/VIDEO.md, docs/CLONAR.md, docs/ARQUITETURA.md e docs/ESPACOS-DE-COR.md.
 
 Rode python -m unittest -v (requer FFmpeg com zscale, lut3d e scdet), node --test dashboard/receita.test.js dashboard/painel.test.js e python -B research/benchmarks/video.py.
 
-Faça F2, clonar look: a partir de quadros de referência (pares antes/depois e, separadamente, só o look de outro filme), estimar uma receita v1 com validação disjunta e veredito, reaproveitando vangogh/ajuste.py. Recusar quando os controles da v1 não bastam e registrar o erro residual. Não introduza IA sem referência determinística e ganho medido.
+Faça F3, log de câmera: entradas log por fabricante (comece pelas que o dono do projeto usar; pergunte se não estiver registrado), com curvas e gamas tiradas dos documentos publicados pelos fabricantes, validadas contra tabelas e contra OCIO. Trate superbrancos antes do lut3d (que recorta a entrada). Depois, F4: receita v2 com balanço de branco e curvas, que o F2 já aponta como faltantes.
 
 Acompanhe RE-01, RE-02 e RE-05. Não altere resultados históricos. Não publique mídia privada nem binários de terceiros. Atualize este checkpoint, docs/PLANO.md e as evidências no mesmo PR.
 ```

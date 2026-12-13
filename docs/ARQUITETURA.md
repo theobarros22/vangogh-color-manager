@@ -18,7 +18,8 @@
 | Gerenciamento de espaços de cor | **Implementado** para 7 espaços D65 (BT.709, BT.2020, P3), validados contra tabelas publicadas, zscale e OCIO. A receita v1 segue em RGB linear BT.709; PQ, HLG, ACES e adaptação cromática pendentes | [vangogh/espacos.py](../vangogh/espacos.py), [ESPACOS-DE-COR.md](ESPACOS-DE-COR.md) |
 | Motor de LUTs e manifesto | **Implementado**: CUBE 3D, interpolação tetraédrica e trilinear própria, manifesto com hashes, requisitos do consumidor e cadeia contra aplicação dupla. Comprovado no FFmpeg e no MLT em rgba64 | [vangogh/lut.py](../vangogh/lut.py), [LUT.md](benchmarks/LUT.md) |
 | Pipeline de vídeo (F1) | **Implementado para SDR BT.709**: sondagem por ffprobe, separação de planos por corte seco, aplicação de LUT em 10 bits pelo FFmpeg (zscale, lut3d, zscale) com manifesto de render e bloqueio de aplicação dupla. Comprovado no Linux e no FFmpeg do Kdenlive | [vangogh/video.py](../vangogh/video.py), [VIDEO.md](VIDEO.md) |
-| Clonar look, log de câmera, secundárias, casamento entre planos, GPU, integrações | Pendentes (F2 a F7) | [PLANO.md](PLANO.md) |
+| Clonar look (F2) | **Implementado** com pares antes/depois (comprovado em material sintético com verdade conhecida). Modo só referência é **protótipo** | [vangogh/clonar.py](../vangogh/clonar.py), [CLONAR.md](CLONAR.md) |
+| Log de câmera, secundárias, casamento entre planos, GPU, integrações | Pendentes (F3 a F7) | [PLANO.md](PLANO.md) |
 
 ```mermaid
 flowchart LR
@@ -77,6 +78,10 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D25 | Aplicação dupla bloqueada por etiqueta `vangogh_receitas` no contêiner e manifesto ao lado | A etiqueta viaja com o arquivo; o manifesto guarda hashes de entrada, saída e grafo | Só o manifesto ao lado, que se perde ao copiar |
 | D26 | Cortes por pontuação do `scdet` com limiar adaptativo (pico 8× a mediana anterior e máximo local) | Limiar fixo perdeu um corte e criou um falso nos planos sintéticos | Limiar fixo do `scdet` |
 | D27 | FFmpeg lê uma cópia dos bytes validados da LUT, ao lado da saída | A LUT não pode mudar entre validar e renderizar; evita caminhos com `:` no Windows | Passar o caminho original |
+| D28 | Clonagem estima a receita v1 por mínimos quadrados (Levenberg-Marquardt) no sinal codificado, sem modelo treinado | Determinístico, auditável e com verdade conhecida nos testes; o erro fica na mesma escala do veredito (códigos de 10 bits) | Rede neural sem referência determinística (proibido pelas diretrizes) |
+| D29 | Pares comparados por média de blocos 4×4, não por pixel | Em 4:2:2 o pixel graduado depende dos vizinhos (croma reamostrada) e o grão muda por pixel; a média do bloco é preservada. Por pixel, mandelbrot 4:2:2 dava p95 de 23 a 53 códigos com a receita certa | Máscara de bordas por vizinhança, que descartava quase tudo com grão |
+| D30 | Só referência casa quantis de R', G', B' e da croma, e nunca devolve "aceito" | Mesmos quadros: erro ≤ 0,004. Casar só log-luminância e croma relativa errava até com os mesmos quadros (contraste 0,39 no mandelbrot). Conteúdo diferente não se separa do grading | Prometer clonagem sem pares |
+| D31 | Veredito de pares: p95 de validação ≤ 4 códigos de 10 bits, validação em quadros ou metades disjuntas | Limite na escala do ruído de codec medido (p99 de 1 a 7); separa receita certa (≤ 3,7) de look fora da v1 (≥ 53) com folga | Limite linear 0,002 do piloto, que o ruído de codec estoura |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

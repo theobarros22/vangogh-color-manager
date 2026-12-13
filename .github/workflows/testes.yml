@@ -28,7 +28,7 @@ jobs:
       - name: Paridade com OpenColorIO e NumPy (opcionais, BSD-3)
         run: |
           python -m venv /tmp/ocio
-          /tmp/ocio/bin/pip install --quiet opencolorio==2.6.0 numpy==2.5.3
+          /tmp/ocio/bin/pip install --quiet opencolorio==2.6.0 numpy==2.5.3 colour-science==0.4.7
           /tmp/ocio/bin/python -m unittest -v test_motor tests.color_spaces.test_espacos tests.color_spaces.test_log tests.batch.test_lote
       - name: CLI com saída cp1252, como no console do Windows
         env:

@@ -30,6 +30,10 @@ PRIMARIAS = {
     "panasonic-vgamut": ((0.730, 0.280), (0.165, 0.840), (0.100, -0.030)),
     "red-wg": ((0.780308, 0.304253), (0.121595, 1.493994), (0.095612, -0.084589)),
     "davinci-wg": ((0.8000, 0.3130), (0.1682, 0.9877), (0.0790, -0.1155)),
+    # S-Gamut (S-Log2) tem as mesmas primárias do S-Gamut3 (Sony, Technical Summary S-Gamut3).
+    "sony-sgamut": ((0.730, 0.280), (0.140, 0.855), (0.100, -0.050)),
+    # DJI D-Gamut, white paper X9.
+    "dji-dgamut": ((0.71, 0.31), (0.21, 0.88), (0.09, -0.08)),
 }
 BRANCOS = {"d65": (0.3127, 0.3290)}
 
@@ -50,6 +54,9 @@ ESPACOS = {
     "panasonic-vlog-vgamut": {"primaries": "panasonic-vgamut", "white": "d65", "transfer": "panasonic-vlog"},
     "red-log3g10-rwg": {"primaries": "red-wg", "white": "d65", "transfer": "red-log3g10"},
     "davinci-intermediate-dwg": {"primaries": "davinci-wg", "white": "d65", "transfer": "davinci-intermediate"},
+    # Validados contra colour-science 0.4.7 (OCIO 2.6 não tem S-Log2 nem D-Log).
+    "sony-slog2-sgamut": {"primaries": "sony-sgamut", "white": "d65", "transfer": "sony-slog2"},
+    "dji-dlog-dgamut": {"primaries": "dji-dgamut", "white": "d65", "transfer": "dji-dlog"},
 }
 LOG_CAMERA = tuple(n for n, e in ESPACOS.items() if e["transfer"] in T.LOGS)
 TRABALHO_V1 = "linear-bt709"

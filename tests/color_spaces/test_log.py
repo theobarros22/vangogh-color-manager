@@ -16,6 +16,8 @@ CINZA_18 = {
     "panasonic-vlog": 0.423311,      # Panasonic V-Log: 18 % -> 433 em 10 bits
     "red-log3g10": 1 / 3,            # RED Log3G10: 18 % -> 1/3
     "davinci-intermediate": 0.336043,  # Blackmagic: 18 % -> 0,336
+    "sony-slog2": 0.3395325,         # Sony S-Log2: 18 % -> 347 em 10 bits (32 % IRE)
+    "dji-dlog": 0.3987646,           # DJI D-Log (X9): 18 % -> 408 em 10 bits
 }
 
 # Matrizes RGB -> XYZ publicadas pelos fabricantes (as nossas são derivadas das primárias).
@@ -27,6 +29,9 @@ RGB_XYZ_PUBLICADAS = {
                      (-0.0096778454, 0.0046000375, 1.0941355587)),
     "sony-sgamut3cine": ((0.5990839208, 0.2489255161, 0.1024464902), (0.2150758201, 0.8850685017, -0.1001443219),
                          (-0.0320658495, -0.0276583907, 1.1487819910)),
+    # S-Gamut: mesma matriz do S-Gamut3 (Sony, Technical Summary S-Gamut3, nota sobre S-Gamut).
+    "sony-sgamut": ((0.7064827132, 0.1288010498, 0.1151721641), (0.2709796708, 0.7866064112, -0.0575860820),
+                    (-0.0096778454, 0.0046000375, 1.0941355587)),
     "davinci-wg": ((0.70062239, 0.14877482, 0.10105872), (0.27411851, 0.87363190, -0.14775041),
                    (-0.09896291, -0.13789533, 1.32591599)),
 }
@@ -103,6 +108,37 @@ OCIO_LOG = {"arri-logc3-awg3": ("ARRI LogC3 (EI800)", "Linear ARRI Wide Gamut 3"
             "davinci-intermediate-dwg": ("DaVinci Intermediate WideGamut", "Linear DaVinci WideGamut")}
 
 
+try:
+    import colour
+    import numpy
+except ImportError:
+    colour = None
+
+COLOUR_LOG = {"sony-slog2-sgamut": ("log_encoding_SLog2", "S-Gamut"),
+              "dji-dlog-dgamut": ("log_encoding_DJIDLog", "DJI D-Gamut")}
+
+
+@unittest.skipUnless(colour, "pip install colour-science")
+class ParidadeColour(unittest.TestCase):
+    def test_curvas(self):
+        xs = [-0.02 + i * 1e-4 for i in range(700)] + [0.05 * 1.02 ** k for k in range(330)]
+        for nome, (func, _) in COLOUR_LOG.items():
+            with self.subTest(espaco=nome):
+                ref = getattr(colour.models, func)(numpy.array(xs))
+                cod = T.LOGS[E.ESPACOS[nome]["transfer"]][0]
+                self.assertLess(max(abs(cod(x) - float(r)) for x, r in zip(xs, ref)), 1e-12)
+
+    def test_gamas(self):
+        for nome, (_, gama) in COLOUR_LOG.items():
+            with self.subTest(espaco=nome):
+                ref = colour.RGB_COLOURSPACES[gama].matrix_RGB_to_XYZ
+                m = E.matriz_rgb_para_xyz(E.ESPACOS[nome]["primaries"])
+                # A DJI publica a matriz do D-Gamut com 4 casas; a nossa, derivada das primárias, difere
+                # 1,8e-4 (arredondamento). S-Gamut sai das primárias nos dois lados.
+                tol = 2e-4 if nome == "dji-dlog-dgamut" else 1e-9
+                self.assertLess(max(abs(m[i][j] - ref[i][j]) for i in range(3) for j in range(3)), tol)
+
+
 @unittest.skipUnless(OCIO, "pip install opencolorio")
 class ParidadeOCIO(unittest.TestCase):
     cfg = OCIO.Config.CreateFromBuiltinConfig("studio-config-latest") if OCIO else None
@@ -114,7 +150,8 @@ class ParidadeOCIO(unittest.TestCase):
         cls.xs = [tuple(rnd.random() for _ in range(3)) for _ in range(1000)] + [(i / 64,) * 3 for i in range(65)]
 
     def test_cobre_todos(self):
-        self.assertEqual(set(OCIO_LOG), set(E.LOG_CAMERA))
+        # S-Log2 e D-Log não existem na configuração do OCIO 2.6: conferidos com colour-science.
+        self.assertEqual(set(OCIO_LOG) | set(COLOUR_LOG), set(E.LOG_CAMERA))
 
     def test_curvas(self):
         """Sinal -> linear na gama da câmera: só a curva. OCIO calcula em float32."""

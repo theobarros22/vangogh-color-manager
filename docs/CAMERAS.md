@@ -92,12 +92,56 @@ Leitura:
 
 Sobre a lacuna 7: as quatro câmeras têm sensibilidades espectrais diferentes. A mesma receita aplicada a S-Log3 da A7 IV e a D-Log da Pocket 4 **não** produz a mesma pele. Ter a curva e o gamut certos põe as câmeras no mesmo espaço, mas não as iguala. Para um filme multicâmera, é preciso uma cartela por cena e uma matriz de correção por câmera.
 
+## Teste com material real (gravação de 27/11/2026)
+
+Pasta do Drive com 83 clipes de uma diária de curta: Osmo Pocket 4 (12), A7 III (30), A7 IV (37) e ZV-E10 (4). Os metadados foram lidos de todos os 83 clipes, pelo fim de cada arquivo (onde ficam o `moov`, o XML da Sony e as etiquetas da DJI). Cinco clipes foram baixados inteiros para medir níveis e passar pelo motor. Script dos níveis: [`research/niveis_y.py`](research/niveis_y.py).
+
+### O que foi gravado
+
+| Câmera | Clipes | Duração | Codec | Bits e croma | Resolução e cadência | Gama gravada (metadado da câmera) |
+|---|---|---|---|---|---|---|
+| Osmo Pocket 4 (OP-041) | 12 | 24,4 min | HEVC Main 10, ~83 Mbps | 10 bits 4:2:0 | 3840×2160, 23,976p | `ColorGammaSxS=Rec.709` (modo Normal, **não D-Log**) |
+| A7 III | 30 | 48,5 min | XAVC S 4K, AVC High, ~98 Mbps | 8 bits 4:2:0 | 3840×2160, 23,976p | `rec709` |
+| A7 IV | 30 + 7 | 39,5 + 1,3 min | XAVC S 4K AVC High (~100 Mbps) e XAVC S HD AVC High (50 Mbps) | **8 bits 4:2:0** | 4K **29,97p** e HD **59,94p** | `rec709` |
+| ZV-E10 | 4 | 15,4 min | XAVC S 4K, AVC High, ~99 Mbps | 8 bits 4:2:0 | 3840×2160, 23,976p | `rec709` |
+
+Leitura direta:
+
+1. **Nenhum clipe foi gravado em log.** A Sony grava no XML `CaptureGammaEquation`: `s-log3-cine`, `s-log2` etc. quando o perfil é log. Aqui é `rec709` em todos os clipes. Isso inclui Standard, Cine, ITU709 e S-Cinetone; o XML não diz qual. Na Osmo, a etiqueta da DJI diz `Rec.709`, ou seja, modo Normal e não D-Log.
+2. **A A7 IV gravou em 8 bits 4:2:0**, apesar de oferecer 4:2:2 10 bits. É a câmera com mais margem do grupo, usada no modo de menor margem.
+3. **Cadência misturada:** A7 III, ZV-E10 e Osmo em 23,976p; A7 IV em 29,97p (4K) e 59,94p (HD). Numa timeline de 23,976, o 29,97p perde quadros e trepida. O 59,94p só serve como câmera lenta a 40 %. Se não foi intencional, é o problema mais caro desta diária, porque não se corrige na cor.
+4. A Osmo é o material de maior qualidade de sinal da diária (10 bits, faixa legal sem estouro nas amostras), mesmo sem D-Log.
+
+### Níveis medidos (luma, escala de 8 bits)
+
+| Clipe | Cena | Abaixo de 16 | **Acima de 235** | No teto | Mediana | p99 |
+|---|---|---|---|---|---|---|
+| Osmo 0029 | interior, dois atores | 0 % | 0,01 % | 0 % | 81 | 152 |
+| A7 III C0032 | corredor, dois atores | 0 % | 0,74 % | 0 % | 109 | 228 |
+| A7 IV C3876 (HD 59,94p) | céu nublado | 0 % | **83 %** | **27–29 %** em 255 | 250 | 255 |
+| ZV-E10 C9070 | jantar à luz de vela | 0 % | 0,3 % | 0,1 % | 77 | 217 |
+
+As Sony gravam **superbrancos**: códigos de 236 a 255, acima do branco legal de 235, com a etiqueta de faixa limitada. É o comportamento normal dos perfis Rec.709 da Sony, que vão a ~109 %.
+
+### Como o motor trata esse material hoje
+
+- Os quatro formatos abrem com `video-sondar` e são lidos como `rec709-bt1886`, faixa limitada, matriz BT.709. Isso é uma aproximação: os perfis Cine e S-Cinetone não são BT.1886, e não existe curva publicada para desfazê-los.
+- **Achado: o motor corta os superbrancos.** LUT identidade aplicada com `video-aplicar` ao clipe C3876 da A7 IV: os pixels de entrada abaixo de 200 saem com erro médio de 0,44 código. Os pixels entre 236 e 255 (82,6 % da imagem) saem achatados em 235 (média 234,9): erro médio de 15,7 códigos, e os 20 níveis de detalhe das nuvens viram um só. A causa é o `lut3d`, que limita a entrada a [0, 1] depois da conversão de faixa limitada para total. Nos clipes normais, a perda é pequena (0,3 % a 0,7 % dos pixels, em reflexos e janelas). Em céus e janelas estourando, é exatamente a informação que o colorista quer recuperar.
+- A Osmo em 10 bits passa sem perda mensurável nesse aspecto.
+
+### O que isso muda na recomendação
+
+- A recomendação de captura das seções acima continua valendo. Esta diária mostra o custo de não segui-la: o material da A7 IV teria quatro vezes mais níveis por canal com o mesmo cartão, mudando só o Record Setting.
+- **Nova lacuna 9 (alta prioridade): superbrancos.** Antes da LUT, mapear 16–255 (8 bits) ou 64–1019 (10 bits) para 0–1,09 e estender o domínio da LUT, ou fazer a política `suave` atuar sobre eles. Afeta todo material Rec.709 da Sony, que é o que existe hoje.
+- O teste que eu tinha proposto (30 s por câmera, com cartela, nas configurações recomendadas) continua necessário para medir log, ruído e banding. Este material não serve para isso porque não há log nele.
+
 ## Próximos passos propostos (decisão do dono do projeto)
 
 1. **Gravar um teste de 30 segundos por câmera**, com cartela de cores, cinza 18 % e uma janela estourada, nas configurações acima. Sem isso, qualquer número sobre ruído e banding é teórico.
 2. Implementar **S-Log2/S-Gamut** (lacuna 1). Fórmula pública, esforço baixo, destrava as duas câmeras de 8 bits.
 3. Implementar **DJI D-Log/D-Gamut** (lacuna 2) e **validar contra a LUT oficial "Osmo Pocket 4 D-Log to Rec.709"** da DJI: comparar o eixo neutro da LUT com a curva do white paper. Se não bater, a Pocket 4 usa outra curva e a entrada fica só por LUT oficial até a DJI publicar. Baixar a LUT exige a sua autorização (o host da DJI não está liberado no contêiner).
-4. Depois: casamento por cartela (7) e antibanding (6), medidos no teste do passo 1.
+4. Tratar superbrancos (lacuna 9), medido com os clipes da diária de 27/11.
+5. Depois: casamento por cartela (7) e antibanding (6), medidos no teste do passo 1.
 
 ## Fontes
 

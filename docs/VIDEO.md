@@ -59,6 +59,27 @@ Dados: [Linux](../research/findings/video-ffmpeg6.1.1-linux.json), [Windows](../
 
 Leitura: o grafo de cor não é o gargalo (172 fps no Windows, 7× tempo real em 24p); o codificador é. O máximo de 128 no ProRes e 100 no H.264 vem de bordas finas do `testsrc2` (texto, linhas de 1 pixel), não da cor: o p99 fica em 3 e 7 códigos. Para entrega, DNxHR HQX foi o mais fiel; ProRes é o mais rápido entre os intermediários no Windows. Material de câmera real ainda não foi medido.
 
+## Superbrancos (Sony Rec.709 e similares)
+
+Câmeras Sony em perfis Rec.709 gravam luma de 236 a 255 (8 bits), acima do branco legal, com etiqueta de faixa limitada. Depois da conversão para faixa total esses códigos valem de 1,005 a 1,091, e uma LUT de domínio 0..1 os corta em 1: céus e janelas viram um só nível.
+
+```
+python -m vangogh exportar-lut receita.json --entrada rec709-bt1886 --saida rec709-bt1886 --superbrancos            # preserva (identidade devolve 236-255)
+python -m vangogh exportar-lut receita.json --entrada rec709-bt1886 --saida rec709-bt1886 --superbrancos --politica suave  # traz para o branco legal sem achatar
+```
+
+A LUT sai com `DOMAIN_MAX 1.1 1.1 1.1` e o manifesto declara `numeric_range [0, 1.1]` e o bloco `superwhites`. O manifesto do render diz se os superbrancos foram preservados ou cortados.
+
+Medido no clipe C3876 da A7 IV (HD 59,94p, céu nublado, 57 % dos pixels acima de 235 no quadro 0, 20 níveis de entrada), FFmpeg 6.1.1, receita identidade ([dados](../research/findings/superbrancos-a7iv-ffmpeg6.1.1-linux.json)):
+
+| LUT | Erro médio acima de 235 (códigos de 8 bits) | Média de saída | Níveis de saída (10 bits) | Máximo (10 bits) |
+|---|---|---|---|---|
+| 0..1, recortar (antes) | 16,9 | 235,0 | 22 (só ruído de croma) | 940 |
+| 0..1,1, recortar | 0,04 | 251,9 | 83 | 1020 |
+| 0..1,1, suave | — (comprime de propósito) | 231,3 | 31 | 928 |
+
+Abaixo de 200 o erro é 0 nos três casos. O consumidor precisa respeitar `DOMAIN_MAX`: FFmpeg `lut3d` e MLT respeitam; um editor que ignore o campo lê a LUT esticada. `DOMAIN_MIN` continua 0 porque o `lut3d` não subtrai o mínimo: sub-pretos (abaixo de 16) continuam cortados, e nenhum clipe da diária de 27/11 os tem.
+
 ## Limitações conhecidas
 
 - **Superbrancos e fora de gama são cortados.** O `lut3d` limita a entrada a [0, 1]. Códigos acima de 940 (faixa limitada) e cores fora da gama BT.709 saem cortados. Material de câmera com superbrancos precisa de tratamento antes (F3).

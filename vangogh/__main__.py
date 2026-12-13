@@ -47,6 +47,8 @@ def main(argv=None):
     e.add_argument("--interpolacao", default="tetraedrica", choices=L.INTERPOLACOES)
     e.add_argument("--entrada", default=E.TRABALHO_V1, choices=list(E.ESPACOS), help="sinal que o consumidor entrega")
     e.add_argument("--saida", default=E.TRABALHO_V1, choices=list(E.ESPACOS), help="sinal que o consumidor espera")
+    e.add_argument("--superbrancos", action="store_true",
+                   help="domínio 0..1,1: códigos acima do branco legal (Sony Rec.709 vai a 109 %%) não são cortados")
     e.add_argument("-o", "--pasta", default=".")
     vl = sub.add_parser("validar-lut", help="confere manifesto, LUT e, opcionalmente, a receita")
     vl.add_argument("manifesto")
@@ -116,7 +118,7 @@ def main(argv=None):
         rec = R.ler(_ler(args.arquivo))
         if args.cmd == "exportar-lut":
             nome, dados, man = L.exportar(rec, args.tamanho, args.politica, args.interpolacao,
-                                       args.entrada, args.saida)
+                                       args.entrada, args.saida, superbrancos=args.superbrancos)
             pasta = Path(args.pasta)
             pasta.mkdir(parents=True, exist_ok=True)
             (pasta / nome).write_bytes(dados)

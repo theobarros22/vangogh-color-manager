@@ -190,6 +190,7 @@ def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix
         raise VideoInvalido("saída igual à entrada")
     dados = cube.read_bytes()
     L.validar_par(manifesto, dados)
+    dominio = manifesto["domain"].get("numeric_range", [0.0, 1.0])[1]
     info = sondar(entrada)
     anteriores = receitas_aplicadas(entrada, info)
     rec_hash = manifesto["recipe"]["hash"]
@@ -237,6 +238,9 @@ def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix
     versao = subprocess.check_output([ferramenta("ffmpeg"), "-version"]).decode().splitlines()[0]
     man = {"schema": ESQUEMA_RENDER, "generator": f"vangogh {__version__}", "ffmpeg": versao,
            "entrada": {**info, "hash": _sha_arquivo(entrada)}, "sinal": sig, "sinal_saida": sig_out,
+           # Faixa limitada guarda códigos acima do branco legal; só a LUT de domínio 1,1 os lê.
+           "superbrancos": ("sem faixa de sobra" if sig["faixa"] == "full" else
+                            "preservados (LUT 0..1,1)" if dominio > 1 else "cortados em 1 pela LUT 0..1"),
            "lut": {"arquivo": cube.name, "hash": manifesto["artifact"]["hash"], "size": manifesto["artifact"]["size"]},
            "receita": manifesto["recipe"], "receitas_aplicadas": cadeia,
            "codec": codec, "sem_perda": CODECS[codec]["sem_perda"], "pix_fmt": pix, "filtro": grafo,

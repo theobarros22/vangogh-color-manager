@@ -1,0 +1,30 @@
+{
+ "clipe": "C3876.MP4",
+ "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+ "pixels": 2073600,
+ "fracao_acima_235": 0.5688691165123457,
+ "niveis_entrada_acima_235": 20,
+ "casos": {
+  "lut-0-1-recortar": {
+   "erro_medio_codigos8_entrada_abaixo_200": 0.0,
+   "erro_medio_codigos8_entrada_acima_235": 16.933,
+   "media_saida8_acima_235": 234.98,
+   "niveis_saida_acima_235": 22,
+   "max_saida10": 940
+  },
+  "lut-0-1.1-recortar": {
+   "erro_medio_codigos8_entrada_abaixo_200": 0.0,
+   "erro_medio_codigos8_entrada_acima_235": 0.038,
+   "media_saida8_acima_235": 251.88,
+   "niveis_saida_acima_235": 83,
+   "max_saida10": 1020
+  },
+  "lut-0-1.1-suave": {
+   "erro_medio_codigos8_entrada_abaixo_200": 0.001,
+   "erro_medio_codigos8_entrada_acima_235": 20.646,
+   "media_saida8_acima_235": 231.27,
+   "niveis_saida_acima_235": 31,
+   "max_saida10": 928
+  }
+ }
+}

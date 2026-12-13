@@ -17,6 +17,8 @@
 | Funções de transferência | **Implementado**: sRGB, OETF BT.709, BT.1886 (Lb = 0), gama 2,2, com extensão ímpar | [vangogh/transferencia.py](../vangogh/transferencia.py) |
 | Gerenciamento de espaços de cor | **Implementado** para 7 espaços D65 (BT.709, BT.2020, P3), validados contra tabelas publicadas, zscale e OCIO. A receita v1 segue em RGB linear BT.709; PQ, HLG, ACES e adaptação cromática pendentes | [vangogh/espacos.py](../vangogh/espacos.py), [ESPACOS-DE-COR.md](ESPACOS-DE-COR.md) |
 | Motor de LUTs e manifesto | **Implementado**: CUBE 3D, interpolação tetraédrica e trilinear própria, manifesto com hashes, requisitos do consumidor e cadeia contra aplicação dupla. Comprovado no FFmpeg e no MLT em rgba64 | [vangogh/lut.py](../vangogh/lut.py), [LUT.md](benchmarks/LUT.md) |
+| Leitura de mídia | **Parcial**: PNG RGB/RGBA 8 e 16 bits, próprio e sem dependências | [vangogh/png.py](../vangogh/png.py) |
+| Lote | **Implementado na CLI**: plano, aplicação atômica, manifesto, cancelamento, reversão | [vangogh/lote.py](../vangogh/lote.py), [LOTE.md](LOTE.md) |
 | Pipeline de vídeo (F1) | **Implementado para SDR BT.709**: sondagem por ffprobe, separação de planos por corte seco, aplicação de LUT em 10 bits pelo FFmpeg (zscale, lut3d, zscale) com manifesto de render e bloqueio de aplicação dupla. Comprovado no Linux e no FFmpeg do Kdenlive | [vangogh/video.py](../vangogh/video.py), [VIDEO.md](VIDEO.md) |
 | Clonar look, log de câmera, secundárias, casamento entre planos, GPU, integrações | Pendentes (F2 a F7) | [PLANO.md](PLANO.md) |
 
@@ -71,6 +73,8 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D17 | Nenhum espaço chamado só "709"; `rec709` (cena) e `rec709-bt1886` (tela) são distintos | O zscale lineariza "709" pela BT.1886; a diferença chega a 0,072 ([ESPACOS-DE-COR.md](ESPACOS-DE-COR.md)) | Escolher um significado implícito |
 | D18 | Painel calcula forma canônica e SHA-256 próprios, iguais aos do Python | O painel roda de `file://`, onde `crypto.subtle` não é garantido; o histórico precisa do mesmo hash que a pilha Python. Vetores com números pequenos, inteiros e acentos | Hash só no Python ou hash do texto serializado em JS |
 | D19 | Prévia em 8 bits com tabela por canal quando a ordem permite, caminho genérico caso contrário | 4,6× mais rápido em 960 × 540 com os mesmos bytes; o arredondamento é `floor(255·v + 0,5)` dos dois lados | Aproximar a codificação sRGB por tabela, o que quebraria a paridade exata |
+| D20 | NumPy como aceleração opcional do lote, nunca obrigatória | Mesmos bytes do Python puro em 8 e 16 bits; 19× a 31× mais rápido em 1080p ([LOTE.md](LOTE.md)) | Exigir NumPy, ou aceitar resultado diferente do caminho de referência |
+| D21 | Lote em duas etapas (plano e aplicação) com hash do original conferido de novo | Mostra as diferenças antes de gravar e transforma mudança no original em conflito, não em saída errada | Aplicar direto sobre a pasta |
 | D22 | Render de vídeo = receita → LUT → FFmpeg; Python só valida, monta o grafo e mede | `lut3d` 33³ faz 118 fps em gbrpf32le; o Python puro levaria cerca de 8 s por quadro 1080p | Aplicar a receita quadro a quadro em Python |
 | D23 | Conversão Y'CbCr ↔ R'G'B' pelo `zscale` em gbrpf32le, com primárias e transferência iguais dos dois lados | O swscale desvia o branco (0,99615, RE-02); com zscale a inversora dá `1004 − Y` exato | swscale com `-sws_flags` |
 | D24 | Etiquetas de cor gravadas por `setparams` no fim do grafo | O FFmpeg 8 prefere as propriedades do quadro às opções de saída; sem isso o arquivo sai sem primárias | Só `-color_primaries` na saída |
@@ -90,7 +94,7 @@ Aplicação da receita Sol de trigo, Python puro, 200 mil cores, mediana de 5 ex
 | `vangogh/` | Produto: núcleo sem dependências |
 | `dashboard/` | Protótipo de interface |
 | `test_*.py` na raiz | Testes do contrato e do motor, anteriores a esta organização |
-| `tests/color_spaces`, `tests/precision`, `tests/interoperability`, `tests/lut` | Testes novos por área. `regression` ainda sem testes |
+| `tests/color_spaces`, `tests/precision`, `tests/interoperability`, `tests/lut`, `tests/batch`, `tests/interface` | Testes novos por área. `regression` ainda sem testes |
 | `vetores/`, `examples/` | Dados de conformidade compartilhados por Python e JavaScript |
 | `research/experiments`, `research/benchmarks`, `research/findings` | Pesquisa executável e resultados registrados |
 | `docs/benchmarks`, `docs/research`, `docs/kdenlive` | Leitura e decisões a partir dos resultados |

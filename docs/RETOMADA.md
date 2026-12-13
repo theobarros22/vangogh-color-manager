@@ -21,6 +21,7 @@ A pesquisa produziu um estudo estático, dois ensaios numéricos, um painel de d
 - **P2 concluída.** Motor, medição, ajuste com veredito (`propor_receita`), pilha item/visual/exceção com revisões, CLI. [Arquitetura e decisões](ARQUITETURA.md).
 - **P3 concluída para SDR D65.** `exportar-lut` com `--entrada/--saida` gera LUT para sinal codificado, com manifesto. Sete espaços validados ([ESPACOS-DE-COR.md](ESPACOS-DE-COR.md)). No MLT só rgba64 é correto ([LUT.md](benchmarks/LUT.md), RE-05).
 - **Precisão.** [Linha de base](benchmarks/PRECISAO.md): float32 para processar e float64 como referência. O modelo reproduz os níveis do MLT. O desvio de 3 códigos vem do swscale (branco 0,99615), e não da LUT. Ferramentas de pesquisa e pedidos ao agente de engenharia reversa em [docs/research](research/FERRAMENTAS.md).
+- **P5 (lote de PNG) concluída na CLI**, infraestrutura para sequências de quadros. [LOTE.md](LOTE.md).
 - **P4 concluída no Chromium.** Painel com a mesma cadeia do motor (0 canais diferentes do Python), imagem local sem rede, histórico com desfazer/refazer, intensidade e hash canônico. [DASHBOARD.md](DASHBOARD.md).
 
 - **F1 (pipeline de vídeo) concluída para SDR BT.709**, na branch `claude/video-pipeline`, empilhada sobre a PR 4: `video-sondar`, `video-planos`, `video-aplicar`, testes no Linux e no FFmpeg 8.1.1 do Kdenlive. [VIDEO.md](VIDEO.md).

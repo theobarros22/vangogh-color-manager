@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Linha de comando: python -m vangogh {validar,migrar,hash,aplicar} ..."""
+"""Linha de comando: python -m vangogh {validar,migrar,hash,aplicar,exportar-lut,validar-lut,lote-*} ..."""
 import argparse
 from fractions import Fraction
 import json
 import sys
 from pathlib import Path
 
-from . import __version__, espacos as E, lut as L, receita as R, video as V
+from . import __version__, espacos as E, lote as B, lut as L, receita as R, video as V
 
 
 def _ler(caminho):
@@ -40,6 +40,17 @@ def main(argv=None):
     vl = sub.add_parser("validar-lut", help="confere manifesto, LUT e, opcionalmente, a receita")
     vl.add_argument("manifesto")
     vl.add_argument("--receita")
+    lp = sub.add_parser("lote-plano", help="planeja aplicar uma receita a uma pasta de PNG, sem gravar imagens")
+    lp.add_argument("receita")
+    lp.add_argument("origem")
+    lp.add_argument("destino")
+    lp.add_argument("-o", "--plano", default="vangogh-plano.json")
+    la = sub.add_parser("lote-aplicar", help="executa um plano; sem --confirmar só mostra as diferenças")
+    la.add_argument("plano")
+    la.add_argument("--confirmar", action="store_true")
+    lr = sub.add_parser("lote-reverter", help="apaga as saídas de um lote cujo hash ainda confere")
+    lr.add_argument("destino")
+    lr.add_argument("--confirmar", action="store_true")
     vs = sub.add_parser("video-sondar", help="mostra codec, bits, faixa, primárias, transferência e matriz de um vídeo")
     vs.add_argument("video")
     vp = sub.add_parser("video-planos", help="lista os planos de um vídeo por cortes secos")
@@ -55,6 +66,8 @@ def main(argv=None):
     va.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE), help="declara a matriz quando falta etiqueta")
     args = ap.parse_args(argv)
     try:
+        if args.cmd.startswith("lote-"):
+            return _lote(args)
         if args.cmd.startswith("video-"):
             return _video(args)
         if args.cmd == "migrar":
@@ -103,6 +116,55 @@ def main(argv=None):
     except (OSError, ValueError, KeyError) as e:
         print(f"erro: {e}", file=sys.stderr)
         return 2
+
+
+def _resumo(plano):
+    print(f"receita {plano['receita']['id']} rev {plano['receita']['revision']} · {plano['hash_receita'][:19]}…")
+    print(f"origem  {plano['origem']}\ndestino {plano['destino']} (originais não são alterados)")
+    for it in plano["itens"]:
+        if it["estado"] == "pronto":
+            pv = it["previsao"]
+            print(f"  pronto   {it['arquivo']}  {it['largura']}×{it['altura']} {it['bits']} bits · muda até "
+                  f"{pv['mudanca_max_codigos']} códigos (média {pv['mudanca_media_codigos']}) · "
+                  f"{pv['fora_da_faixa_pct']}% recorta")
+        else:
+            print(f"  recusado {it['arquivo']}  {it['motivo']}")
+    r = plano["resumo"]
+    print(f"{r['prontos']} prontos, {r['recusados']} recusados")
+
+
+def _lote(args):
+    if args.cmd == "lote-plano":
+        plano = B.planejar(R.ler(_ler(args.receita)), args.origem, args.destino)
+        Path(args.plano).write_text(json.dumps(plano, indent=1, ensure_ascii=False) + "\n", "utf-8")
+        _resumo(plano)
+        print(f"plano gravado em {args.plano}; aplique com: python -m vangogh lote-aplicar {args.plano} --confirmar")
+        return 0
+    if args.cmd == "lote-aplicar":
+        plano = json.loads(_ler(args.plano))
+        _resumo(plano)
+        if not args.confirmar:
+            print("nada gravado: repita com --confirmar para aplicar", file=sys.stderr)
+            return 3
+        try:
+            man = B.aplicar(plano, ao_item=lambda i, it: print(f"[{i + 1}/{len(plano['itens'])}] {it['arquivo']}",
+                                                                 file=sys.stderr))
+        except KeyboardInterrupt:
+            print("cancelado: itens já gravados estão completos e no manifesto; nenhum arquivo parcial", file=sys.stderr)
+            return 130
+        cont = {}
+        for it in man["itens"]:
+            cont[it["estado"]] = cont.get(it["estado"], 0) + 1
+        print(f"lote {man['estado']}: " + ", ".join(f"{v} {k}" for k, v in sorted(cont.items()))
+              + f" · manifesto em {Path(plano['destino']) / 'vangogh-lote.json'}")
+        return 0 if all(it["estado"] in ("gravado", "recusado") for it in man["itens"]) else 4
+    if not args.confirmar:
+        print("nada apagado: repita com --confirmar", file=sys.stderr)
+        return 3
+    r = B.reverter(args.destino)
+    print(f"{len(r['apagados'])} saídas apagadas; {len(r['mantidos_por_alteracao_ou_ausencia'])} mantidas "
+          "(alteradas ou ausentes)")
+    return 0
 
 
 def _video(args):

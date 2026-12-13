@@ -29,7 +29,11 @@ jobs:
         run: |
           python -m venv /tmp/ocio
           /tmp/ocio/bin/pip install --quiet opencolorio==2.6.0 numpy==2.5.3
-          /tmp/ocio/bin/python -m unittest -v test_motor tests.color_spaces.test_espacos tests.batch.test_lote
+          /tmp/ocio/bin/python -m unittest -v test_motor tests.color_spaces.test_espacos tests.color_spaces.test_log tests.batch.test_lote
+      - name: CLI com saída cp1252, como no console do Windows
+        env:
+          PYTHONIOENCODING: cp1252
+        run: python -m unittest tests.clonar.test_clonar.PontaAPonta.test_cli_pares_em_422_prores
       - name: Testar o leitor de receita do painel
         run: node --test dashboard/receita.test.js dashboard/painel.test.js
       - name: Conferir vetores contra a fórmula independente

@@ -26,6 +26,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from . import __version__
+from . import espacos as E
 from . import lut as L
 
 ESQUEMA_RENDER = "vangogh.render-manifest/1"
@@ -91,7 +92,8 @@ def sondar(arquivo):
 def sinal(info, declarado=None):
     """Resolve (espaco, faixa, matriz) do sinal. `declarado` sobrepõe etiquetas ausentes.
 
-    Recusa o que não sabe tratar: HDR, Rec.2020, log de câmera, etiquetas ausentes sem declaração.
+    Recusa o que não sabe tratar: HDR, Rec.2020 e etiquetas ausentes sem declaração. Log de
+    câmera não tem etiqueta padrão no FFmpeg: precisa ser declarado (ex.: arri-logc3-awg3).
     """
     d = dict(declarado or {})
     faixa = d.get("faixa") or info.get("faixa")
@@ -101,6 +103,8 @@ def sinal(info, declarado=None):
     if not espaco:
         falta.append(f"espaço (primárias {info.get('primarias')!r}, transferência {info.get('transferencia')!r}"
                      " não suportadas ou ausentes)")
+    elif espaco not in TRC:
+        falta.append(f"espaço {espaco!r} (vídeo aceita {', '.join(TRC)})")
     if faixa not in ("limited", "full"):
         falta.append("faixa (limited ou full)")
     if matriz not in MATRIZ_ZSCALE:
@@ -110,7 +114,11 @@ def sinal(info, declarado=None):
     return {"espaco": espaco, "faixa": faixa, "matriz": matriz}
 
 
-TRC = {"rec709-bt1886": ("709", "bt709"), "srgb": ("iec61966-2-1", "iec61966-2-1")}  # (zscale, etiqueta)
+# (transferência no zscale, etiqueta de saída). No grafo a transferência é a mesma dos dois
+# lados do zscale, então ele não converte a curva; para log de câmera qualquer valor serve
+# e não há etiqueta: log só entra, nunca sai (a LUT leva para uma saída de tela).
+SAIDAS_TELA = {"rec709-bt1886": ("709", "bt709"), "srgb": ("iec61966-2-1", "iec61966-2-1")}
+TRC = {**SAIDAS_TELA, **{n: ("709", None) for n in E.LOG_CAMERA}}
 
 
 def caminho_filtro(caminho):
@@ -189,9 +197,12 @@ def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix
         raise VideoInvalido("esta receita já foi aplicada a este vídeo (aplicação dupla recusada)")
     sig = sinal(info, declarado)
     dom_in, dom_out = manifesto["domain"]["input"].get("name"), manifesto["domain"]["output"].get("name")
-    if dom_in != sig["espaco"] or dom_out != sig["espaco"]:
+    log = sig["espaco"] in E.LOG_CAMERA
+    if dom_in != sig["espaco"] or (dom_out != sig["espaco"] if not log else dom_out not in SAIDAS_TELA):
+        alvo = "rec709-bt1886" if log else sig["espaco"]
         raise VideoInvalido(f"a LUT espera {dom_in} -> {dom_out}, mas o vídeo é {sig['espaco']}; "
-                            f"exporte com --entrada {sig['espaco']} --saida {sig['espaco']}")
+                            f"exporte com --entrada {sig['espaco']} --saida {alvo}")
+    sig_out = {**sig, "espaco": dom_out}
     cadeia = anteriores + [rec_hash]
     pix = pix or CODECS[codec]["pix"]
     if pix not in ("yuv422p10le", "yuv444p10le", "yuv422p12le", "yuv444p12le"):
@@ -200,8 +211,8 @@ def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix
     # O FFmpeg lê uma cópia dos bytes já validados, ao lado da saída (mesmo disco):
     # o arquivo .cube não pode mudar entre a validação e o render.
     lut_tmp = saida.with_name(f".{saida.stem}.lut-{os.getpid()}.cube").resolve()
-    grafo = filtro_lut(sig, lut_tmp, pix_saida=pix)
-    prim, trc = "bt709", "iec61966-2-1" if sig["espaco"] == "srgb" else "bt709"
+    grafo = filtro_lut(sig, lut_tmp, sinal_out=sig_out, pix_saida=pix)
+    prim, trc = "bt709", SAIDAS_TELA[sig_out["espaco"]][1]
     cmd = [ferramenta("ffmpeg"), "-v", "error", "-nostdin", "-i", str(entrada), "-map", "0:v:0", "-map", "0:a?",
            "-c:a", "copy", "-vf", grafo, *CODECS[codec]["args"], "-pix_fmt", pix,
            "-color_primaries", prim, "-color_trc", trc, "-colorspace", sig["matriz"],
@@ -225,7 +236,7 @@ def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix
     grafo = grafo.replace(caminho_filtro(lut_tmp), caminho_filtro(cube.name))
     versao = subprocess.check_output([ferramenta("ffmpeg"), "-version"]).decode().splitlines()[0]
     man = {"schema": ESQUEMA_RENDER, "generator": f"vangogh {__version__}", "ffmpeg": versao,
-           "entrada": {**info, "hash": _sha_arquivo(entrada)}, "sinal": sig,
+           "entrada": {**info, "hash": _sha_arquivo(entrada)}, "sinal": sig, "sinal_saida": sig_out,
            "lut": {"arquivo": cube.name, "hash": manifesto["artifact"]["hash"], "size": manifesto["artifact"]["size"]},
            "receita": manifesto["recipe"], "receitas_aplicadas": cadeia,
            "codec": codec, "sem_perda": CODECS[codec]["sem_perda"], "pix_fmt": pix, "filtro": grafo,

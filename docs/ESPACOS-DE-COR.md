@@ -33,6 +33,10 @@ Testes em [test_espacos.py](../tests/color_spaces/test_espacos.py).
 - **Degrau da OETF BT.709.** Com as constantes publicadas (1,099 e 0,018), a curva salta 2,48e-4 em L = 0,018. O OCIO usa a versão contínua e por isso difere de `rec709` em até 2,5e-4 perto desse ponto. Fica abaixo de meio código de 10 bits (4,9e-4). Mantivemos as constantes publicadas.
 - **Brancos diferentes são recusados.** Converter D65 ↔ D60 ou DCI exige adaptação cromática (Bradford, CAT02), uma decisão de aparência que ainda não foi tomada. Isso exclui por enquanto ACES (AP0/AP1, D60) e DCI-P3 com branco DCI.
 
+## Log de câmera
+
+Sete espaços de câmera (ARRI LogC3/LogC4, Sony S-Log3 com S-Gamut3 e S-Gamut3.Cine, Panasonic V-Log, RED Log3G10, DaVinci Intermediate) entram só como sinal de entrada. Curvas, gamas, validação e a política de altas luzes estão em [LOG.md](LOG.md).
+
 ## Ainda não suportado
 
-PQ e HLG (HDR), ACES, log de câmera, adaptação cromática, gama 2,6 de cinema e perfis ICC. Cada um entra só com a mesma evidência: tabela publicada, conversor independente e teste.
+PQ e HLG (HDR), ACES, adaptação cromática, gama 2,6 de cinema e perfis ICC. Cada um entra só com a mesma evidência: tabela publicada, conversor independente e teste.

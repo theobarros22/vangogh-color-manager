@@ -56,8 +56,10 @@ class Matrizes(unittest.TestCase):
                 self.assertAlmostEqual(c, r, delta=5e-5, msg=prim)
 
     def test_branco_preservado_e_ida_e_volta(self):
-        for o in E.ESPACOS:
-            for d in E.ESPACOS:
+        # Log de câmera: o sinal 1,0 não é o branco (testes próprios em test_log.py).
+        tela_e_cena = [n for n in E.ESPACOS if n not in E.LOG_CAMERA]
+        for o in tela_e_cena:
+            for d in tela_e_cena:
                 with self.subTest(o=o, d=d):
                     for c, v in zip(E.converter((1.0, 1.0, 1.0), o, d), (1, 1, 1)):
                         self.assertAlmostEqual(c, v, delta=1e-12)
@@ -86,6 +88,8 @@ class Transferencias(unittest.TestCase):
 
     def test_ida_e_volta_e_extensao_impar(self):
         for nome, (cod, dec) in T.TRANSFERENCIAS.items():
+            if nome in T.LOGS:  # curvas de câmera não são ímpares (test_log.py)
+                continue
             for v in [i / 200 for i in range(-50, 301)]:
                 with self.subTest(t=nome, v=v):
                     self.assertAlmostEqual(dec(cod(v)), v, delta=1e-12)
@@ -184,7 +188,7 @@ OCIO_NOMES = {"linear-bt709": "Linear Rec.709 (sRGB)", "srgb": "sRGB Encoded Rec
 @unittest.skipUnless(OCIO, "pip install opencolorio")
 class ParidadeOCIO(unittest.TestCase):
     def test_config_de_estudio(self):
-        self.assertEqual(set(OCIO_NOMES), set(E.ESPACOS))
+        self.assertEqual(set(OCIO_NOMES), set(E.ESPACOS) - set(E.LOG_CAMERA))
         cfg = OCIO.Config.CreateFromBuiltinConfig("studio-config-latest")
         xs = amostras()
         for nome, ocio in OCIO_NOMES.items():

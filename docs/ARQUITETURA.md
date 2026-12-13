@@ -21,7 +21,8 @@
 | Lote | **Implementado na CLI**: plano, aplicação atômica, manifesto, cancelamento, reversão | [vangogh/lote.py](../vangogh/lote.py), [LOTE.md](LOTE.md) |
 | Pipeline de vídeo (F1) | **Implementado para SDR BT.709**: sondagem por ffprobe, separação de planos por corte seco, aplicação de LUT em 10 bits pelo FFmpeg (zscale, lut3d, zscale) com manifesto de render e bloqueio de aplicação dupla. Comprovado no Linux e no FFmpeg do Kdenlive | [vangogh/video.py](../vangogh/video.py), [VIDEO.md](VIDEO.md) |
 | Clonar look (F2) | **Implementado** com pares antes/depois (comprovado em material sintético com verdade conhecida). Modo só referência é **protótipo** | [vangogh/clonar.py](../vangogh/clonar.py), [CLONAR.md](CLONAR.md) |
-| Log de câmera, secundárias, casamento entre planos, GPU, integrações | Pendentes (F3 a F7) | [PLANO.md](PLANO.md) |
+| Log de câmera (F3) | **Implementado** para 7 espaços (ARRI, Sony, Panasonic, RED, DaVinci), só como entrada, validados contra fabricantes e OCIO | [vangogh/transferencia.py](../vangogh/transferencia.py), [LOG.md](LOG.md) |
+| ACES, HDR, secundárias, casamento entre planos, GPU, integrações | Pendentes (F3 a F7) | [PLANO.md](PLANO.md) |
 
 ```mermaid
 flowchart LR
@@ -86,6 +87,10 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D29 | Pares comparados por média de blocos 4×4, não por pixel | Em 4:2:2 o pixel graduado depende dos vizinhos (croma reamostrada) e o grão muda por pixel; a média do bloco é preservada. Por pixel, mandelbrot 4:2:2 dava p95 de 23 a 53 códigos com a receita certa | Máscara de bordas por vizinhança, que descartava quase tudo com grão |
 | D30 | Só referência casa quantis de R', G', B' e da croma, e nunca devolve "aceito" | Mesmos quadros: erro ≤ 0,004. Casar só log-luminância e croma relativa errava até com os mesmos quadros (contraste 0,39 no mandelbrot). Conteúdo diferente não se separa do grading | Prometer clonagem sem pares |
 | D31 | Veredito de pares: p95 de validação ≤ 4 códigos de 10 bits, validação em quadros ou metades disjuntas | Limite na escala do ruído de codec medido (p99 de 1 a 7); separa receita certa (≤ 3,7) de look fora da v1 (≥ 47) com folga | Limite linear 0,002 do piloto, que o ruído de codec estoura |
+| D32 | Matrizes de câmera derivadas das primárias publicadas e conferidas contra as matrizes RGB→XYZ dos fabricantes, não contra o caminho ACES do OCIO | O caminho do OCIO mistura CAT02 (matrizes publicadas para ACES) com Bradford e difere em até 0,007; as dos fabricantes batem com as nossas em ≤ 5e-7 | Copiar o resultado do OCIO |
+| D33 | Log de câmera só como entrada; a LUT vai de log para sinal de tela e o vídeo de saída sai etiquetado como BT.709 | Log não tem etiqueta no FFmpeg; sair em log exigiria declarar o destino de novo e abriria aplicação dupla sem rastro | Permitir log nos dois lados |
+| D34 | Política `suave` (ombro tanh a partir de 0,6 de luz de tela) opcional, `recortar` continua padrão | O recorte duro vira quina na grade (33³: p99 28 a 32 códigos); o ombro muda a imagem, então é escolha declarada no manifesto, não padrão silencioso | Ombro sempre ligado; imitar transformações de tela de fabricante |
+| D35 | Recomendação para log: 65³ | 33³ cobre cerca de 0,4 stop por célula; 65³ com ombro leva o p99 a 3 a 4,5 códigos; a geração custa 3,6 s | Shaper 1D separado, que nem todo consumidor aceita |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

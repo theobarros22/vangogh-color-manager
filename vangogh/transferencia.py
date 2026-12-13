@@ -11,7 +11,7 @@ Fontes das constantes:
   mesmas do BT.709.
 - BT.1886: ITU-R BT.1886, anexo 1, com Lw = 1 e Lb = 0, o que reduz a EOTF a L = V^2,4.
 """
-from math import copysign
+from math import copysign, log, log2, log10
 
 ALFA_709 = 1.099
 BETA_709 = 0.018
@@ -52,6 +52,111 @@ def potencia_decodificar(s, gama):
     return copysign(abs(s) ** gama, s)
 
 
+# --- Curvas log de câmera (F3) ------------------------------------------------------
+# Linear = exposição relativa de cena (cinza 18 % = 0,18); sinal = código / 1023 em faixa
+# total, como nos documentos dos fabricantes. Não são ímpares: cada uma tem um trecho
+# linear abaixo do corte que se estende aos negativos, e o trecho log vale acima dele.
+# Constantes copiadas dos documentos publicados (citados em docs/LOG.md) e conferidas
+# contra o OpenColorIO 2.6 nos testes.
+
+# ARRI, "ALEXA LogC Curve - Usage in VFX" (2017), tabela para EI 800.
+_LC3 = dict(cut=0.010591, a=5.555556, b=0.052272, c=0.247190, d=0.385537, e=5.367655, f=0.092809)
+
+
+def logc3_codificar(x):
+    k = _LC3
+    return k["c"] * log10(k["a"] * x + k["b"]) + k["d"] if x > k["cut"] else k["e"] * x + k["f"]
+
+
+def logc3_decodificar(t):
+    k = _LC3
+    if t > k["e"] * k["cut"] + k["f"]:
+        return (10 ** ((t - k["d"]) / k["c"]) - k["b"]) / k["a"]
+    return (t - k["f"]) / k["e"]
+
+
+# ARRI, "ARRI LogC4 Logarithmic Color Space Specification" (2022).
+_LC4_A = (2 ** 18 - 16) / 117.45
+_LC4_B = (1023 - 95) / 1023
+_LC4_C = 95 / 1023
+_LC4_S = (7 * log(2) * 2 ** (7 - 14 * _LC4_C / _LC4_B)) / (_LC4_A * _LC4_B)
+_LC4_T = (2 ** (14 * (-_LC4_C / _LC4_B) + 6) - 64) / _LC4_A
+
+
+def logc4_codificar(x):
+    if x >= _LC4_T:
+        return (log2(_LC4_A * x + 64) - 6) / 14 * _LC4_B + _LC4_C
+    return (x - _LC4_T) / _LC4_S
+
+
+def logc4_decodificar(e):
+    if e >= 0:
+        return (2 ** (14 * (e - _LC4_C) / _LC4_B + 6) - 64) / _LC4_A
+    return e * _LC4_S + _LC4_T
+
+
+# Sony, "Technical Summary for S-Gamut3.Cine/S-Log3 and S-Gamut3/S-Log3".
+def slog3_codificar(x):
+    if x >= 0.01125:
+        return (420 + log10((x + 0.01) / (0.18 + 0.01)) * 261.5) / 1023
+    return (x * (171.2102946929 - 95) / 0.01125 + 95) / 1023
+
+
+def slog3_decodificar(y):
+    if y >= 171.2102946929 / 1023:
+        return 10 ** ((y * 1023 - 420) / 261.5) * (0.18 + 0.01) - 0.01
+    return (y * 1023 - 95) * 0.01125 / (171.2102946929 - 95)
+
+
+# Panasonic, "VARICAM V-Log/V-Gamut" (2014).
+_VL_B, _VL_C, _VL_D = 0.00873, 0.241514, 0.598206
+
+
+def vlog_codificar(x):
+    return 5.6 * x + 0.125 if x < 0.01 else _VL_C * log10(x + _VL_B) + _VL_D
+
+
+def vlog_decodificar(y):
+    return (y - 0.125) / 5.6 if y < 0.181 else 10 ** ((y - _VL_D) / _VL_C) - _VL_B
+
+
+# RED, "White Paper on REDWideGamutRGB and Log3G10" (2017).
+_R_A, _R_B, _R_C, _R_G = 0.224282, 155.975327, 0.01, 15.1927
+
+
+def log3g10_codificar(x):
+    x = x + _R_C
+    return x * _R_G if x < 0 else _R_A * log10(x * _R_B + 1)
+
+
+def log3g10_decodificar(y):
+    return y / _R_G - _R_C if y < 0 else (10 ** (y / _R_A) - 1) / _R_B - _R_C
+
+
+# Blackmagic Design, "DaVinci Resolve 17 - DaVinci Wide Gamut Intermediate" (2020).
+_DI = dict(A=0.0075, B=7.0, C=0.07329248, M=10.44426855, LIN_CUT=0.00262409, LOG_CUT=0.02740668)
+
+
+def davinci_codificar(x):
+    k = _DI
+    return x * k["M"] if x <= k["LIN_CUT"] else (log2(x + k["A"]) + k["B"]) * k["C"]
+
+
+def davinci_decodificar(y):
+    k = _DI
+    return y / k["M"] if y <= k["LOG_CUT"] else 2 ** (y / k["C"] - k["B"]) - k["A"]
+
+
+# Curvas de câmera: não são ímpares nem limitadas a [0, 1] na luz linear.
+LOGS = {
+    "arri-logc3": (logc3_codificar, logc3_decodificar),
+    "arri-logc4": (logc4_codificar, logc4_decodificar),
+    "sony-slog3": (slog3_codificar, slog3_decodificar),
+    "panasonic-vlog": (vlog_codificar, vlog_decodificar),
+    "red-log3g10": (log3g10_codificar, log3g10_decodificar),
+    "davinci-intermediate": (davinci_codificar, davinci_decodificar),
+}
+
 # nome -> (codificar, decodificar): linear -> sinal e sinal -> linear
 TRANSFERENCIAS = {
     "linear": (lambda v: v, lambda s: s),
@@ -59,4 +164,5 @@ TRANSFERENCIAS = {
     "bt709": (bt709_codificar, bt709_decodificar),
     "bt1886": (lambda v: potencia_codificar(v, 2.4), lambda s: potencia_decodificar(s, 2.4)),
     "gamma22": (lambda v: potencia_codificar(v, 2.2), lambda s: potencia_decodificar(s, 2.2)),
+    **LOGS,
 }

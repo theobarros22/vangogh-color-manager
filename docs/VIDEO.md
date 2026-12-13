@@ -62,7 +62,7 @@ Leitura: o grafo de cor não é o gargalo (172 fps no Windows, 7× tempo real em
 ## Limitações conhecidas
 
 - **Superbrancos e fora de gama são cortados.** O `lut3d` limita a entrada a [0, 1]. Códigos acima de 940 (faixa limitada) e cores fora da gama BT.709 saem cortados. Material de câmera com superbrancos precisa de tratamento antes (F3).
-- **Só SDR BT.709 D65** (`rec709-bt1886` e `srgb`). HDR (PQ/HLG), BT.2020, log de câmera e ACES são recusados com mensagem, não convertidos.
+- **Saída só SDR BT.709 D65** (`rec709-bt1886` e `srgb`). Log de câmera entra se declarado (`--espaco`, ver [LOG.md](LOG.md)). HDR (PQ/HLG), BT.2020 e ACES são recusados com mensagem, não convertidos.
 - **Cortes secos apenas.** Dissolves, fusões e cortes em movimento rápido não são detectados de forma confiável. O detector é adaptativo (pico 8× a mediana dos 12 quadros anteriores e máximo local em 6 quadros) e foi testado só em material sintético.
 - **ProRes sem etiqueta de faixa** é tratado como faixa limitada.
 - **Uma LUT por arquivo.** Ainda não há correção por plano nem casamento entre planos (F5).

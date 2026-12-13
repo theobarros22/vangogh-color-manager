@@ -73,17 +73,19 @@ def main(cube, destino):
                 if len({r, g_, b}) > 1:
                     cores.append((r, g_, b))
     angulos = {}
-    for rotulo, prim in hip.items():
-        m = E.matriz_conversao({"primaries": prim, "white": "d65", "transfer": "linear"}, "linear-bt709")
+    mats = {r: E.matriz_conversao({"primaries": p, "white": "d65", "transfer": "linear"}, "linear-bt709")
+            for r, p in hip.items()}
+    # Mesmo conjunto de cores para todas as hipóteses: fora da faixa útil da saída ou com
+    # previsão negativa em qualquer hipótese, a cor sai da comparação.
+    validas = []
+    for c in cores:
+        out = lut(tuple(cod(v) for v in c))
+        if max(out) <= 0.97 and min(out) >= 0.02 and all(min(E.aplicar_matriz(m, c)) > 0 for m in mats.values()):
+            validas.append((c, [saida_lin(v) for v in out]))
+    for rotulo, m in mats.items():
         erros = []
-        for c in cores:
-            out = lut(tuple(cod(v) for v in c))
-            if max(out) > 0.97 or min(out) < 0.02:
-                continue
-            obt = [saida_lin(v) for v in out]
+        for c, obt in validas:
             prev = E.aplicar_matriz(m, c)
-            if min(prev) <= 0:
-                continue
 
             # Compara a direção em log (cromaticidade em stops), sem a curva de tom do eixo neutro.
             def dirc(v):

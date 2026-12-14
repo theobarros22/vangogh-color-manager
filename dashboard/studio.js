@@ -65,38 +65,43 @@ function landscape() {
   }
 }
 landscape();
+// ---------------------------------------------------------------------------------------
+// Estado: o modelo completo do painel (editor.js). `opened` guarda uma receita que os
+// controles não representam: ela é desenhada exatamente e os controles ficam travados.
+const Ed = window.VanGoghEditor, G = window.VanGoghGPU, S = Rc.signal;
 let input=src.getImageData(0,0,W,H).data;
 let frame=dst.createImageData(W,H);
 const synthetic={data:input,w:W,h:H};
-const keys=["ev","power","sat","intensity"];
-// Os valores exatos ficam no estado. O controle deslizante arredonda ao passo
-// de 0,01; uma receita importada precisa ser reproduzida sem esse arredondamento.
-const state={ev:0,power:1,sat:1,intensity:1};
-const params=()=>keys.map(k=>state[k]);
-const RANGES={ev:[-2,2],power:[.5,1.5],sat:[0,2],intensity:[0,1]};
+let state=Ed.emptyState();
 let lookName="Ajuste do painel";
-// Receita aberta que os controles não representam (v2 a v4, ou v1 fora das faixas): é
-// desenhada exatamente como está, os controles ficam travados e "Baixar" devolve os mesmos bytes canônicos.
 let opened=null;
+// Receita aberta (arquivo ou histórico) que os controles representam: enquanto nada for editado,
+// ela é a receita corrente, com os mesmos bytes canônicos; a primeira edição a substitui.
+let pristine=null;
+function touched(){ pristine=null; }
+const keys=["ev","power","sat","intensity"];
+const RANGES={ev:[-2,2],power:[.5,1.5],sat:[0,2],intensity:[0,1]};
+const looks=[["Neutro",0,1,1,1],["Sol de trigo",-.45,1.12,.97,1],["Bruma",.31,.8,.64,1],["Prata",-.2,1.21,0,1]];
 const NOMES_OP={contrast:"contraste",exposure:"exposição",saturation:"saturação",white_balance:"balanço de branco",
   cdl:"ASC CDL",curves:"curvas",hue_curves:"curvas de matiz",secondary:"secundárias"};
-function lockControls(rec){
-  opened=rec;
-  keys.forEach(k=>{el(k).disabled=Boolean(rec);});
-  el("viewing").hidden=!rec;
-  if(rec){
-    el("viewing").textContent="Visualização exata · "+rec.schema.replace("vangogh.recipe/","receita v")+" · "+
-      rec.operations.filter(o=>o.enabled).map(o=>NOMES_OP[o.op]||o.op).join(" → ")+
-      ". Os controles editam só contraste, exposição e saturação: escolha um visual ou Zerar para voltar a editar.";
-  }
+function currentRecipe(){ return opened||pristine||Ed.toRecipe(state,lookName); }
+// Função de pixel do que está na tela: a receita ou, com "Ver chave", a máscara da camada.
+let maskLayer=-1;
+function pixelFn(){
+  const rec=currentRecipe();
+  if(opened||maskLayer<0||maskLayer>=state.layers.length)return null;
+  const before={...rec,intensity:1,operations:rec.operations.filter(o=>o.op!=="secondary")};
+  const layer=state.layers[maskLayer], prev=state.layers.slice(0,maskLayer).filter(L=>!(L.hue_shift===0&&L.sat_gain===1&&L.luma_offset===0&&L.gains.every(g=>g===1)));
+  const withPrev=prev.length?{...before,schema:"vangogh.recipe/4",operations:[...before.operations,{op:"secondary",layers:prev,enabled:true}]}:before;
+  return c=>{const s=Rc.apply(c,withPrev).map(S.encode);const k=S.key(s,layer);const d=VanGoghCor.decode(k);return [d,d,d];};
 }
-const looks=[["Neutro",0,1,1,1],["Sol de trigo",-.45,1.12,.97,1],["Bruma",.31,.8,.64,1],["Prata",-.2,1.21,0,1]];
-function draw(){
-  const values=params();
-  const t0=performance.now();
-  const {outside,hist}=VanGoghCor.render(input,frame.data,currentRecipe());
-  dst.putImageData(frame,0,0);
-  const ms=performance.now()-t0;
+
+// --- GPU: prévia ao vivo enquanto um controle é arrastado ---------------------------------
+let gpu=null;
+try{ gpu=new G.Renderer(document.createElement("canvas")); gpu.setSource(input,W,H); }
+catch(err){ gpu=null; }
+const LUT_N=33;
+function drawStats(hist,outside,ms,mode){
   const chart=el("hist").getContext("2d");
   chart.clearRect(0,0,512,175);
   chart.globalCompositeOperation="screen";
@@ -105,22 +110,74 @@ function draw(){
     chart.fillStyle=["#f3535bba","#42d084ba","#568dffba"][k];
     bins.forEach((n,i)=>chart.fillRect(2*i,175,2,-165*Math.log1p(n)/peak));
   });
-  el("clip").textContent=(100*outside/(W*H)).toFixed(2).replace(".",",")+"% dos pixels fora da faixa antes do recorte · "+
+  el("clip").textContent=(outside===null?"Fora da faixa: calculado no resultado exato":
+    (100*outside/(W*H)).toFixed(2).replace(".",",")+"% dos pixels fora da faixa antes do recorte")+" · "+
     Math.round(ms)+" ms para "+W+" × "+H+".";
-  keys.forEach((k,i)=>el(k+"Val").textContent=opened?(k==="intensity"?Math.round(opened.intensity*100)+"%":"—"):k==="intensity"?Math.round(values[i]*100)+"%":
-    values[i].toFixed(2).replace(".",",")+(i?"":" EV"));
-  [...el("presets").children].forEach((btn,i)=>{
-    btn.setAttribute("aria-pressed",String(!opened&&values.every((v,k)=>v===looks[i][k+1])));
-  });
+  el("mode").textContent=mode;
+}
+function preview(){
+  if(!gpu){ draw(); return; }
+  const t0=performance.now();
+  const f=pixelFn(), rec=currentRecipe();
+  gpu.setLut(f?G.bake(f,LUT_N):G.bakeRecipe(rec,LUT_N),LUT_N);
+  gpu.draw();
+  dst.drawImage(gpu.canvas,0,0);
+  const px=gpu.read(), hist=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)];
+  for(let i=0;i<px.length;i+=4){hist[0][px[i]]++;hist[1][px[i+1]]++;hist[2][px[i+2]]++;}
+  drawStats(hist,null,performance.now()-t0,"Prévia GPU (LUT "+LUT_N+"³) · solte o controle para o resultado exato");
+  showValues();
+  document.body.dataset.previews=String(Number(document.body.dataset.previews||0)+1);
+}
+// Resultado exato (cor.js, mesma matemática do Python). Conta em data-rendered.
+function draw(){
+  const t0=performance.now();
+  const f=pixelFn();
+  const {outside,hist}=VanGoghCor.render(input,frame.data,currentRecipe(),f?{fn:f}:{});
+  dst.putImageData(frame,0,0);
+  drawStats(hist,outside,performance.now()-t0,f?"Chave da camada "+(maskLayer+1)+" (branco = dentro), exata":"Resultado exato");
+  showValues();
   document.body.dataset.rendered=String(Number(document.body.dataset.rendered||0)+1);
 }
-function setParams(values){
-  keys.forEach((k,i)=>{state[k]=values[i];el(k).value=values[i];});
+let pendingPreview=0, pendingExact=0;
+function schedulePreview(){ cancelAnimationFrame(pendingPreview); pendingPreview=requestAnimationFrame(preview); }
+function scheduleExact(){ cancelAnimationFrame(pendingPreview); clearTimeout(pendingExact); pendingExact=setTimeout(draw,0); }
+
+// --- Controles globais -----------------------------------------------------------------
+const fmt=v=>v.toFixed(2).replace(".",",");
+function showValues(){
+  const vals={ev:state.ev,power:state.power,sat:state.sat,intensity:state.intensity};
+  keys.forEach(k=>el(k+"Val").textContent=opened?(k==="intensity"?Math.round(opened.intensity*100)+"%":"—"):
+    k==="intensity"?Math.round(vals[k]*100)+"%":fmt(vals[k])+(k==="ev"?" EV":""));
+  el("gainRVal").textContent=opened?"—":fmt(state.gains[0]);
+  el("gainBVal").textContent=opened?"—":fmt(state.gains[2]);
+  [...el("presets").children].forEach((btn,i)=>{
+    const l=looks[i];
+    btn.setAttribute("aria-pressed",String(!opened&&isOnlyGlobal()&&state.ev===l[1]&&state.power===l[2]&&state.sat===l[3]&&state.intensity===l[4]));
+  });
+}
+function isOnlyGlobal(){ return Ed.toRecipe(state).schema===Rc.SCHEMA; }
+function syncControls(){
+  keys.forEach(k=>{el(k).value=state[k];el(k).disabled=Boolean(opened);});
+  el("gainR").value=state.gains[0]; el("gainB").value=state.gains[2];
+  el("gainR").disabled=el("gainB").disabled=Boolean(opened);
+  el("viewing").hidden=!opened;
+  if(opened){
+    el("viewing").textContent="Visualização exata · "+opened.schema.replace("vangogh.recipe/","receita v")+" · "+
+      opened.operations.filter(o=>o.enabled).map(o=>NOMES_OP[o.op]||o.op).join(" → ")+
+      ". Os controles não representam esta receita sem perda: escolha um visual ou Zerar para voltar a editar.";
+  }
+  el("editors").classList.toggle("locked",Boolean(opened));
+  for(const b of el("editors").querySelectorAll("button,input,canvas"))b.disabled=Boolean(opened);
+  el("curve").tabIndex=opened?-1:0;
+  renderLayers(); drawCurve();
+}
+function setState(st,{name=lookName,recipe=null,exact=null}={}){
+  state=st; lookName=name; opened=recipe; pristine=recipe?null:exact; maskLayer=-1; syncControls();
 }
 function choose(look){
-  lockControls(null);
-  setParams(look.slice(1));
-  lookName=look[0];
+  const st=Ed.emptyState();
+  [st.ev,st.power,st.sat,st.intensity]=look.slice(1);
+  setState(st,{name:look[0]});
   draw();
   commit("Visual "+look[0]);
   el("status").textContent="Visual selecionado · "+look[0];
@@ -128,10 +185,10 @@ function choose(look){
 looks.forEach(look=>{
   const btn=document.createElement("button"), strip=document.createElement("div");
   strip.className="strip";
+  const st=Ed.emptyState(); [st.ev,st.power,st.sat,st.intensity]=look.slice(1);
   for(const color of [[23,46,48],[57,94,121],[145,183,195],[238,194,138],[209,152,55],[135,69,50]]){
-    const swatch=document.createElement("span");
-    const [ev,power,amount]=look.slice(1), px=new Uint8ClampedArray(4);
-    VanGoghCor.render(Uint8ClampedArray.from([...color,255]),px,recipeFrom(look[0],ev,power,amount,1));
+    const swatch=document.createElement("span"), px=new Uint8ClampedArray(4);
+    VanGoghCor.render(Uint8ClampedArray.from([...color,255]),px,Ed.toRecipe(st,look[0]));
     swatch.style.background="rgb("+px[0]+","+px[1]+","+px[2]+")";
     strip.append(swatch);
   }
@@ -148,53 +205,160 @@ function split(){
   el("pos").textContent=p+"% original";
 }
 el("split").oninput=split;
-let pending;
-keys.forEach(k=>{
-  el(k).oninput=()=>{
-    state[k]=Number(el(k).value);
-    lookName="Ajuste do painel";
-    el("status").textContent="";
-    cancelAnimationFrame(pending);
-    pending=requestAnimationFrame(draw);
-  };
-  // Uma revisão por gesto concluído (soltar o controle ou cada tecla), não por quadro.
-  el(k).onchange=()=>commit("Ajuste de "+el(k).labels[0].firstChild.textContent.trim());
-});
+// Arrastar: prévia em GPU; soltar (ou cada tecla): resultado exato e uma revisão.
+function live(control,apply,label){
+  el(control).oninput=()=>{ touched(); apply(Number(el(control).value)); lookName="Ajuste do painel"; el("status").textContent=""; schedulePreview(); };
+  el(control).onchange=()=>{ scheduleExact(); commit(label); };
+}
+keys.forEach(k=>live(k,v=>{state[k]=v;},"Ajuste de "+el(k).labels[0].firstChild.textContent.trim()));
+live("gainR",v=>{state.gains[0]=v;},"Balanço (vermelho)");
+live("gainB",v=>{state.gains[2]=v;},"Balanço (azul)");
 el("reset").onclick=()=>choose(looks[0]);
-function slug(text){
-  const s=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
-  return s.slice(0,64)||"painel";
+
+// --- Editor de curvas ------------------------------------------------------------------
+const CURVE_TABS=[["master","Mestre"],["red","R"],["green","G"],["blue","B"],
+  ["hue_vs_hue","Matiz × matiz"],["hue_vs_sat","Matiz × saturação"],["hue_vs_luma","Matiz × luma"],["luma_vs_sat","Luma × saturação"]];
+let curveKey="master", selected=-1, dragging=-1;
+const isHueCurve=k=>Ed.HUE.includes(k);
+function curvePts(){ return isHueCurve(curveKey)?state.hue[curveKey]:state.curves[curveKey]; }
+function yRange(){ return isHueCurve(curveKey)?Ed.HUE_VIEW[curveKey]:[0,1]; }
+function toView([x,y]){ const [lo,hi]=yRange(); return [x,1-(y-lo)/(hi-lo)]; }
+function fromView(vx,vy){ const [lo,hi]=yRange(); return [vx,lo+(1-vy)*(hi-lo)]; }
+function curveOpts(){
+  return isHueCurve(curveKey)?{yRange:curveKey==="hue_vs_hue"||curveKey==="hue_vs_luma"?[-.5,.5]:[0,4],periodic:curveKey!=="luma_vs_sat",fixedEnds:false}
+    :{yRange:[0,1.1],periodic:false,fixedEnds:true};
 }
-function recipeFrom(name,ev,power,amount,intensity){
-  return Rc.validate({schema:Rc.SCHEMA,id:slug(name),name,revision:1,
-    domain:{input:{...Rc.DOMAIN},output:{...Rc.DOMAIN}},
-    operations:[{op:"contrast",power,pivot:.18},{op:"exposure",ev},{op:"saturation",amount}],
-    intensity,provenance:{generator:"vangogh painel"}});
-}
-function currentRecipe(){
-  if(opened)return opened;
-  const [ev,power,amount,intensity]=params();
-  return recipeFrom(lookName,ev,power,amount,intensity);
-}
-// O painel só representa contraste (pivô 0,18) -> exposição -> saturação, ativos,
-// com intensidade 1 e dentro das faixas dos controles. O resto é recusado, nunca ajustado.
-function toPanel(rec){
-  const problems=[], v={ev:0,power:1,sat:1,intensity:rec.intensity};
-  if(rec.schema!==Rc.SCHEMA)problems.push(rec.schema.replace("vangogh.recipe/","receita v")+" tem operações que os controles não têm");
-  const order=["contrast","exposure","saturation"];
-  const used=rec.operations.map(o=>o.op);
-  if(used.join()!==order.filter(o=>used.includes(o)).join())problems.push("ordem "+used.join(" → ")+" difere da ordem do painel");
-  for(const op of rec.operations){
-    if(!op.enabled){problems.push(op.op+" desligada");continue;}
-    if(op.op==="contrast"){if(op.pivot!==.18)problems.push("pivô "+op.pivot);v.power=op.power;}
-    if(op.op==="exposure")v.ev=op.ev;
-    if(op.op==="saturation")v.sat=op.amount;
-    if(!order.includes(op.op))problems.push(op.op);
+CURVE_TABS.forEach(([k,label])=>{
+  const b=document.createElement("button"); b.textContent=label; b.dataset.k=k; b.type="button";
+  b.onclick=()=>{curveKey=k;selected=-1;drawCurve();};
+  el("curveTabs").append(b);
+});
+function drawCurve(){
+  const cv=el("curve"), g=cv.getContext("2d"), N=cv.width;
+  [...el("curveTabs").children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===curveKey)));
+  g.clearRect(0,0,N,N);
+  if(isHueCurve(curveKey)){
+    // fundo: a faixa de matiz na escala da receita (vermelho 0, amarelo 0,20, verde 0,35…) ou a luma
+    for(let i=0;i<N;i++){
+      const c=curveKey==="luma_vs_sat"?[i/N,i/N,i/N]:S.colorAtHue(i/N);
+      g.fillStyle="rgba("+c.map(v=>Math.round(255*Math.min(1,Math.max(0,v)))).join(",")+",.45)";g.fillRect(i,0,1,N);
+    }
   }
-  for(const k of keys){const [lo,hi]=RANGES[k];if(v[k]<lo||v[k]>hi)problems.push(k+" = "+v[k]+" fora de ["+lo+", "+hi+"]");}
-  return {values:[v.ev,v.power,v.sat,v.intensity],problems};
+  g.strokeStyle="#373b42";g.lineWidth=1;
+  for(let i=1;i<4;i++){g.beginPath();g.moveTo(i*N/4,0);g.lineTo(i*N/4,N);g.moveTo(0,i*N/4);g.lineTo(N,i*N/4);g.stroke();}
+  const pts=curvePts(), [lo,hi]=yRange();
+  // neutro
+  g.strokeStyle="#6b717c";g.setLineDash([6,6]);g.beginPath();
+  if(isHueCurve(curveKey)){const yn=(1-(Ed.NEUTRAL_Y[curveKey]-lo)/(hi-lo))*N;g.moveTo(0,yn);g.lineTo(N,yn);}else{g.moveTo(0,N);g.lineTo(N,0);}
+  g.stroke();g.setLineDash([]);
+  const color={master:"#f6f6f7",red:"#f3535b",green:"#42d084",blue:"#568dff"}[curveKey]||"#ffe198";
+  if(pts.length){
+    const f=isHueCurve(curveKey)?(curveKey==="luma_vs_sat"?S.curve(pts).inner:S.periodic(pts)):S.curve(pts).inner;
+    g.strokeStyle=color;g.lineWidth=2.5;g.beginPath();
+    for(let i=0;i<=N;i++){const x=i/N,y=(1-(f(x)-lo)/(hi-lo))*N;i?g.lineTo(i,y):g.moveTo(i,y);}
+    g.stroke();
+  }
+  pts.forEach((p,i)=>{const [vx,vy]=toView(p);g.fillStyle=i===selected?"#ffe198":color;g.beginPath();g.arc(vx*N,vy*N,i===selected?8:6,0,7);g.fill();});
+  el("curveInfo").textContent=selected>=0&&pts[selected]?"Ponto "+(selected+1)+": x "+fmt(pts[selected][0])+" · y "+fmt(pts[selected][1]):
+    pts.length+" ponto(s) · máximo "+S.MAX_POINTS;
 }
-function openRecipe(text,fileName){
+function eventPos(e){ const r=el("curve").getBoundingClientRect(); return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]; }
+function curveChanged(final){ touched(); lookName="Ajuste do painel"; drawCurve(); if(final){scheduleExact();commit("Curva "+curveKey);}else schedulePreview(); }
+el("curve").onpointerdown=e=>{
+  if(opened)return;
+  const [vx,vy]=eventPos(e), pts=curvePts();
+  let i=Ed.nearest(pts,vx,vy,toView);
+  if(i<0){ const [x,y]=fromView(vx,vy); i=Ed.addPoint(pts,x,y,curveOpts()); if(i<0)return; }
+  selected=dragging=i; el("curve").setPointerCapture(e.pointerId); curveChanged(false);
+};
+el("curve").onpointermove=e=>{
+  if(dragging<0)return;
+  const [vx,vy]=eventPos(e), [x,y]=fromView(vx,vy);
+  Ed.movePoint(curvePts(),dragging,x,y,curveOpts()); curveChanged(false);
+};
+el("curve").onpointerup=()=>{ if(dragging<0)return; dragging=-1; curveChanged(true); };
+el("curve").ondblclick=e=>{
+  const [vx,vy]=eventPos(e), pts=curvePts(), i=Ed.nearest(pts,vx,vy,toView);
+  if(i>=0&&Ed.removePoint(pts,i,curveOpts())){selected=-1;curveChanged(true);}
+};
+// Teclado: setas movem o ponto selecionado (Shift: passo maior), Delete remove, N adiciona.
+el("curve").onkeydown=e=>{
+  if(opened)return;
+  const pts=curvePts(), step=e.shiftKey?.05:.01;
+  if(e.key==="n"||e.key==="N"){
+    let gap=0,at=.5; for(let i=0;i+1<pts.length;i++){const d=pts[i+1][0]-pts[i][0];if(d>gap){gap=d;at=(pts[i][0]+pts[i+1][0])/2;}}
+    const f=pts.length>1?(isHueCurve(curveKey)?S.periodic(pts):S.curve(pts).inner):null;
+    const y=f?f(at):(isHueCurve(curveKey)?Ed.NEUTRAL_Y[curveKey]:at);
+    const i=Ed.addPoint(pts,at,y,curveOpts()); if(i>=0){selected=i;curveChanged(true);} e.preventDefault(); return;
+  }
+  if(selected<0||!pts[selected]){ if(e.key.startsWith("Arrow")&&pts.length){selected=0;drawCurve();e.preventDefault();} return; }
+  const [x,y]=pts[selected], [lo,hi]=yRange(), dy=(hi-lo)*step;
+  const moves={ArrowUp:[0,dy],ArrowDown:[0,-dy],ArrowLeft:[-step,0],ArrowRight:[step,0]};
+  if(moves[e.key]){ Ed.movePoint(pts,selected,x+moves[e.key][0],y+moves[e.key][1],curveOpts()); curveChanged(true); e.preventDefault(); }
+  else if(e.key==="Delete"||e.key==="Backspace"){ if(Ed.removePoint(pts,selected,curveOpts())){selected=-1;curveChanged(true);} e.preventDefault(); }
+  else if(e.key==="Tab"&&!e.shiftKey&&selected<pts.length-1&&e.altKey){selected++;drawCurve();e.preventDefault();}
+};
+el("curveReset").onclick=()=>{
+  if(isHueCurve(curveKey))state.hue[curveKey]=[]; else state.curves[curveKey]=[[0,0],[1,1]];
+  selected=-1; curveChanged(true);
+};
+
+// --- Editor de secundárias -------------------------------------------------------------
+const LAYER_UI=[["hue","Matiz",0,.9999,.0025,v=>Math.round(v*360)+"°"],["hue_width","Largura",0,1,.005,v=>Math.round(v*360)+"°"],
+  ["sat_min","Saturação mín.",0,1,.01,fmt],["luma_min","Luma mín.",0,1,.01,fmt],["luma_max","Luma máx.",0,1,.01,fmt],
+  ["softness","Suavidade",.001,.5,.005,fmt],["hue_shift","Giro de matiz",-.25,.25,.0025,v=>(v>=0?"+":"")+Math.round(v*360)+"°"],
+  ["sat_gain","Saturação",0,2,.01,fmt],["luma_offset","Luma",-.25,.25,.005,v=>(v>=0?"+":"")+fmt(v)]];
+let picking=-1;
+function renderLayers(){
+  const box=el("layers"); box.textContent="";
+  state.layers.forEach((L,i)=>{
+    const card=document.createElement("fieldset"); card.className="layer";
+    const legend=document.createElement("legend"); legend.textContent="Camada "+(i+1); card.append(legend);
+    const tools=document.createElement("div"); tools.className="row";
+    const mk=(txt,fn,pressed)=>{const b=document.createElement("button");b.type="button";b.textContent=txt;b.onclick=fn;b.disabled=Boolean(opened);
+      if(pressed!==undefined)b.setAttribute("aria-pressed",String(pressed));tools.append(b);return b;};
+    mk("Conta-gotas",()=>{picking=picking===i?-1:i;renderLayers();el("status").textContent=picking>=0?"Clique na imagem para escolher o matiz da camada "+(i+1)+".":"";},picking===i).dataset.role="pick";
+    mk("Ver chave",()=>{maskLayer=maskLayer===i?-1:i;renderLayers();draw();},maskLayer===i).dataset.role="mask";
+    mk("Remover",()=>{touched();state.layers.splice(i,1);if(maskLayer>=state.layers.length)maskLayer=-1;picking=-1;renderLayers();draw();commit("Remover camada");}).dataset.role="remove";
+    card.append(tools);
+    const grid=document.createElement("div"); grid.className="grid"; card.append(grid);
+    for(const [k,label,lo,hi,step,show] of LAYER_UI){
+      const id="L"+i+"_"+k, wrap=document.createElement("div"); wrap.className="control small";
+      const lab=document.createElement("label"); lab.htmlFor=id; lab.className="row";
+      const out=document.createElement("output"); out.textContent=show(L[k]); lab.append(label,out);
+      const inp=document.createElement("input"); inp.type="range"; inp.id=id; inp.min=lo; inp.max=hi; inp.step=step; inp.value=L[k];
+      inp.disabled=Boolean(opened);
+      inp.oninput=()=>{touched();L[k]=Number(inp.value); if(k==="luma_min"&&L.luma_min>L.luma_max)L.luma_max=L.luma_min;
+        if(k==="luma_max"&&L.luma_max<L.luma_min)L.luma_min=L.luma_max; out.textContent=show(L[k]); lookName="Ajuste do painel"; schedulePreview();};
+      inp.onchange=()=>{scheduleExact();commit("Camada "+(i+1)+": "+label);};
+      wrap.append(lab,inp); grid.append(wrap);
+    }
+    box.append(card);
+  });
+  el("addLayer").disabled=Boolean(opened)||state.layers.length>=S.MAX_LAYERS;
+  el("layersInfo").textContent=state.layers.length?state.layers.length+" de "+S.MAX_LAYERS+" camadas, aplicadas em ordem":
+    "Nenhuma camada. Uma camada isola cores por matiz, saturação e luma e corrige só dentro delas.";
+}
+el("addLayer").onclick=()=>{
+  touched();
+  state.layers.push(Ed.newLayer(.08)); state.layers[state.layers.length-1].sat_gain=1;
+  picking=state.layers.length-1; renderLayers();
+  el("status").textContent="Camada "+state.layers.length+" criada: clique na imagem para escolher o matiz (conta-gotas).";
+};
+// Conta-gotas: matiz da cor no ponto clicado, depois das operações anteriores às secundárias.
+el("frame").addEventListener("click",e=>{
+  if(picking<0||opened)return;
+  const r=el("source").getBoundingClientRect(), x=Math.floor((e.clientX-r.left)/r.width*W), y=Math.floor((e.clientY-r.top)/r.height*H);
+  const o=4*(y*W+x), c=[input[o],input[o+1],input[o+2]].map(v=>VanGoghCor.decode(v/255));
+  const rec=currentRecipe(), before={...rec,intensity:1,operations:rec.operations.filter(op=>op.op!=="secondary")};
+  const s=Rc.apply(c,before).map(S.encode), L=state.layers[picking];
+  touched(); L.hue=Math.round(S.hueOf(s)*1e4)/1e4;
+  const i=picking; picking=-1; renderLayers(); draw(); commit("Camada "+(i+1)+": conta-gotas");
+  el("status").textContent="Matiz da camada "+(i+1)+" = "+Math.round(L.hue*360)+"° (pixel "+x+", "+y+").";
+});
+
+// --- Arquivos e histórico ---------------------------------------------------------------
+function openRecipe(text){
   let rec,note="";
   try{
     const doc=Rc.parseStrict(text);
@@ -204,20 +368,13 @@ function openRecipe(text,fileName){
     el("status").textContent="Receita recusada: "+(err.errors?err.errors.join("; "):err.message);
     return;
   }
-  const {values,problems}=toPanel(rec);
-  lookName=rec.name;
-  if(problems.length){
-    lockControls(rec);
-    draw();
-    commit("Receita "+rec.name);
-    el("status").textContent="Receita aberta para visualização exata · "+rec.name+" ("+problems.join("; ")+")."+note;
-    return;
-  }
-  lockControls(null);
-  setParams(values);
+  const {state:st,problems}=Ed.fromRecipe(rec);
+  // Aberta como está: a primeira revisão é a receita do arquivo (mesmo hash); editar gera a do painel.
+  setState(st,{name:rec.name,recipe:problems.length?rec:null,exact:rec});
   draw();
-  commit("Receita "+rec.name);
-  el("status").textContent="Receita aberta · "+rec.name+" (revisão "+rec.revision+" do arquivo)."+note;
+  if(history&&history.change(rec,"Receita "+rec.name))showHistory();
+  el("status").textContent=problems.length?"Receita aberta para visualização exata · "+rec.name+" ("+problems.join("; ")+")."+note:
+    "Receita aberta · "+rec.name+" (revisão "+rec.revision+" do arquivo)."+note;
 }
 el("open").onclick=()=>el("file").click();
 el("file").onchange=async()=>{
@@ -225,7 +382,7 @@ el("file").onchange=async()=>{
   el("file").value="";
   if(!f)return;
   if(f.size>65536){el("status").textContent="Receita recusada: arquivo maior que 64 KB.";return;}
-  openRecipe(await f.text(),f.name);
+  openRecipe(await f.text());
 };
 el("save").onclick=()=>{
   const recipe=currentRecipe();
@@ -236,7 +393,6 @@ el("save").onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   el("status").textContent="Download da "+recipe.schema.replace("vangogh.recipe/","receita v")+" solicitado.";
 };
-// Histórico: mesma regra de vangogh.pilha.Historico. Desfazer restaura os valores exatos.
 let history=null;
 function showHistory(){
   el("undo").disabled=!history.canUndo;
@@ -249,10 +405,8 @@ function commit(label){
   if(history.change(currentRecipe(),label))showHistory();
 }
 function restore(entry,verb){
-  const {values,problems}=toPanel(entry.recipe);
-  if(problems.length)lockControls(entry.recipe);
-  else{lockControls(null);setParams(values);}
-  lookName=entry.recipe.name;
+  const {state:st,problems}=Ed.fromRecipe(entry.recipe);
+  setState(st,{name:entry.recipe.name,recipe:problems.length?entry.recipe:null,exact:entry.recipe});
   draw();
   showHistory();
   el("status").textContent=verb+" · "+(entry.label||"estado inicial");
@@ -273,6 +427,7 @@ function useImage(data,w,h,label){
   src.putImageData(new ImageData(new Uint8ClampedArray(data),w,h),0,0);
   input=data;
   frame=dst.createImageData(w,h);
+  if(gpu)gpu.setSource(input,w,h);
   el("dims").textContent=label+" · "+w+" × "+h;
   draw();
 }
@@ -302,6 +457,7 @@ el("synthetic").onclick=()=>{
   el("source").setAttribute("aria-label","Sol baixo entre colinas, ciprestes e um campo florido");
   el("status").textContent="Cena sintética restaurada.";
 };
+el("gpuInfo").textContent=gpu?"Prévia ao vivo em GPU (WebGL2, LUT "+LUT_N+"³); ao soltar, o resultado exato.":"Sem WebGL2: toda prévia é exata (mais lenta).";
 choose(looks[1]);
 history=new VanGoghHistorico.History(currentRecipe(),"Visual Sol de trigo");
 showHistory();

@@ -81,31 +81,105 @@ function png(file) {
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.locator("body").focus();
   const order = [];
-  for (let i = 0; i < 25; i++) { await page.keyboard.press("Tab"); order.push(await page.evaluate(() => document.activeElement.id || document.activeElement.tagName)); }
-  const precisa = ["undo", "redo", "openImg", "open", "save", "synthetic", "split", "ev", "power", "sat", "intensity", "reset"];
+  for (let i = 0; i < 70; i++) { await page.keyboard.press("Tab"); order.push(await page.evaluate(() => document.activeElement.id || document.activeElement.tagName)); }
+  const precisa = ["undo", "redo", "openImg", "open", "save", "synthetic", "split", "gainR", "gainB", "ev", "power", "sat",
+                   "intensity", "reset", "curve", "curveReset", "addLayer"];
   // Botões desabilitados (ex.: Refazer sem ramo) ficam fora da tabulação, como devem.
   const ativos = [];
   for (const id of precisa) if (!(await page.locator("#" + id).isDisabled())) ativos.push(id);
-  check("todos_os_controles_ativos_por_tab", ativos.every(id => order.includes(id)), { ativos, ordem: order.slice(0, 16) });
+  check("todos_os_controles_ativos_por_tab", ativos.every(id => order.includes(id)), { ativos, ordem: order.slice(0, 40) });
 
-  // Receita v4 (curvas + secundárias): visualização exata, controles travados, download sem perda.
+  const R = require(path.join(ROOT, "dashboard/receita.js"));
+  const C = require(path.join(ROOT, "dashboard/cor.js"));
+  const src8 = new Uint8ClampedArray(vec.entradas.length * 4);
+  vec.entradas.forEach((c, i) => src8.set([...c, 255], 4 * i));
+  // Pixels esperados de uma receita, calculados no Node pelo mesmo núcleo (paridade já provada com o Python).
+  const esperado = rec => { const d = new Uint8ClampedArray(src8.length); C.render(src8, d, R.validate(rec)); return d; };
+  const comparaCom = (data, d) => { let n = 0, max = 0; for (let i = 0; i < d.length; i++) if (i % 4 !== 3) {
+    const e = Math.abs(data[i] - d[i]); if (e) n++; max = Math.max(max, e); } return { canais_diferentes: n, max_codigos: max }; };
+  const receitaAtual = () => page.evaluate(() => JSON.parse(VanGoghReceita.serialize(currentRecipe())));
+
+  // Receita v4 (curvas + secundárias): os controles a representam, então ela abre editável.
   const v4 = path.join(ROOT, "examples/v4-secundaria.json");
   n = await rendered();
   await page.setInputFiles("#file", v4); await waitRender(n);
   const p4 = compare(await pixels(), "v4-secundaria");
   check("receita_v4_igual_ao_python", p4.canais_diferentes === 0, { ...p4, status: await text("status") });
-  check("receita_v4_trava_controles", (await page.locator("#ev").isDisabled()) && !(await page.locator("#viewing").isHidden()),
-        await text("viewing"));
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#save")]);
-  const baixada = fs.readFileSync(await dl.path(), "utf8");
-  const R = require(path.join(ROOT, "dashboard/receita.js"));
-  check("download_v4_mesmo_hash", R.hash(R.parse(baixada)) === R.hash(R.parse(fs.readFileSync(v4, "utf8"))));
+  check("receita_v4_editavel", !(await page.locator("#ev").isDisabled()) && (await page.locator("#layers fieldset").count()) === 2,
+        await text("status"));
+  let [dl] = await Promise.all([page.waitForEvent("download"), page.click("#save")]);
+  check("download_v4_mesmo_hash_sem_edicao", R.hash(R.parse(fs.readFileSync(await dl.path(), "utf8"))) === R.hash(R.parse(fs.readFileSync(v4, "utf8"))));
+
+  // Editor de curvas pelo teclado: Mestre, ponto do meio sobe; o resultado exato bate com o núcleo.
+  await page.click("#curveTabs button[data-k=master]");
+  await page.focus("#curve");
+  n = await rendered();
+  await page.keyboard.press("ArrowRight"); // seleciona o primeiro ponto
+  await page.keyboard.press("n"); await waitRender(n);
+  n = await rendered();
+  await page.keyboard.press("Shift+ArrowUp"); await waitRender(n);
+  const r1 = await receitaAtual();
+  const pc = comparaCom(await pixels(), esperado(r1));
+  check("curva_editada_pelo_teclado_exata", r1.schema === "vangogh.recipe/4" && r1.operations.find(o => o.op === "curves").master.length === 6
+        && pc.canais_diferentes === 0, { ...pc, master: r1.operations.find(o => o.op === "curves").master });
+
+  // Prévia em GPU ao arrastar: aproximação medida contra o exato; ao soltar, o exato volta.
+  const gpuOk = await page.evaluate(() => Boolean(gpu));
+  check("webgl2_disponivel", gpuOk, await text("gpuInfo"));
+  if (gpuOk) {
+    const prev0 = await page.evaluate(() => Number(document.body.dataset.previews || 0));
+    await page.evaluate(() => { const e = document.getElementById("sat"); e.value = "1.3"; e.dispatchEvent(new Event("input")); });
+    await page.waitForFunction(n0 => Number(document.body.dataset.previews || 0) > n0, prev0);
+    const rp = await receitaAtual(), pg = comparaCom(await pixels(), esperado(rp));
+    // A mesma LUT interpolada no Node (gpu.js sample): a GPU deve dar o mesmo, a menos de 1 código.
+    const G = require(path.join(ROOT, "dashboard/gpu.js")), lut = G.bakeRecipe(R.validate(rp), 33), sim = new Uint8ClampedArray(src8.length);
+    vec.entradas.forEach((c, i) => G.sample(lut, 33, c.map(v => v / 255)).forEach((v, k) => { sim[4 * i + k] = Math.floor(255 * v + 0.5); }));
+    const pgs = comparaCom(await pixels(), sim), simx = comparaCom(sim, esperado(rp));
+    check("previa_gpu_igual_a_lut_simulada", pgs.max_codigos <= 1, { gpu_vs_lut: pgs, lut_vs_exato: simx, gpu_vs_exato: pg, modo: await text("mode") });
+    n = await rendered();
+    await page.evaluate(() => document.getElementById("sat").dispatchEvent(new Event("change")));
+    await waitRender(n);
+    const pe = comparaCom(await pixels(), esperado(await receitaAtual()));
+    check("ao_soltar_volta_ao_exato", pe.canais_diferentes === 0 && (await text("mode")) === "Resultado exato", pe);
+  }
+
+  // Secundárias: ver a chave da camada 1 (máscara) e voltar.
+  n = await rendered();
+  await page.click('#layers fieldset >> nth=0 >> button[data-role=mask]'); await waitRender(n);
+  const masc = await pixels();
+  let cinza = true; for (let i = 0; i < masc.length; i += 4) if (masc[i] !== masc[i + 1] || masc[i] !== masc[i + 2]) cinza = false;
+  check("ver_chave_mostra_mascara_cinza", cinza && (await text("mode")).startsWith("Chave da camada 1"), await text("mode"));
+  n = await rendered();
+  await page.click('#layers fieldset >> nth=0 >> button[data-role=mask]'); await waitRender(n);
+
+  // Conta-gotas: nova camada, clique num pixel azul da imagem de teste -> matiz desse pixel.
+  await page.click("#addLayer");
+  const alvo = vec.entradas.findIndex(c => c[2] > 180 && c[0] < 60 && c[1] < 120);
+  await page.locator("#source").scrollIntoViewIfNeeded();
+  const box = await page.locator("#source").boundingBox();
+  n = await rendered();
+  await page.mouse.click(box.x + ((alvo % IW) + 0.5) / IW * box.width, box.y + (Math.floor(alvo / IW) + 0.5) / IH * box.height);
+  await waitRender(n);
+  const r2 = await receitaAtual(), st = await page.evaluate(() => state.layers[2].hue);
+  const antes = { ...r2, operations: r2.operations.filter(o => o.op !== "secondary") };
+  const s0 = R.apply(vec.entradas[alvo].map(v => C.decode(v / 255)), R.validate(antes)).map(R.signal.encode);
+  check("conta_gotas_pega_o_matiz", Math.abs(st - R.signal.hueOf(s0)) < 1e-3 && st > 0.55 && st < 0.8, { matiz: st, pixel: vec.entradas[alvo] });
+
+  // Receita com CDL: os controles não a representam -> visualização exata, controles travados.
+  const cdl = path.join(ROOT, "examples/v2-balanco-cdl.json");
+  n = await rendered();
+  await page.setInputFiles("#file", cdl); await waitRender(n);
+  const pcdl = compare(await pixels(), "v2-balanco-cdl");
+  check("receita_cdl_visualizacao_exata", pcdl.canais_diferentes === 0 && (await page.locator("#ev").isDisabled())
+        && !(await page.locator("#viewing").isHidden()) && (await page.locator("#addLayer").isDisabled()), { ...pcdl, viewing: await text("viewing") });
+  [dl] = await Promise.all([page.waitForEvent("download"), page.click("#save")]);
+  check("download_cdl_mesmo_hash", R.hash(R.parse(fs.readFileSync(await dl.path(), "utf8"))) === R.hash(R.parse(fs.readFileSync(cdl, "utf8"))));
   n = await rendered();
   await page.keyboard.press("Control+z"); await waitRender(n);
-  check("desfazer_sai_da_visualizacao", !(await page.locator("#ev").isDisabled()) && (await text("intensityVal")) === "50%");
+  check("desfazer_sai_da_visualizacao", !(await page.locator("#ev").isDisabled()) && (await page.locator("#layers fieldset").count()) === 3);
   n = await rendered();
   await page.keyboard.press("Control+y"); await waitRender(n);
-  check("refazer_volta_a_v4", await page.locator("#ev").isDisabled());
+  check("refazer_volta_a_cdl", await page.locator("#ev").isDisabled());
   n = await rendered();
   await page.click("#reset"); await waitRender(n);
   check("zerar_destrava", !(await page.locator("#ev").isDisabled()) && await page.locator("#viewing").isHidden());

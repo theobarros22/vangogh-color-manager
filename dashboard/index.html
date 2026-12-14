@@ -37,6 +37,19 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
 .strip{height:24px;display:flex;margin-bottom:8px;border-radius:3px;overflow:hidden}
 .strip span{flex:1}
 #status{font-size:13px;color:var(--accent);margin-top:10px}
+#editors .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:12px}
+.card{background:#1f2228;border:1px solid var(--edge);border-radius:11px;padding:16px}
+#curveTabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#curveTabs button{padding:5px 9px;font-size:13px}
+#curve{background:#15171c;border-radius:6px;touch-action:none;cursor:crosshair;aspect-ratio:1}
+.layer{border:1px solid var(--edge);border-radius:9px;margin:12px 0 0;padding:8px 12px 12px}
+.layer legend{padding:0 6px;color:var(--accent);font-weight:600}
+.layer .row{justify-content:flex-start;gap:6px}.layer button{padding:4px 9px;font-size:13px}
+.layer .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.control.small{margin-top:8px}.control.small label{font-size:13px}
+.locked{opacity:.55}
+#mode{font-size:12px;color:var(--muted);margin-top:4px}
+@media(max-width:1100px){#editors .cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:840px){main{grid-template-columns:minmax(0,1fr);gap:24px}header,main{padding:16px}aside{padding:16px}}
 </style>
 <header>
@@ -46,7 +59,7 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
 <main>
  <section aria-labelledby="scene">
   <div class="row"><h1 id="scene">Fim de tarde em Arles</h1><span class="row"><span class="muted" id="dims">Cena sintética · 960 × 540</span><button id="synthetic">Cena sintética</button></span></div>
-  <figure>
+  <figure id="frame">
    <canvas id="source" width="960" height="540" role="img" aria-label="Sol baixo entre colinas, ciprestes e um campo florido"></canvas>
    <canvas id="result" width="960" height="540" aria-hidden="true"></canvas>
    <div id="bar"></div><span class="tag" id="before">Original</span><span class="tag" id="after">Com ajustes</span>
@@ -54,12 +67,33 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
   <label class="row" for="split">Divisão da prévia <output id="pos"></output></label>
   <input id="split" type="range" value="44" aria-label="Divisão da prévia, porcentagem original">
   <div class="group">
-   <div class="row"><h2>Visuais de partida</h2><span class="muted">A seleção substitui os três ajustes</span></div>
+   <div class="row"><h2>Visuais de partida</h2><span class="muted">A seleção substitui todos os ajustes</span></div>
    <div id="presets"></div>
+  </div>
+  <div class="group" id="editors">
+   <div class="row"><h2>Edição</h2><span class="muted" id="gpuInfo"></span></div>
+   <div class="cols">
+    <div class="card">
+     <div class="row"><h2>Curvas</h2><button id="curveReset" type="button">Zerar curva</button></div>
+     <div id="curveTabs" role="group" aria-label="Curva em edição"></div>
+     <canvas id="curve" width="512" height="512" tabindex="0" role="img" aria-label="Editor de curva: clique adiciona ponto, arraste move, duplo clique remove; com o foco, setas movem, N adiciona, Delete remove"></canvas>
+     <p class="muted" id="curveInfo"></p>
+     <p class="muted">Curvas no sinal BT.1886 (receita v3). Clique adiciona, arraste move, duplo clique remove. Teclado: setas, Shift+setas, N e Delete.</p>
+    </div>
+    <div class="card">
+     <div class="row"><h2>Secundárias</h2><button id="addLayer" type="button">Adicionar camada</button></div>
+     <p class="muted" id="layersInfo"></p>
+     <div id="layers"></div>
+    </div>
+   </div>
   </div>
  </section>
  <aside aria-label="Controles do tratamento">
   <div class="row"><h2>Ajustes globais</h2><button id="reset">Zerar</button></div>
+  <div class="control"><label for="gainR" class="row">Balanço: vermelho <output id="gainRVal"></output></label>
+   <input id="gainR" type="range" min="0.5" max="2" step="0.01"></div>
+  <div class="control"><label for="gainB" class="row">Balanço: azul <output id="gainBVal"></output></label>
+   <input id="gainB" type="range" min="0.5" max="2" step="0.01"></div>
   <div class="control"><label for="ev" class="row">Exposição <output id="evVal"></output></label>
    <input id="ev" type="range" min="-2" max="2" step="0.01"></div>
   <div class="control"><label for="power" class="row">Contraste <output id="powerVal"></output></label>
@@ -74,13 +108,16 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
    <h2>Histograma RGB</h2>
    <canvas id="hist" width="512" height="175" role="img" aria-label="Distribuição RGB da imagem ajustada"></canvas>
    <p class="muted" id="clip"></p>
+   <p id="mode" aria-live="polite"></p>
   </div>
-  <p class="group muted">A prévia usa RGB linear e volta a sRGB para exibição. A receita contém os ajustes, sem a imagem. Receitas v2 a v4 (balanço, CDL, curvas, secundárias) abrem em visualização exata; arquivos vangogh.preview/0 são migrados ao abrir.</p>
+  <p class="group muted">A prévia usa RGB linear e volta a sRGB para exibição. A receita contém os ajustes, sem a imagem, e usa o menor esquema que os representa (v1 a v4). Receitas que os controles não representam (CDL, outra ordem) abrem em visualização exata; arquivos vangogh.preview/0 são migrados ao abrir.</p>
   <p role="status" id="status"></p>
  </aside>
 </main>
 <script src="receita.js"></script>
 <script src="cor.js"></script>
 <script src="historico.js"></script>
+<script src="editor.js"></script>
+<script src="gpu.js"></script>
 <script src="studio.js"></script>
 </html>

@@ -31,7 +31,8 @@
   }
 
   function render(src, dst, recipe, opts = {}) {
-    const p = opts.generic ? null : plan(recipe);
+    // opts.fn: função cor linear -> cor linear no lugar da receita (ex.: máscara da chave).
+    const p = opts.generic || opts.fn ? null : plan(recipe);
     const hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
     let outside = 0;
     const out = [0, 0, 0];
@@ -47,7 +48,7 @@
         else if (p.k !== 1) { x0 = a0 + p.k * (x0 - a0); x1 = a1 + p.k * (x1 - a1); x2 = a2 + p.k * (x2 - a2); }
         out[0] = x0; out[1] = x1; out[2] = x2;
       } else {
-        const x = R.apply([a0, a1, a2], recipe);
+        const x = opts.fn ? opts.fn([a0, a1, a2]) : R.apply([a0, a1, a2], recipe);
         out[0] = x[0]; out[1] = x[1]; out[2] = x[2];
       }
       let fora = false;

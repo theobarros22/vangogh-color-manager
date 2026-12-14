@@ -82,7 +82,7 @@ function touched(){ pristine=null; }
 const keys=["ev","power","sat","intensity"];
 const RANGES={ev:[-2,2],power:[.5,1.5],sat:[0,2],intensity:[0,1]};
 const looks=[["Neutro",0,1,1,1],["Sol de trigo",-.45,1.12,.97,1],["Bruma",.31,.8,.64,1],["Prata",-.2,1.21,0,1]];
-const NOMES_OP={contrast:"contraste",exposure:"exposição",saturation:"saturação",white_balance:"balanço de branco",
+const NOMES_OP={chromatic_adaptation:"adaptação cromática",contrast:"contraste",exposure:"exposição",saturation:"saturação",white_balance:"balanço de branco",
   cdl:"ASC CDL",curves:"curvas",hue_curves:"curvas de matiz",secondary:"secundárias"};
 function currentRecipe(){ return opened||pristine||Ed.toRecipe(state,lookName); }
 // Função de pixel do que está na tela: a receita ou, com "Ver chave", a máscara da camada.
@@ -148,6 +148,10 @@ function showValues(){
   const vals={ev:state.ev,power:state.power,sat:state.sat,intensity:state.intensity};
   keys.forEach(k=>el(k+"Val").textContent=opened?(k==="intensity"?Math.round(opened.intensity*100)+"%":"—"):
     k==="intensity"?Math.round(vals[k]*100)+"%":fmt(vals[k])+(k==="ev"?" EV":""));
+  const [tk,tt]=Ed.temperatureOf(state);
+  el("tempVal").textContent=opened?"—":Math.round(tk)+" K"+(state.white?"":" (neutro)");
+  const tr=Math.round(tt*10)/10||0;
+  el("tintVal").textContent=opened?"—":(tr>0?"+":"")+tr.toFixed(1).replace(".",",");
   el("gainRVal").textContent=opened?"—":fmt(state.gains[0]);
   el("gainBVal").textContent=opened?"—":fmt(state.gains[2]);
   [...el("presets").children].forEach((btn,i)=>{
@@ -158,6 +162,9 @@ function showValues(){
 function isOnlyGlobal(){ return Ed.toRecipe(state).schema===Rc.SCHEMA; }
 function syncControls(){
   keys.forEach(k=>{el(k).value=state[k];el(k).disabled=Boolean(opened);});
+  const [tk,tt]=Ed.temperatureOf(state);
+  el("temp").value=miredPos(tk); el("tint").value=tt;
+  el("temp").disabled=el("tint").disabled=el("whitePick").disabled=Boolean(opened);
   el("gainR").value=state.gains[0]; el("gainB").value=state.gains[2];
   el("gainR").disabled=el("gainB").disabled=Boolean(opened);
   el("viewing").hidden=!opened;
@@ -211,6 +218,20 @@ function live(control,apply,label){
   el(control).onchange=()=>{ scheduleExact(); commit(label); };
 }
 keys.forEach(k=>live(k,v=>{state[k]=v;},"Ajuste de "+el(k).labels[0].firstChild.textContent.trim()));
+// Temperatura e tint: a receita guarda o branco xy; os dois controles só o descrevem.
+// O controle anda em mired (10⁶/K), como a percepção: 2.000 K à esquerda, 15.000 K à direita.
+const MIRED=[1e6/Ed.RANGES.temperature[0],1e6/Ed.RANGES.temperature[1]];
+const posKelvin=p=>1e6/(MIRED[0]+(MIRED[1]-MIRED[0])*p/1000);
+const miredPos=k=>Math.round((1e6/k-MIRED[0])/(MIRED[1]-MIRED[0])*1000);
+const setTemp=()=>Ed.setTemperature(state,posKelvin(Number(el("temp").value)),Number(el("tint").value));
+live("temp",setTemp,"Temperatura da cena");
+live("tint",setTemp,"Tint");
+let pickingWhite=false;
+el("whitePick").onclick=()=>{
+  pickingWhite=!pickingWhite; picking=-1; renderLayers();
+  el("whitePick").setAttribute("aria-pressed",String(pickingWhite));
+  el("status").textContent=pickingWhite?"Clique numa superfície que deveria ser branca ou cinza.":"";
+};
 live("gainR",v=>{state.gains[0]=v;},"Balanço (vermelho)");
 live("gainB",v=>{state.gains[2]=v;},"Balanço (azul)");
 el("reset").onclick=()=>choose(looks[0]);
@@ -346,9 +367,24 @@ el("addLayer").onclick=()=>{
   el("status").textContent="Camada "+state.layers.length+" criada: clique na imagem para escolher o matiz (conta-gotas).";
 };
 // Conta-gotas: matiz da cor no ponto clicado, depois das operações anteriores às secundárias.
+// Conta-gotas de branco: média 5×5 do original (antes de qualquer ajuste), em luz linear.
+function pickWhite(x,y){
+  const sum=[0,0,0]; let n=0;
+  for(let j=Math.max(0,y-2);j<=Math.min(H-1,y+2);j++)for(let i=Math.max(0,x-2);i<=Math.min(W-1,x+2);i++){
+    const o=4*(j*W+i); for(let k=0;k<3;k++)sum[k]+=VanGoghCor.decode(input[o+k]/255); n++;
+  }
+  pickingWhite=false; el("whitePick").setAttribute("aria-pressed","false");
+  if(!Ed.setWhiteFromPixel(state,sum.map(v=>v/n))){
+    el("status").textContent="Essa cor está longe demais de um branco ou cinza para servir de referência."; return;
+  }
+  touched(); lookName="Ajuste do painel"; syncControls(); draw(); commit("Conta-gotas de branco");
+  const [tk,tt]=Ed.temperatureOf(state);
+  el("status").textContent="Branco da cena = "+Math.round(tk)+" K, tint "+tt.toFixed(1).replace(".",",")+" (pixel "+x+", "+y+").";
+}
 el("frame").addEventListener("click",e=>{
-  if(picking<0||opened)return;
+  if((picking<0&&!pickingWhite)||opened)return;
   const r=el("source").getBoundingClientRect(), x=Math.floor((e.clientX-r.left)/r.width*W), y=Math.floor((e.clientY-r.top)/r.height*H);
+  if(pickingWhite){ pickWhite(x,y); return; }
   const o=4*(y*W+x), c=[input[o],input[o+1],input[o+2]].map(v=>VanGoghCor.decode(v/255));
   const rec=currentRecipe(), before={...rec,intensity:1,operations:rec.operations.filter(op=>op.op!=="secondary")};
   const s=Rc.apply(c,before).map(S.encode), L=state.layers[picking];

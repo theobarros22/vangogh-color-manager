@@ -90,6 +90,13 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
  </section>
  <aside aria-label="Controles do tratamento">
   <div class="row"><h2>Ajustes globais</h2><button id="reset">Zerar</button></div>
+  <div class="control"><label for="temp" class="row">Temperatura da cena <output id="tempVal"></output></label>
+   <input id="temp" type="range" min="0" max="1000" step="1"
+    aria-describedby="tempHint"></div>
+  <div class="control"><label for="tint" class="row">Tint <output id="tintVal"></output></label>
+   <input id="tint" type="range" min="-30" max="30" step="0.5"></div>
+  <div class="row"><p class="muted" id="tempHint">Diga a luz da cena; a adaptação de Bradford a leva ao D65. Tint positivo puxa para o magenta.</p>
+   <button id="whitePick" type="button" aria-pressed="false">Conta-gotas de branco</button></div>
   <div class="control"><label for="gainR" class="row">Balanço: vermelho <output id="gainRVal"></output></label>
    <input id="gainR" type="range" min="0.5" max="2" step="0.01"></div>
   <div class="control"><label for="gainB" class="row">Balanço: azul <output id="gainBVal"></output></label>

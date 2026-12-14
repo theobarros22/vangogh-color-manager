@@ -82,7 +82,7 @@ function png(file) {
   await page.locator("body").focus();
   const order = [];
   for (let i = 0; i < 70; i++) { await page.keyboard.press("Tab"); order.push(await page.evaluate(() => document.activeElement.id || document.activeElement.tagName)); }
-  const precisa = ["undo", "redo", "openImg", "open", "save", "synthetic", "split", "gainR", "gainB", "ev", "power", "sat",
+  const precisa = ["undo", "redo", "openImg", "open", "save", "synthetic", "split", "temp", "tint", "whitePick", "gainR", "gainB", "ev", "power", "sat",
                    "intensity", "reset", "curve", "curveReset", "addLayer"];
   // Botões desabilitados (ex.: Refazer sem ramo) ficam fora da tabulação, como devem.
   const ativos = [];
@@ -183,6 +183,48 @@ function png(file) {
   n = await rendered();
   await page.click("#reset"); await waitRender(n);
   check("zerar_destrava", !(await page.locator("#ev").isDisabled()) && await page.locator("#viewing").isHidden());
+
+  // Receita v5 (adaptação cromática): abre editável, com os mesmos pixels do Python.
+  const v5 = path.join(ROOT, "examples/v5-adaptacao.json");
+  n = await rendered();
+  await page.setInputFiles("#file", v5); await waitRender(n);
+  const p5 = compare(await pixels(), "v5-adaptacao");
+  check("receita_v5_igual_ao_python", p5.canais_diferentes === 0 && !(await page.locator("#temp").isDisabled())
+        && (await text("tempVal")).startsWith("3200"), { ...p5, temp: await text("tempVal"), tint: await text("tintVal") });
+  [dl] = await Promise.all([page.waitForEvent("download"), page.click("#save")]);
+  check("download_v5_mesmo_hash_sem_edicao", R.hash(R.parse(fs.readFileSync(await dl.path(), "utf8"))) === R.hash(R.parse(fs.readFileSync(v5, "utf8"))));
+
+  // Temperatura pelo teclado a partir do zero: receita v5 e resultado exato.
+  n = await rendered(); await page.click("#reset"); await waitRender(n);
+  await page.focus("#temp");
+  for (let i = 0; i < 19; i++) await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(500);
+  n = await rendered();
+  await page.keyboard.press("ArrowLeft"); await waitRender(n);
+  const rt = await receitaAtual();
+  const pt = comparaCom(await pixels(), esperado(rt));
+  check("temperatura_pelo_teclado_exata", rt.schema === "vangogh.recipe/5" && rt.operations[0].op === "chromatic_adaptation"
+        && pt.canais_diferentes === 0, { ...pt, temp: await text("tempVal"), branco: rt.operations[0].source_white });
+
+  // Conta-gotas de branco: o branco escolhido neutraliza a média 5×5 em volta do clique.
+  n = await rendered(); await page.click("#reset"); await waitRender(n);
+  const A = R.adaptation;
+  const media = idx => { const x = idx % IW, y = Math.floor(idx / IW), soma = [0, 0, 0]; let k = 0;
+    for (let j = Math.max(0, y - 2); j <= Math.min(IH - 1, y + 2); j++) for (let i = Math.max(0, x - 2); i <= Math.min(IW - 1, x + 2); i++) {
+      const c = vec.entradas[j * IW + i]; if (!c) continue; c.forEach((v, q) => { soma[q] += C.decode(v / 255); }); k++; }
+    return soma.map(v => v / k); };
+  const quente = vec.entradas.findIndex((c, idx) => { if (idx < 256) return false; const w = A.whiteOf(media(idx));
+    return w[0] > 0.33 && w[0] < 0.45 && w[1] > 0.33 && w[1] < 0.42; });
+  await page.click("#whitePick");
+  await page.locator("#source").scrollIntoViewIfNeeded();
+  const boxW = await page.locator("#source").boundingBox();
+  n = await rendered();
+  await page.mouse.click(boxW.x + ((quente % IW) + 0.5) / IW * boxW.width, boxW.y + (Math.floor(quente / IW) + 0.5) / IH * boxW.height);
+  await waitRender(n);
+  const rw = await receitaAtual();
+  const neutro = R.apply(media(quente), R.validate(rw));
+  check("conta_gotas_de_branco_neutraliza", quente >= 0 && rw.schema === "vangogh.recipe/5" && Math.max(...neutro) - Math.min(...neutro) < 1e-9,
+        { pixel: quente, branco: rw.operations[0] && rw.operations[0].source_white, saida: neutro, status: await text("status") });
 
   check("sem_requisicoes_de_rede", requests.every(u => u.startsWith("file://")), requests.filter(u => !u.startsWith("file://")));
   check("sem_erros_no_console", errors.length === 0, errors);

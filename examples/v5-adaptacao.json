@@ -1,0 +1,18 @@
+{
+  "domain": {
+    "input": {"model": "rgb", "primaries": "bt709", "transfer": "linear", "white": "d65"},
+    "output": {"model": "rgb", "primaries": "bt709", "transfer": "linear", "white": "d65"}
+  },
+  "id": "exemplo-v5",
+  "intensity": 1.0,
+  "name": "Exemplo v5: cena de tungstênio levada ao D65, contraste leve",
+  "operations": [
+    {"enabled": true, "method": "bradford", "op": "chromatic_adaptation", "source_white": [0.423919, 0.406238]},
+    {"enabled": true, "op": "contrast", "pivot": 0.18, "power": 1.08},
+    {"enabled": true, "ev": 0.15, "op": "exposure"},
+    {"amount": 0.95, "enabled": true, "op": "saturation"}
+  ],
+  "provenance": {"generator": "vangogh exemplo"},
+  "revision": 1,
+  "schema": "vangogh.recipe/5"
+}

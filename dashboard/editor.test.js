@@ -26,12 +26,18 @@ test("menor esquema que representa o estado", () => {
   st.gains = [1.1, 1, 0.9]; assert.equal(E.toRecipe(st).schema, "vangogh.recipe/2");
   st.curves.red = [[0, 0], [0.5, 0.55], [1, 1]]; assert.equal(E.toRecipe(st).schema, "vangogh.recipe/3");
   st.layers.push(E.newLayer(0.7)); assert.equal(E.toRecipe(st).schema, "vangogh.recipe/4");
-  const ops = E.toRecipe(st).operations.map(o => o.op);
+  let ops = E.toRecipe(st).operations.map(o => o.op);
   assert.deepEqual(ops, ["white_balance", "contrast", "exposure", "saturation", "curves", "secondary"]);
+  E.setTemperature(st, 3200, 0); assert.equal(E.toRecipe(st).schema, "vangogh.recipe/5");
+  ops = E.toRecipe(st).operations.map(o => o.op);
+  assert.equal(ops[0], "chromatic_adaptation");
+  E.setTemperature(st, 6504, 0); assert.equal(st.white, null);
+  const apenas = E.emptyState(); E.setTemperature(apenas, 5000, 4);
+  assert.equal(E.toRecipe(apenas).schema, "vangogh.recipe/5");
 });
 
 test("exemplos v3 e v4 abrem editáveis e voltam com o mesmo efeito", () => {
-  for (const f of ["v3-curvas", "v4-secundaria"]) {
+  for (const f of ["v3-curvas", "v4-secundaria", "v5-adaptacao"]) {
     const rec = R.parse(read(`examples/${f}.json`));
     const { state, problems } = E.fromRecipe(rec);
     assert.deepEqual(problems, [], f);
@@ -77,4 +83,17 @@ test("prévia: LUT 33³ da receita perto do exato nas cores dos vetores", () => 
   const id = G.bake(c => c, 17);
   for (const s of [[0.1, 0.5, 0.9], [0.33, 0.66, 0.01]]) G.sample(id, 17, s).forEach((v, k) => assert.ok(Math.abs(v - s[k]) < 3e-3));
   void C;
+});
+
+test("temperatura e tint: ida e volta e conta-gotas de branco", () => {
+  const st = E.emptyState();
+  E.setTemperature(st, 3200, 6);
+  const [t, tint] = E.temperatureOf(st);
+  assert.ok(Math.abs(t - 3200) < 1e-6 && Math.abs(tint - 6) < 1e-6, `${t} ${tint}`);
+  assert.deepEqual(E.temperatureOf(E.emptyState()), [6504, 0]);
+  const cinzaQuente = [0.5, 0.38, 0.22];
+  assert.ok(E.setWhiteFromPixel(st, cinzaQuente));
+  const out = R.apply(cinzaQuente, E.toRecipe(st));
+  assert.ok(Math.max(...out) - Math.min(...out) < 1e-12, String(out));
+  assert.equal(E.setWhiteFromPixel(st, [0.0, 0.0, 0.9]), false);  // azul puro não é branco
 });

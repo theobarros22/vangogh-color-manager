@@ -115,6 +115,54 @@ function drawStats(hist,outside,ms,mode){
     Math.round(ms)+" ms para "+W+" × "+H+".";
   el("mode").textContent=mode;
 }
+// --- Scopes (scopes.js): leem o que está na tela ------------------------------------------
+const Sc=window.VanGoghScopes;
+let scopeMode="luma";
+const WAVE=[512,256], VEC=256, PARADE_COLS=168, PARADE_GAP=4;
+function graticuleWave(g){
+  g.strokeStyle="rgba(255,255,255,.16)"; g.fillStyle="rgba(255,255,255,.45)"; g.font="10px system-ui"; g.lineWidth=1;
+  for(const p of [0,25,50,75,100]){ const y=Math.round((255-p*2.55))+.5; g.beginPath(); g.moveTo(0,y); g.lineTo(WAVE[0],y); g.stroke(); g.fillText(p+"%",3,Math.min(250,Math.max(10,y-2))); }
+}
+function graticuleVector(g){
+  const t=Sc.targets(VEC), c=VEC/2;
+  g.strokeStyle="rgba(255,255,255,.16)"; g.lineWidth=1;
+  g.beginPath(); g.arc(c,c,.5*Sc.SCALE*VEC,0,2*Math.PI); g.stroke();
+  g.beginPath(); g.moveTo(c,4); g.lineTo(c,VEC-4); g.moveTo(4,c); g.lineTo(VEC-4,c); g.stroke();
+  g.strokeStyle="rgba(240,190,140,.55)"; g.beginPath(); g.moveTo(...t.skin[0]); g.lineTo(...t.skin[1]); g.stroke();
+  g.font="10px system-ui"; g.fillStyle="rgba(255,255,255,.6)";
+  for(const [k,v] of Object.entries(t)){ if(k==="skin")continue;
+    g.strokeStyle="rgba(255,255,255,.5)"; g.strokeRect(v.p75[0]-4,v.p75[1]-4,8,8);
+    g.strokeStyle="rgba(255,255,255,.2)"; g.strokeRect(v.p100[0]-3,v.p100[1]-3,6,6);
+    const dx=c-v.p100[0], dy=c-v.p100[1], n=Math.hypot(dx,dy);
+    g.fillText(k,v.p100[0]+dx/n*16-5,v.p100[1]+dy/n*16+4); }
+}
+// px: RGBA de 8 bits do resultado; fast: amostra 1 de cada 2 linhas e colunas (prévia ao vivo).
+function drawScopes(px,fast){
+  const t0=performance.now(), step=fast?2:1;
+  const gw=el("wave").getContext("2d"), gv=el("vector").getContext("2d");
+  if(scopeMode==="luma"){
+    const w=Sc.waveform(px,W,H,WAVE[0],step);
+    gw.putImageData(Sc.paint(w.y,gw.createImageData(WAVE[0],WAVE[1]),[170,240,190]),0,0);
+  }else{
+    const w=Sc.waveform(px,W,H,PARADE_COLS,step);
+    gw.fillStyle="#0d0f12"; gw.fillRect(0,0,WAVE[0],WAVE[1]);
+    [["r",[255,90,90]],["g",[90,230,120]],["b",[100,150,255]]].forEach(([k,c],i)=>
+      gw.putImageData(Sc.paint(w[k],gw.createImageData(PARADE_COLS,WAVE[1]),c),i*(PARADE_COLS+PARADE_GAP),0));
+  }
+  graticuleWave(gw);
+  gv.putImageData(Sc.paint(Sc.vectorscope(px,W,H,VEC,step),gv.createImageData(VEC,VEC),[200,230,210]),0,0);
+  graticuleVector(gv);
+  const ms=performance.now()-t0;
+  el("scopeInfo").textContent=(scopeMode==="luma"?"Waveform de luma":"Parade R, G, B")+" e vectorscope do resultado (Y'CbCr BT.709 do sinal exibido; alvos de 75 % e linha de pele) · "+
+    (fast?"amostra 1/4 durante a prévia":"todos os pixels")+" · "+Math.round(ms)+" ms.";
+  document.body.dataset.scopes=String(Number(document.body.dataset.scopes||0)+1);
+}
+let lastPx=null;
+for(const b of el("scopeTabs").children)b.onclick=()=>{
+  scopeMode=b.dataset.m;
+  for(const o of el("scopeTabs").children)o.setAttribute("aria-pressed",String(o===b));
+  if(lastPx)drawScopes(lastPx,false);
+};
 function preview(){
   if(!gpu){ draw(); return; }
   const t0=performance.now();
@@ -124,6 +172,7 @@ function preview(){
   dst.drawImage(gpu.canvas,0,0);
   const px=gpu.read(), hist=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)];
   for(let i=0;i<px.length;i+=4){hist[0][px[i]]++;hist[1][px[i+1]]++;hist[2][px[i+2]]++;}
+  drawScopes(px,true); lastPx=null;
   drawStats(hist,null,performance.now()-t0,"Prévia GPU (LUT "+LUT_N+"³) · solte o controle para o resultado exato");
   showValues();
   document.body.dataset.previews=String(Number(document.body.dataset.previews||0)+1);
@@ -134,6 +183,7 @@ function draw(){
   const f=pixelFn();
   const {outside,hist}=VanGoghCor.render(input,frame.data,currentRecipe(),f?{fn:f}:{});
   dst.putImageData(frame,0,0);
+  drawScopes(frame.data,false); lastPx=frame.data;
   drawStats(hist,outside,performance.now()-t0,f?"Chave da camada "+(maskLayer+1)+" (branco = dentro), exata":"Resultado exato");
   showValues();
   document.body.dataset.rendered=String(Number(document.body.dataset.rendered||0)+1);

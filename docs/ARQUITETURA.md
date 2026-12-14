@@ -113,6 +113,8 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D55 | Receita v5 = v4 + `chromatic_adaptation` (Bradford, branco da cena em xy); versão futura passa a `recipe/6` | Medido com carta espectral: ganhos por canal deixam ΔE2000 31 (máx.) a 2.700 K, Bradford 5,1; Bradford venceu Von Kries, CAT02 e CAT16 de 2.700 a 10.000 K ([receita-v5.md](receita-v5.md)) | Converter temperatura em `white_balance` (ganhos); CAT02/CAT16 |
 | D56 | A receita guarda xy, não kelvin e tint | O xy define o efeito sem depender da aproximação do locus; kelvin/tint são da interface e podem mudar de fórmula sem mudar receitas | Guardar kelvin e tint e calcular o branco no leitor |
 | D57 | Neutro dos controles = D65 exato, com o locus deslocado pela diferença em 6.504 K; controle em mired | 6.504 K e tint 0 não alteram a imagem; mired distribui a percepção ao longo do controle | Locus sem deslocamento (o neutro teria tint ≈ −3,2) |
+| D58 | Scopes leem o sinal exibido (sRGB 8 bits) como Y'CbCr BT.709 de faixa completa, num módulo sem interface | O colorista julga o que vê; o mesmo núcleo serve aos plugins, onde o host entrega o sinal do monitor | Scopes em luz linear; fórmulas dentro da interface |
+| D59 | Durante a prévia GPU os scopes amostram 1/4 dos pixels; no exato, todos | Mantém a prévia interativa (12 ms contra 24 ms) sem esconder o resultado final | Scopes só no exato; sempre todos os pixels |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

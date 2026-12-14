@@ -48,8 +48,12 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
 .layer .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .control.small{margin-top:8px}.control.small label{font-size:13px}
 .locked{opacity:.55}
+#scopes .cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:10px;align-items:start}
+#wave,#vector{background:#0d0f12;border-radius:6px;width:100%;display:block}
+#vector{aspect-ratio:1}
+#scopeTabs{display:flex;gap:6px}#scopeTabs button{padding:5px 9px;font-size:13px}
 #mode{font-size:12px;color:var(--muted);margin-top:4px}
-@media(max-width:1100px){#editors .cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1100px){#editors .cols,#scopes .cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:840px){main{grid-template-columns:minmax(0,1fr);gap:24px}header,main{padding:16px}aside{padding:16px}}
 </style>
 <header>
@@ -66,6 +70,14 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
   </figure>
   <label class="row" for="split">Divisão da prévia <output id="pos"></output></label>
   <input id="split" type="range" value="44" aria-label="Divisão da prévia, porcentagem original">
+  <div class="group" id="scopes">
+   <div class="row"><h2>Scopes</h2><span id="scopeTabs" role="group" aria-label="Scope de luma"><button type="button" data-m="luma" aria-pressed="true">Waveform</button><button type="button" data-m="parade" aria-pressed="false">Parade RGB</button></span></div>
+   <div class="cols">
+    <canvas id="wave" width="512" height="256" role="img" aria-label="Waveform do resultado: horizontal = posição na imagem, vertical = nível de 0 a 100 %"></canvas>
+    <canvas id="vector" width="256" height="256" role="img" aria-label="Vectorscope do resultado: ângulo = matiz, distância do centro = saturação; alvos das barras de 75 % e linha de pele"></canvas>
+   </div>
+   <p class="muted" id="scopeInfo"></p>
+  </div>
   <div class="group">
    <div class="row"><h2>Visuais de partida</h2><span class="muted">A seleção substitui todos os ajustes</span></div>
    <div id="presets"></div>
@@ -117,7 +129,7 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
    <p class="muted" id="clip"></p>
    <p id="mode" aria-live="polite"></p>
   </div>
-  <p class="group muted">A prévia usa RGB linear e volta a sRGB para exibição. A receita contém os ajustes, sem a imagem, e usa o menor esquema que os representa (v1 a v4). Receitas que os controles não representam (CDL, outra ordem) abrem em visualização exata; arquivos vangogh.preview/0 são migrados ao abrir.</p>
+  <p class="group muted">A prévia usa RGB linear e volta a sRGB para exibição. A receita contém os ajustes, sem a imagem, e usa o menor esquema que os representa (v1 a v5). Receitas que os controles não representam (CDL, outra ordem) abrem em visualização exata; arquivos vangogh.preview/0 são migrados ao abrir.</p>
   <p role="status" id="status"></p>
  </aside>
 </main>
@@ -126,5 +138,6 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
 <script src="historico.js"></script>
 <script src="editor.js"></script>
 <script src="gpu.js"></script>
+<script src="scopes.js"></script>
 <script src="studio.js"></script>
 </html>

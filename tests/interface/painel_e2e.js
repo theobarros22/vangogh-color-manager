@@ -136,11 +136,13 @@ function png(file) {
     vec.entradas.forEach((c, i) => G.sample(lut, 33, c.map(v => v / 255)).forEach((v, k) => { sim[4 * i + k] = Math.floor(255 * v + 0.5); }));
     const pgs = comparaCom(await pixels(), sim), simx = comparaCom(sim, esperado(rp));
     check("previa_gpu_igual_a_lut_simulada", pgs.max_codigos <= 1, { gpu_vs_lut: pgs, lut_vs_exato: simx, gpu_vs_exato: pg, modo: await text("mode") });
+    check("scopes_na_previa_amostrados", (await text("scopeInfo")).includes("amostra 1/4"), await text("scopeInfo"));
     n = await rendered();
     await page.evaluate(() => document.getElementById("sat").dispatchEvent(new Event("change")));
     await waitRender(n);
     const pe = comparaCom(await pixels(), esperado(await receitaAtual()));
     check("ao_soltar_volta_ao_exato", pe.canais_diferentes === 0 && (await text("mode")) === "Resultado exato", pe);
+    check("scopes_no_exato_todos_os_pixels", (await text("scopeInfo")).includes("todos os pixels"), await text("scopeInfo"));
   }
 
   // Secundárias: ver a chave da camada 1 (máscara) e voltar.
@@ -183,6 +185,21 @@ function png(file) {
   n = await rendered();
   await page.click("#reset"); await waitRender(n);
   check("zerar_destrava", !(await page.locator("#ev").isDisabled()) && await page.locator("#viewing").isHidden());
+
+  // Scopes: o waveform e o vectorscope do painel são os do núcleo aplicados aos pixels exibidos.
+  const Sc = require(path.join(ROOT, "dashboard/scopes.js"));
+  const exib = Uint8ClampedArray.from(await pixels());
+  const doPainel = await page.evaluate(([w, h]) => { const px = document.getElementById("result").getContext("2d").getImageData(0, 0, w, h).data;
+    const wf = VanGoghScopes.waveform(px, w, h, 64), v = VanGoghScopes.vectorscope(px, w, h, 64);
+    return { y: Array.from(wf.y), r: Array.from(wf.r), v: Array.from(v) }; }, [IW, IH]);
+  const wfN = Sc.waveform(exib, IW, IH, 64), vN = Sc.vectorscope(exib, IW, IH, 64);
+  const cinzas = exib.reduce((n, _, i) => n + (i % 4 === 0 && exib[i] === exib[i + 1] && exib[i] === exib[i + 2] ? 1 : 0), 0);
+  check("scopes_iguais_ao_nucleo", JSON.stringify(doPainel.y) === JSON.stringify(Array.from(wfN.y))
+        && JSON.stringify(doPainel.v) === JSON.stringify(Array.from(vN)) && vN[32 * 64 + 32] >= cinzas,
+        { centro_do_vectorscope: vN[32 * 64 + 32], pixels_cinza: cinzas });
+  await page.click("#scopeTabs button[data-m=parade]");
+  check("parade_alterna", (await text("scopeInfo")).startsWith("Parade R, G, B"), await text("scopeInfo"));
+  await page.click("#scopeTabs button[data-m=luma]");
 
   // Receita v5 (adaptação cromática): abre editável, com os mesmos pixels do Python.
   const v5 = path.join(ROOT, "examples/v5-adaptacao.json");

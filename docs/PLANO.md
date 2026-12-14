@@ -79,6 +79,7 @@ P0 a P4 continuam valendo (receita, motor, LUT, espaços, painel). A sequência 
 | F4 (parte 3) | **Receita v4 com secundárias** (chave por matiz, saturação e luma, até 8 camadas). Painel lê e desenha v1 a v4 com hash e pixels idênticos ao Python (0 de 23.040 canais diferentes); Chromium 19 de 19. Corrige o lote rápido, que errava receitas v2 com balanço | [receita-v4.md](receita-v4.md) |
 | F4 (parte 4) | **Editores no painel**: curvas de tom e de matiz, secundárias com conta-gotas e "ver chave", balanço R/B. Prévia ao vivo em WebGL2 por LUT 33³ e exato ao soltar. Prévia GPU = LUT simulada (0 códigos); exato = Python (0 códigos); Chromium 29 de 29 | [DASHBOARD.md](DASHBOARD.md) |
 | F4 (parte 5) | **Temperatura e tint com adaptação de Bradford** (receita v5). Medido com carta espectral: a 2.700 K, ganhos por canal deixam ΔE2000 médio 8,2 (máx. 31); Bradford 2,2 (máx. 5,1). Painel com temperatura em mired, tint e conta-gotas de branco; Chromium 31 de 31 | [receita-v5.md](receita-v5.md) |
+| F4 (parte 6) | **Scopes**: waveform de luma, parade RGB e vectorscope com alvos de 75 % e linha de pele, do sinal exibido em Y'CbCr BT.709. 24 ms por quadro 960 × 540 com todos os pixels; 12 ms amostrado durante a prévia GPU. Chromium 35 de 35 | [DASHBOARD.md](DASHBOARD.md) |
 | P6 a P8 | Substituídas por F2 a F7 | — |
 
 ## Validação de precisão por consumidor

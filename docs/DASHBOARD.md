@@ -90,10 +90,24 @@ Medido no Chromium 158 ([evidência](evidencias/f4-painel-editores-chromium.json
 
 Os 20 códigos são do tamanho da grade 33³, não da GPU: é o mesmo erro da LUT exportada para o editor, e o manifesto da LUT já o declara (`fidelity`). Nos exemplos do repositório a LUT fica em até 5 códigos ([teste](../dashboard/editor.test.js)).
 
-Limitações: sem waveform, parade e vectorscope; sem refino espacial da chave (D49).
+Limitações: sem refino espacial da chave (D49). Os scopes vieram depois (seção abaixo).
 
 ## Temperatura, tint e conta-gotas de branco (14/12/2026)
 
 Os primeiros controles do painel dizem a luz da cena: **Temperatura da cena** (2.000 a 15.000 K, em mired) e **Tint** (±30, positivo = magenta). O botão **Conta-gotas de branco** usa a média 5×5 do original em torno do clique como branco da cena. A receita ganha a operação `chromatic_adaptation` (Bradford) e passa a v5; o detalhe e a medição que levou à matriz estão em [receita-v5.md](receita-v5.md). Em 6.504 K e tint 0 não há operação e o esquema continua o menor possível.
 
 Chromium 158, 31 de 31 verificações ([evidência](evidencias/f4-painel-temperatura-chromium.json)): receita v5 aberta igual ao Python (0 canais diferentes), salva sem edição com o mesmo hash, temperatura pelo teclado com resultado exato e conta-gotas que deixa a região clicada neutra a 1e-9.
+
+## Scopes: waveform, parade e vectorscope (14/12/2026)
+
+Abaixo da imagem, o painel mostra o **waveform** de luma ou a **parade** R, G, B (alterna pelos botões) e, ao lado, o **vectorscope**. O núcleo fica em [dashboard/scopes.js](../dashboard/scopes.js), sem interface, para servir também ao executável e aos plugins.
+
+- **O que é medido**: o sinal exibido (sRGB de 8 bits), lido como Y'CbCr BT.709 de faixa completa: Y' = 0,2126 R' + 0,7152 G' + 0,0722 B'; Cb = (B' − Y')/1,8556; Cr = (R' − Y')/1,5748. 0 % = código 0, 100 % = código 255. É o que um scope de editor mostra para um sinal de tela, não luz linear.
+- **Vectorscope**: Cb para a direita, Cr para cima; círculo = 100 % de croma (|Cb| ou |Cr| = 0,5). Quadrados grandes = alvos das barras de 75 %; pequenos = 100 %. A linha cor de pele fica a 123°.
+- **Durante a prévia em GPU** os scopes leem a própria prévia, amostrando 1 de cada 2 linhas e colunas; ao soltar, leem todos os pixels do resultado exato.
+
+Custo medido no Chromium 158, quadro 960 × 540, mediana de 12 execuções (4 núcleos): waveform + vectorscope 24 ms com todos os pixels e 12 ms amostrados; parade + vectorscope 15 ms e 8 ms.
+
+Conferência ([teste Node](../dashboard/scopes.test.js), [evidência](evidencias/f4-painel-scopes-chromium.json), Chromium 35 de 35): rampa de cinza vira a diagonal exata nos quatro traços; os 256 cinzas caem no centro do vectorscope; vermelho puro fica a 103° com Cr = 0,5; os alvos de 75 % ficam a 3/4 do raio de 100 %; os scopes do painel são idênticos aos do núcleo aplicados aos pixels exibidos.
+
+Limitações: 8 bits (o painel exibe 8 bits; níveis acima de 100 % e abaixo de 0 % não aparecem, ficam no aviso "fora da faixa" do histograma); faixa completa, sem marcas de 16 a 235; sem zoom nem escolha de região.

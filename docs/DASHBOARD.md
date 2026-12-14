@@ -68,3 +68,26 @@ Limites: só Chromium foi testado; Firefox e Safari faltam. Imagens com perfil I
 [dashboard/receita.js](../dashboard/receita.js) espelha o leitor Python e passa pelos mesmos vetores e recusas ([teste Node](../dashboard/receita.test.js)). O estado guarda o valor exato; o controle deslizante só exibe. Uma receita válida que os controles não representam sem perda abre em visualização exata (antes era recusada). Isso acontece com ordem diferente de contraste → exposição → saturação, operação desligada, pivô diferente de 0,18 ou valor fora das faixas dos controles (EV ±2, contraste 0,5 a 1,5, saturação 0 a 2). Arquivos acima de 64 KB são recusados antes da leitura. A conferência em navegador está em [evidencias/P0.md](evidencias/P0.md#painel).
 
 Pendências desta seção resolvidas em P4 (acima), exceto waveform, parade e vectorscope. Uma captura de tela não comprova fidelidade dos pixels; a paridade vem dos vetores.
+
+## Editores de curvas e secundárias com prévia em GPU (14/12/2026)
+
+O painel edita receitas v1 a v4. O modelo de edição fica em [dashboard/editor.js](../dashboard/editor.js), sem interface: converte estado em receita e receita em estado, e diz por que uma receita não é editável (ordem diferente, operação desligada, pivô diferente de 0,18, CDL, curva sem pontos em 0 e 1, valor fora das faixas). O esquema emitido é o mínimo que contém as operações usadas (D52): só exposição, contraste e saturação geram v1 com os mesmos bytes de antes.
+
+- **Balanço**: ganhos R e B (0,5 a 2).
+- **Curvas**: Mestre, R, G, B, Matiz × matiz, Matiz × saturação, Matiz × luma e Luma × saturação. Clique adiciona ponto, arrastar move, duplo clique remove. Teclado: setas movem (Shift = passo maior), N adiciona, Delete remove. Pontos das pontas das curvas de tom ficam presos em x = 0 e x = 1.
+- **Secundárias**: até 8 camadas, cada uma com chave (matiz, largura, saturação mínima, luma mínima e máxima, suavidade) e correção (desvio de matiz, ganho de saturação, deslocamento de luma, ganhos RGB). "Conta-gotas" pega o matiz clicando no quadro (medido depois das operações anteriores à secundária). "Ver chave" mostra a máscara em cinza (branco = dentro), pelo caminho exato.
+
+**Prévia em GPU** ([dashboard/gpu.js](../dashboard/gpu.js)): enquanto o controle se move, a receita é assada numa LUT 3D 33³ (40 a 75 ms) e desenhada por WebGL2 com interpolação tetraédrica, a mesma partição do cubo de `lut.py` e do FFmpeg. Ao soltar, o painel desenha o resultado exato. A tela diz qual dos dois está à vista. Sem WebGL2, o painel usa só o caminho exato.
+
+Medido no Chromium 158 ([evidência](evidencias/f4-painel-editores-chromium.json), 29 de 29 verificações):
+
+| Comparação | Canais diferentes | Máx. códigos (8 bits) |
+| --- | --- | --- |
+| Prévia GPU vs LUT simulada em JS | 0 | 0 |
+| Prévia GPU vs exato (receita v4 com saturação 1,3 e camadas) | 267 de 2.304 | 20 |
+| Exato após soltar vs Python | 0 | 0 |
+| Receita v4 aberta vs Python | 0 de 23.040 | 0 |
+
+Os 20 códigos são do tamanho da grade 33³, não da GPU: é o mesmo erro da LUT exportada para o editor, e o manifesto da LUT já o declara (`fidelity`). Nos exemplos do repositório a LUT fica em até 5 códigos ([teste](../dashboard/editor.test.js)).
+
+Limitações: sem waveform, parade e vectorscope; sem refino espacial da chave (D49); temperatura e tint ainda não existem como controle (só ganhos).

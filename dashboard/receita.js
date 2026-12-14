@@ -477,7 +477,13 @@
   // Operações que agem em cada canal sem olhar os outros (o painel tabela essas por canal).
   const PER_CHANNEL = ["contrast", "exposure", "white_balance", "cdl", "curves"];
 
-  const api = { SCHEMA, SCHEMAS, PER_CHANNEL, PREVIEW, DOMAIN, InvalidRecipe, parseStrict, validate, parse, migratePreview0, serialize, apply,
+  // Utilitários de cor para editores (desenho de curvas, conta-gotas e máscara da chave).
+  const signal = { encode: enc, decode: dec, ycbcr, hueOf: v => { const [, cb, cr] = ycbcr(v); return Math.hypot(cb, cr) ? hueOf(cb, cr) : 0; },
+    // Cor (sinal) de matiz h na escala da receita, com luma y e raio de croma r (para desenhar a faixa de matiz).
+    colorAtHue: (h, y = 0.55, r = 0.18) => { const a = RED_ANGLE + SENSE * TAU * h; return fromYcc(y, r * Math.cos(a), r * Math.sin(a)); },
+    curve, periodic, key, LAYER_FIELDS, HUE_CURVES, TONE_CURVES, MAX_POINTS, MAX_LAYERS };
+
+  const api = { SCHEMA, SCHEMAS, PER_CHANNEL, PREVIEW, signal, DOMAIN, InvalidRecipe, parseStrict, validate, parse, migratePreview0, serialize, apply,
     canonical, hash, sha256Hex, pyFloat };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.VanGoghReceita = api;

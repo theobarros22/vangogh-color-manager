@@ -1,0 +1,11 @@
+{
+ "filmcraft_commit": "7319257b97163394d2c7217c0a37e8ea59f78f8b",
+ "amostras": 1001,
+ "diferenca_maxima": {
+  "s": 1.4000000014835479e-07,
+  "ingreme": 1.940287183144207e-07,
+  "pontas_soltas": 1.7148437492231494e-07,
+  "nao_monotonica": 2.400000002067415e-07,
+  "matiz": 1.0571428571415353e-06
+ }
+}

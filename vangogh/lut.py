@@ -216,6 +216,31 @@ def interpolar(rgb, grade, modo="tetraedrica", dominio=DOMINIO_PADRAO):
     return tuple(w[0] * c000[k] + w[1] * a[k] + w[2] * b_[k] + w[3] * c111[k] for k in range(3))
 
 
+AMOSTRAS_FIDELIDADE = 4096
+
+
+def fidelidade(receita, grade, politica="recortar", interpolacao="tetraedrica",
+               entrada=E.TRABALHO_V1, saida=E.TRABALHO_V1, dominio=DOMINIO_PADRAO):
+    """Quanto a LUT se afasta da fórmula que ela representa, entre os vértices da grade.
+
+    Ideia do FilmCraft (lumetri_cube.rs): a LUT declara o que não carrega. Aqui todas as
+    operações são por pixel, então o que fica de fora é o erro de interpolação e o recorte.
+    Mede em AMOSTRAS_FIDELIDADE pontos fixos (semente 0) de [0, dominio]³ do sinal de entrada,
+    contra a fórmula já recortada pela mesma política, para separar interpolação de recorte.
+    """
+    import random
+    f = cadeia(receita, entrada, saida, suave=politica == "suave")
+    rnd = random.Random(0)
+    erros = []
+    for _ in range(AMOSTRAS_FIDELIDADE):
+        x = tuple(rnd.random() * dominio for _ in range(3))
+        ref = tuple(min(dominio, max(0.0, c)) for c in f(x))
+        v = interpolar(x, grade, interpolacao, dominio)
+        erros.append(max(abs(a - b) for a, b in zip(v, ref)))
+    erros.sort()
+    return erros[int(0.99 * len(erros))], erros[-1]
+
+
 def sha256(dados):
     return "sha256:" + hashlib.sha256(dados).hexdigest()
 
@@ -244,6 +269,12 @@ def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica",
     nome = f"{rec['id']}-r{rec['revision']}-{n}{sufixo}{'-sb' if superbrancos else ''}.cube"
     dados = serializar_cube(grade, f"{rec['id']} r{rec['revision']}", dominio)
     ops = [op["op"] for op in rec["operations"] if op["enabled"]]
+    p99, maximo = fidelidade(rec, grade, politica, interpolacao, entrada, saida, dominio)
+    fora = []
+    if recortados:
+        fora.append(f"{recortados} vértices com saída fora de [0, {dominio:g}] foram recortados")
+    if politica == "suave":
+        fora.append("compressão das altas luzes (ombro) aplicada na saída; não faz parte da receita")
     manifesto = {
         "schema": ESQUEMA_MANIFESTO,
         "generator": f"vangogh {__version__}",
@@ -257,7 +288,13 @@ def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica",
                              "sinal RGB codificado de faixa total; a LUT inclui as conversões de entrada e saída")},
         "transform": {"operations": ops, "intensity": rec["intensity"],
                       "interpolation": interpolacao, "out_of_domain": politica,
-                      "clipped_grid_points": recortados},
+                      "clipped_grid_points": recortados,
+                      "fidelity": {"samples": AMOSTRAS_FIDELIDADE, "seed": 0,
+                                   "p99_abs": round(p99, 7), "max_abs": round(maximo, 7),
+                                   "unit": ("luz linear do espaço de saída" if E.espaco(saida)["transfer"] == "linear"
+                                            else "sinal de saída de 0 a 1; × 876 ≈ códigos de 10 bits de vídeo"),
+                                   "reference": "fórmula da receita com o mesmo recorte"},
+                      "not_carried": fora},
         "consumer_requirements": {
             "internal_format": "16 bits por canal ou ponto flutuante; 8 bits reduz níveis (docs/benchmarks/PRECISAO.md)",
             "chroma": "4:4:4 antes da LUT; 4:2:2 mistura cores vizinhas e erra até 0,66 (docs/benchmarks/LUT.md)",

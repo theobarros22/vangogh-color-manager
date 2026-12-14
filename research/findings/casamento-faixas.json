@@ -1,0 +1,777 @@
+{
+ "metrica": "p95 em códigos de 10 bits da origem graduada pela estimativa contra a receita alvo",
+ "alvos": {
+  "sol-de-trigo": [
+   -0.45,
+   1.12,
+   0.97,
+   1.0,
+   1.0
+  ],
+  "sol-de-trigo-quente": [
+   -0.45,
+   1.12,
+   0.97,
+   1.1,
+   0.88
+  ]
+ },
+ "casos": {
+  "sol-de-trigo: mandelbrot <- mesmos quadros": {
+   "quantis-v1": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.0,
+     1.0
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.0,
+     1.0
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  "sol-de-trigo: pele-ceu <- mesmos quadros": {
+   "quantis-v1": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.0,
+     1.0
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.0,
+     1.0
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  "sol-de-trigo: mandelbrot <- mandelbrot": {
+   "quantis-v1": {
+    "p95_codigos": 25.7,
+    "parametros": [
+     -0.568,
+     1.195,
+     0.985,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 31.4,
+    "parametros": [
+     -0.539,
+     1.254,
+     0.985,
+     0.923,
+     0.914
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 165.8,
+    "parametros": [
+     -0.354,
+     1.233,
+     1.22,
+     0.772,
+     0.791
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 162.3,
+    "parametros": [
+     -0.359,
+     1.238,
+     1.203,
+     0.773,
+     0.804
+    ]
+   }
+  },
+  "sol-de-trigo: gradientes <- gradientes": {
+   "quantis-v1": {
+    "p95_codigos": 36.9,
+    "parametros": [
+     -0.675,
+     1.365,
+     0.979,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 85.4,
+    "parametros": [
+     -1.087,
+     1.693,
+     0.963,
+     1.195,
+     1.107
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 40.2,
+    "parametros": [
+     -0.75,
+     1.361,
+     0.979,
+     1.143,
+     1.049
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 58.0,
+    "parametros": [
+     -0.635,
+     1.242,
+     1.012,
+     1.095,
+     1.05
+    ]
+   }
+  },
+  "sol-de-trigo: mandelbrot <- gradientes": {
+   "quantis-v1": {
+    "p95_codigos": 337.9,
+    "parametros": [
+     -0.776,
+     0.515,
+     0.989,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 371.1,
+    "parametros": [
+     -0.194,
+     0.928,
+     0.961,
+     0.33,
+     0.25
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 357.2,
+    "parametros": [
+     -0.12,
+     0.279,
+     4,
+     0.434,
+     0.365
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 390.9,
+    "parametros": [
+     0.074,
+     0.117,
+     4,
+     0.25,
+     0.25
+    ]
+   }
+  },
+  "sol-de-trigo: gradientes <- mandelbrot": {
+   "quantis-v1": {
+    "p95_codigos": 164.3,
+    "parametros": [
+     0.508,
+     1.06,
+     0.957,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 348.3,
+    "parametros": [
+     -2.685,
+     2.659,
+     0.817,
+     2.305,
+     2.539
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 412.6,
+    "parametros": [
+     -2.693,
+     2.825,
+     4,
+     1.511,
+     1.542
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 369.7,
+    "parametros": [
+     1.159,
+     0.449,
+     0,
+     0.25,
+     0.252
+    ]
+   }
+  },
+  "sol-de-trigo: pele-ceu <- pele-ceu": {
+   "quantis-v1": {
+    "p95_codigos": 5.5,
+    "parametros": [
+     -0.431,
+     1.098,
+     0.998,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 4.6,
+    "parametros": [
+     -0.436,
+     1.094,
+     0.995,
+     1.001,
+     1.011
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 7.1,
+    "parametros": [
+     -0.441,
+     1.101,
+     0.998,
+     0.996,
+     1.006
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 7.6,
+    "parametros": [
+     -0.457,
+     1.113,
+     0.997,
+     1.006,
+     0.996
+    ]
+   }
+  },
+  "sol-de-trigo: pele-ceu <- pele-mato": {
+   "quantis-v1": {
+    "p95_codigos": 263.4,
+    "parametros": [
+     -1.075,
+     0.382,
+     2.535,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 364.2,
+    "parametros": [
+     -0.659,
+     1.325,
+     0.951,
+     0.858,
+     0.25
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 352.1,
+    "parametros": [
+     -0.495,
+     1.112,
+     1.048,
+     0.842,
+     0.25
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 427.1,
+    "parametros": [
+     -0.47,
+     1.125,
+     1.244,
+     0.655,
+     0.25
+    ]
+   }
+  },
+  "sol-de-trigo: pele-mato <- pele-ceu": {
+   "quantis-v1": {
+    "p95_codigos": 151.9,
+    "parametros": [
+     0.452,
+     0.535,
+     1.221,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 355.6,
+    "parametros": [
+     -0.092,
+     0.834,
+     1.292,
+     1.197,
+     4
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 261.7,
+    "parametros": [
+     -0.041,
+     0.608,
+     1.364,
+     1.207,
+     4
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 424.5,
+    "parametros": [
+     -0.218,
+     1.083,
+     1.173,
+     1.022,
+     4
+    ]
+   }
+  },
+  "sol-de-trigo-quente: mandelbrot <- mesmos quadros": {
+   "quantis-v1": {
+    "p95_codigos": 55.1,
+    "parametros": [
+     -0.519,
+     1.162,
+     0.968,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.1,
+     0.88
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.1,
+     0.88
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.1,
+     0.88
+    ]
+   }
+  },
+  "sol-de-trigo-quente: pele-ceu <- mesmos quadros": {
+   "quantis-v1": {
+    "p95_codigos": 42.0,
+    "parametros": [
+     -0.441,
+     1.059,
+     0.925,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.1,
+     0.88
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.1,
+     0.88
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 0.0,
+    "parametros": [
+     -0.45,
+     1.12,
+     0.97,
+     1.1,
+     0.88
+    ]
+   }
+  },
+  "sol-de-trigo-quente: mandelbrot <- mandelbrot": {
+   "quantis-v1": {
+    "p95_codigos": 72.2,
+    "parametros": [
+     -0.621,
+     1.226,
+     0.986,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 51.4,
+    "parametros": [
+     -0.577,
+     1.363,
+     0.979,
+     0.969,
+     0.765
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 156.2,
+    "parametros": [
+     -0.372,
+     1.254,
+     1.172,
+     0.84,
+     0.721
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 159.9,
+    "parametros": [
+     -0.393,
+     1.289,
+     1.17,
+     0.814,
+     0.711
+    ]
+   }
+  },
+  "sol-de-trigo-quente: gradientes <- gradientes": {
+   "quantis-v1": {
+    "p95_codigos": 51.6,
+    "parametros": [
+     -0.682,
+     1.402,
+     0.985,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 82.3,
+    "parametros": [
+     -1.07,
+     1.666,
+     0.965,
+     1.27,
+     1.027
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 44.8,
+    "parametros": [
+     -0.781,
+     1.395,
+     0.976,
+     1.238,
+     0.953
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 60.3,
+    "parametros": [
+     -0.673,
+     1.278,
+     1.022,
+     1.203,
+     0.959
+    ]
+   }
+  },
+  "sol-de-trigo-quente: mandelbrot <- gradientes": {
+   "quantis-v1": {
+    "p95_codigos": 372.5,
+    "parametros": [
+     -0.764,
+     0.518,
+     0.995,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 352.6,
+    "parametros": [
+     -0.356,
+     0.786,
+     0.959,
+     0.536,
+     0.25
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 339.1,
+    "parametros": [
+     -0.106,
+     0.284,
+     4,
+     0.487,
+     0.32
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 382.6,
+    "parametros": [
+     0.079,
+     0.147,
+     4,
+     0.41,
+     0.263
+    ]
+   }
+  },
+  "sol-de-trigo-quente: gradientes <- mandelbrot": {
+   "quantis-v1": {
+    "p95_codigos": 178.1,
+    "parametros": [
+     0.482,
+     1.104,
+     0.972,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 381.9,
+    "parametros": [
+     -4.143,
+     3.999,
+     0.772,
+     2.077,
+     2.153
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 202.7,
+    "parametros": [
+     -0.398,
+     0.217,
+     4,
+     4,
+     4
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 436.4,
+    "parametros": [
+     1.314,
+     0.168,
+     4,
+     4,
+     4
+    ]
+   }
+  },
+  "sol-de-trigo-quente: pele-ceu <- pele-ceu": {
+   "quantis-v1": {
+    "p95_codigos": 42.7,
+    "parametros": [
+     -0.415,
+     1.024,
+     0.967,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 5.3,
+    "parametros": [
+     -0.435,
+     1.091,
+     0.994,
+     1.097,
+     0.893
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 5.7,
+    "parametros": [
+     -0.442,
+     1.102,
+     0.995,
+     1.094,
+     0.886
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 6.3,
+    "parametros": [
+     -0.458,
+     1.115,
+     0.993,
+     1.103,
+     0.878
+    ]
+   }
+  },
+  "sol-de-trigo-quente: pele-ceu <- pele-mato": {
+   "quantis-v1": {
+    "p95_codigos": 248.0,
+    "parametros": [
+     -1.033,
+     0.309,
+     3.163,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 325.2,
+    "parametros": [
+     -0.687,
+     1.365,
+     0.964,
+     0.925,
+     0.25
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 320.4,
+    "parametros": [
+     -0.541,
+     1.099,
+     1.13,
+     0.93,
+     0.25
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 546.1,
+    "parametros": [
+     -0.798,
+     1.091,
+     1.758,
+     1.061,
+     0.25
+    ]
+   }
+  },
+  "sol-de-trigo-quente: pele-mato <- pele-ceu": {
+   "quantis-v1": {
+    "p95_codigos": 166.2,
+    "parametros": [
+     0.41,
+     0.485,
+     1.286,
+     1.0,
+     1.0
+    ]
+   },
+   "quantis-v2": {
+    "p95_codigos": 345.3,
+    "parametros": [
+     -0.162,
+     0.795,
+     1.323,
+     1.364,
+     4
+    ]
+   },
+   "faixas-v2": {
+    "p95_codigos": 290.2,
+    "parametros": [
+     -0.051,
+     0.637,
+     1.371,
+     1.371,
+     4
+    ]
+   },
+   "faixas-v2-pele": {
+    "p95_codigos": 381.8,
+    "parametros": [
+     -0.16,
+     0.94,
+     1.035,
+     1.061,
+     4
+    ]
+   }
+  }
+ }
+}

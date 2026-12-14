@@ -38,6 +38,9 @@ def main(argv=None):
     m2 = sub.add_parser("migrar-v2", help="converte uma receita v1 em v2 sem mudar o efeito")
     m2.add_argument("arquivo")
     m2.add_argument("-o", "--saida")
+    m3 = sub.add_parser("migrar-v3", help="converte uma receita v1 ou v2 em v3 (curvas) sem mudar o efeito")
+    m3.add_argument("arquivo")
+    m3.add_argument("-o", "--saida")
     h = sub.add_parser("hash", help="imprime o hash canônico")
     h.add_argument("arquivo")
     a = sub.add_parser("aplicar", help="aplica a receita a cores RGB lineares")
@@ -136,8 +139,9 @@ def main(argv=None):
             return _lote(args)
         if args.cmd.startswith("video-"):
             return _video(args)
-        if args.cmd == "migrar-v2":
-            texto = R.serializar(R.migrar_v1(R.ler(_ler(args.arquivo))))
+        if args.cmd in ("migrar-v2", "migrar-v3"):
+            alvo = R.ESQUEMA_V3 if args.cmd == "migrar-v3" else R.ESQUEMA_V2
+            texto = R.serializar(R.migrar_v1(R.ler(_ler(args.arquivo)), alvo=alvo))
             if args.saida:
                 Path(args.saida).write_text(texto, encoding="utf-8", newline="\n")
                 print(f"gravado {args.saida}", file=sys.stderr)

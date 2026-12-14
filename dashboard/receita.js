@@ -6,7 +6,7 @@
 (function (root) {
   "use strict";
   const SCHEMA = "vangogh.recipe/1";
-  const SCHEMAS = ["vangogh.recipe/1", "vangogh.recipe/2", "vangogh.recipe/3", "vangogh.recipe/4"];
+  const SCHEMAS = ["vangogh.recipe/1", "vangogh.recipe/2", "vangogh.recipe/3", "vangogh.recipe/4", "vangogh.recipe/5"];
   const PREVIEW = "vangogh.preview/0";
   const DOMAIN = { model: "rgb", primaries: "bt709", white: "d65", transfer: "linear" };
   const OPS = {
@@ -27,8 +27,13 @@
   const LAYER_FIELDS = { hue: [0, 0.999999], hue_width: [0, 1], sat_min: [0, 1], luma_min: [0, 1], luma_max: [0, 1],
     softness: [0.001, 0.5], hue_shift: [-0.5, 0.5], sat_gain: [0, 4], luma_offset: [-0.5, 0.5], gains: [0.25, 4] };
   const OPS_V4 = { ...OPS_V3, secondary: { layers: null } };
-  const TABLES = { "vangogh.recipe/1": OPS, "vangogh.recipe/2": OPS_V2, "vangogh.recipe/3": OPS_V3, "vangogh.recipe/4": OPS_V4 };
-  const MIGRATIONS = [PREVIEW, "vangogh.recipe/1", "vangogh.recipe/2", "vangogh.recipe/3"];
+  // v5: adaptação cromática de Bradford (docs/receita-v5.md); o branco da cena em xy.
+  const WHITE_RANGE = [[0.2, 0.6], [0.2, 0.5]];
+  const ADAPT_METHODS = ["bradford"];
+  const OPS_V5 = { ...OPS_V4, chromatic_adaptation: { source_white: null, method: null } };
+  const TABLES = { "vangogh.recipe/1": OPS, "vangogh.recipe/2": OPS_V2, "vangogh.recipe/3": OPS_V3, "vangogh.recipe/4": OPS_V4,
+    "vangogh.recipe/5": OPS_V5 };
+  const MIGRATIONS = [PREVIEW, "vangogh.recipe/1", "vangogh.recipe/2", "vangogh.recipe/3", "vangogh.recipe/4"];
   const ROOT_KEYS = ["schema", "id", "name", "revision", "domain", "operations", "intensity", "provenance"];
   const REQUIRED = ["schema", "id", "name", "revision", "domain", "operations"];
   const RE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -170,6 +175,21 @@
     return out;
   }
 
+  function adaptationOp(op, p, errors) {
+    const out = { op: "chromatic_adaptation" };
+    for (const k of keys(op)) if (!["op", "enabled", "source_white", "method"].includes(k))
+      errors.push(`${p}.${k}: parâmetro desconhecido para 'chromatic_adaptation'`);
+    if (!own(op, "method")) errors.push(`${p}.method: parâmetro obrigatório ausente`);
+    else if (!ADAPT_METHODS.includes(op.method)) errors.push(`${p}.method: '${op.method}' não suportado (use ${ADAPT_METHODS.join(", ")})`);
+    out.method = op.method;
+    const v = op.source_white;
+    if (!own(op, "source_white")) { errors.push(`${p}.source_white: parâmetro obrigatório ausente`); out.source_white = null; }
+    else if (!(Array.isArray(v) && v.length === 2)) { errors.push(`${p}.source_white: esperada lista [x, y]`); out.source_white = null; }
+    else out.source_white = v.map((c, i) => num(c, `${p}.source_white[${i}]`, WHITE_RANGE[i], errors));
+    out.enabled = enabledOf(op, p, errors);
+    return out;
+  }
+
   function validate(doc) {
     if (!isObj(doc)) throw new InvalidRecipe(["$: esperado objeto JSON"]);
     const schema = doc.schema;
@@ -210,6 +230,7 @@
           seen.add(op.op);
           if (own(CURVE_OPS, op.op)) { ops.push(curveOp(op, p, spec, errors)); return; }
           if (op.op === "secondary") { ops.push(secondaryOp(op, p, errors)); return; }
+          if (op.op === "chromatic_adaptation") { ops.push(adaptationOp(op, p, errors)); return; }
           const out = { op: op.op };
           for (const k of keys(op)) if (!own(spec, k) && k !== "op" && k !== "enabled") errors.push(`${p}.${k}: parâmetro desconhecido para '${op.op}'`);
           for (const k of Object.keys(spec)) {
@@ -452,6 +473,83 @@
     return v.map(dec);
   }
 
+  // Adaptação cromática: mesma aritmética de vangogh/espacos.py e vangogh/adaptacao.py.
+  const D65 = [0.3127, 0.3290];
+  const P709 = [[0.640, 0.330], [0.300, 0.600], [0.150, 0.060]];
+  const BRADFORD = [[0.8951, 0.2664, -0.1614], [-0.7502, 1.7135, 0.0367], [0.0389, -0.0685, 1.0296]];
+  const xyz1 = ([x, y]) => [x / y, 1.0, (1 - x - y) / y];
+  function inv3(m) {
+    const [[a, b, c], [d, e, f], [g, h, i]] = m;
+    const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    return [[(e * i - f * h) / det, -(b * i - c * h) / det, (b * f - c * e) / det],
+            [-(d * i - f * g) / det, (a * i - c * g) / det, -(a * f - c * d) / det],
+            [(d * h - e * g) / det, -(a * h - b * g) / det, (a * e - b * d) / det]];
+  }
+  const mul3 = (a, b) => [0, 1, 2].map(i => [0, 1, 2].map(j => a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j]));
+  const mulv = (m, v) => [0, 1, 2].map(i => m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2]);
+  const RGB_XYZ = (() => {
+    const cols = P709.map(xyz1);
+    const p = [0, 1, 2].map(i => [0, 1, 2].map(j => cols[j][i]));
+    const s = mulv(inv3(p), xyz1(D65));
+    return p.map(row => row.map((v, j) => v * s[j]));
+  })();
+  const XYZ_RGB = inv3(RGB_XYZ);
+  function adaptationMatrix(white) {
+    const o = mulv(BRADFORD, xyz1(white)), d = mulv(BRADFORD, xyz1(D65));
+    const scale = [0, 1, 2].map(i => d[i] / o[i]);
+    const cat = mul3(inv3(BRADFORD), BRADFORD.map((row, i) => row.map(v => v * scale[i])));
+    return mul3(XYZ_RGB, mul3(cat, RGB_XYZ));
+  }
+  const matrixCache = new Map();
+  function adapt(rgb, white) {
+    if (white[0] === D65[0] && white[1] === D65[1]) return rgb;
+    const k = white.join();
+    if (!matrixCache.has(k)) { if (matrixCache.size > 64) matrixCache.clear(); matrixCache.set(k, adaptationMatrix(white)); }
+    return mulv(matrixCache.get(k), rgb);
+  }
+  // Temperatura e tint da interface -> branco xy (Krystek 1985 em uv CIE 1960; ver vangogh/adaptacao.py).
+  const T_NEUTRAL = 6504;
+  function planckUv(t) {
+    return [(0.860117757 + 1.54118254e-4 * t + 1.28641212e-7 * t * t) / (1 + 8.42420235e-4 * t + 7.08145163e-7 * t * t),
+            (0.317398726 + 4.22806245e-5 * t + 4.20481691e-8 * t * t) / (1 - 2.89741816e-5 * t + 1.61456053e-7 * t * t)];
+  }
+  function normalUv(t) {
+    const h = t * 1e-4, [u1, v1] = planckUv(t - h), [u2, v2] = planckUv(t + h);
+    const du = u2 - u1, dv = v2 - v1, n = Math.hypot(du, dv);
+    return [dv / n, -du / n];
+  }
+  const uvToXy = (u, v) => { const d = 2 * u - 8 * v + 4; return [3 * u / d, 2 * v / d]; };
+  const xyToUv = (x, y) => { const d = -2 * x + 12 * y + 3; return [4 * x / d, 6 * y / d]; };
+  function whiteFromTemperature(t, tint = 0) {
+    if (t === T_NEUTRAL && tint === 0) return D65.slice();
+    const [u0, v0] = planckUv(T_NEUTRAL), [ud, vd] = xyToUv(D65[0], D65[1]);
+    const [u, v] = planckUv(t), [nu, nv] = normalUv(t), duv = -tint / 1000;
+    return uvToXy(u + duv * nu + (ud - u0), v + duv * nv + (vd - v0));
+  }
+  // Inverso (só para mostrar os controles): Newton 2D em (1/T, tint) com jacobiana numérica.
+  function temperatureFromWhite(xy) {
+    if (xy[0] === D65[0] && xy[1] === D65[1]) return [T_NEUTRAL, 0];
+    const target = xyToUv(xy[0], xy[1]);
+    let m = 1e6 / T_NEUTRAL, tint = 0;
+    const f = (m, tint) => { const [x, y] = whiteFromTemperature(1e6 / m, tint); const [u, v] = xyToUv(x, y); return [u - target[0], v - target[1]]; };
+    for (let it = 0; it < 30; it++) {
+      const r = f(m, tint);
+      if (Math.hypot(r[0], r[1]) < 1e-13) break;
+      const a = f(m + 1e-3, tint), b = f(m, tint + 1e-3);
+      const j = [[(a[0] - r[0]) / 1e-3, (b[0] - r[0]) / 1e-3], [(a[1] - r[1]) / 1e-3, (b[1] - r[1]) / 1e-3]];
+      const det = j[0][0] * j[1][1] - j[0][1] * j[1][0];
+      m -= (j[1][1] * r[0] - j[0][1] * r[1]) / det;
+      tint -= (-j[1][0] * r[0] + j[0][0] * r[1]) / det;
+      m = Math.min(1e6 / 1000, Math.max(1e6 / 25000, m));
+    }
+    return [1e6 / m, tint];
+  }
+  // Cromaticidade xy de uma cor RGB linear BT.709 (conta-gotas de branco).
+  function whiteOf(rgb) {
+    const [X, Y, Z] = mulv(RGB_XYZ, rgb), s = X + Y + Z;
+    return s > 0 ? [X / s, Y / s] : D65.slice();
+  }
+
   function apply(rgb, recipe) {
     if (!Array.isArray(rgb) || rgb.length !== 3 || !rgb.every(c => typeof c === "number" && Number.isFinite(c)))
       throw new Error("Esperada cor RGB com três valores finitos");
@@ -466,6 +564,7 @@
       else if (op.op === "curves") x = toneCurves(x, curvesOf(op, TONE_CURVES));
       else if (op.op === "hue_curves") x = hueCurves(x, curvesOf(op, HUE_CURVES));
       else if (op.op === "secondary") x = secondary(x, op.layers);
+      else if (op.op === "chromatic_adaptation") x = adapt(x, op.source_white);
       else throw new Error("operação sem implementação: " + op.op);
     }
     const k = recipe.intensity;
@@ -483,7 +582,10 @@
     colorAtHue: (h, y = 0.55, r = 0.18) => { const a = RED_ANGLE + SENSE * TAU * h; return fromYcc(y, r * Math.cos(a), r * Math.sin(a)); },
     curve, periodic, key, LAYER_FIELDS, HUE_CURVES, TONE_CURVES, MAX_POINTS, MAX_LAYERS };
 
-  const api = { SCHEMA, SCHEMAS, PER_CHANNEL, PREVIEW, signal, DOMAIN, InvalidRecipe, parseStrict, validate, parse, migratePreview0, serialize, apply,
+  const adaptation = { D65, T_NEUTRAL, WHITE_RANGE, matrix: adaptationMatrix, planckUv, whiteFromTemperature, temperatureFromWhite,
+    whiteOf, xyToUv, uvToXy };
+
+  const api = { SCHEMA, SCHEMAS, PER_CHANNEL, PREVIEW, signal, adaptation, DOMAIN, InvalidRecipe, parseStrict, validate, parse, migratePreview0, serialize, apply,
     canonical, hash, sha256Hex, pyFloat };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.VanGoghReceita = api;

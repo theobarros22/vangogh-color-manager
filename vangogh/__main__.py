@@ -44,6 +44,12 @@ def main(argv=None):
     m4 = sub.add_parser("migrar-v4", help="converte uma receita v1, v2 ou v3 em v4 (secundárias) sem mudar o efeito")
     m4.add_argument("arquivo")
     m4.add_argument("-o", "--saida")
+    m5 = sub.add_parser("migrar-v5", help="converte uma receita v1 a v4 em v5 (adaptação cromática) sem mudar o efeito")
+    m5.add_argument("arquivo")
+    m5.add_argument("-o", "--saida")
+    br = sub.add_parser("branco", help="converte temperatura (K) e tint em branco xy para chromatic_adaptation")
+    br.add_argument("kelvin", type=float)
+    br.add_argument("--tint", type=float, default=0.0, help="Duv × 1000, positivo puxa para o magenta")
     h = sub.add_parser("hash", help="imprime o hash canônico")
     h.add_argument("arquivo")
     a = sub.add_parser("aplicar", help="aplica a receita a cores RGB lineares")
@@ -142,14 +148,21 @@ def main(argv=None):
             return _lote(args)
         if args.cmd.startswith("video-"):
             return _video(args)
-        if args.cmd in ("migrar-v2", "migrar-v3", "migrar-v4"):
-            alvo = {"migrar-v2": R.ESQUEMA_V2, "migrar-v3": R.ESQUEMA_V3, "migrar-v4": R.ESQUEMA_V4}[args.cmd]
+        if args.cmd in ("migrar-v2", "migrar-v3", "migrar-v4", "migrar-v5"):
+            alvo = {"migrar-v2": R.ESQUEMA_V2, "migrar-v3": R.ESQUEMA_V3, "migrar-v4": R.ESQUEMA_V4,
+                    "migrar-v5": R.ESQUEMA_V5}[args.cmd]
             texto = R.serializar(R.migrar_v1(R.ler(_ler(args.arquivo)), alvo=alvo))
             if args.saida:
                 Path(args.saida).write_text(texto, encoding="utf-8", newline="\n")
                 print(f"gravado {args.saida}", file=sys.stderr)
             else:
                 sys.stdout.write(texto)
+            return 0
+        if args.cmd == "branco":
+            from . import adaptacao as AD
+            x, y = AD.branco_de_temperatura(args.kelvin, args.tint)
+            print(json.dumps({"op": "chromatic_adaptation", "method": "bradford",
+                              "source_white": [round(x, 6), round(y, 6)]}))
             return 0
         if args.cmd == "migrar":
             texto = R.serializar(R.migrar_preview0(_ler(args.arquivo), args.id, args.nome))

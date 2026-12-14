@@ -12,6 +12,7 @@ from functools import lru_cache
 from math import isfinite
 
 from . import __version__
+from . import adaptacao as A
 from . import curvas as C
 from .motor import PESOS_BT709, balanco_branco, cdl, contraste, exposicao, misturar, rgb_finito, saturacao
 
@@ -19,7 +20,8 @@ ESQUEMA = "vangogh.recipe/1"
 ESQUEMA_V2 = "vangogh.recipe/2"
 ESQUEMA_V3 = "vangogh.recipe/3"
 ESQUEMA_V4 = "vangogh.recipe/4"
-ESQUEMAS = (ESQUEMA, ESQUEMA_V2, ESQUEMA_V3, ESQUEMA_V4)
+ESQUEMA_V5 = "vangogh.recipe/5"
+ESQUEMAS = (ESQUEMA, ESQUEMA_V2, ESQUEMA_V3, ESQUEMA_V4, ESQUEMA_V5)
 ESQUEMA_PREVIEW = "vangogh.preview/0"
 PREFIXO = "vangogh.recipe/"
 
@@ -64,6 +66,11 @@ CAMPOS_CAMADA = {
     "gains": (0.25, 4.0),
 }
 OPERACOES_V4 = {**OPERACOES_V3, "secondary": {"layers": None}}
+# v5 (F4, quarta parte): v4 mais adaptação cromática de Bradford (docs/receita-v5.md). O branco
+# da cena em xy CIE 1931; a interface converte temperatura e tint nesse xy.
+FAIXA_BRANCO = ((0.2, 0.6), (0.2, 0.5))
+METODOS_ADAPTACAO = ("bradford",)
+OPERACOES_V5 = {**OPERACOES_V4, "chromatic_adaptation": {"source_white": None, "method": None}}
 OPS_VETORIAIS = {"white_balance", "cdl"}  # parâmetros dessas operações são [R, G, B]
 NEUTROS = {"contrast": {"power": 1.0}, "exposure": {"ev": 0.0}, "saturation": {"amount": 1.0},
            "white_balance": {"gains": [1.0, 1.0, 1.0]},
@@ -72,7 +79,8 @@ CHAVES_RAIZ = {"schema", "id", "name", "revision", "domain", "operations", "inte
 OBRIGATORIAS = {"schema", "id", "name", "revision", "domain", "operations"}
 CHAVES_PROVENIENCIA = {"generator", "migrated_from"}
 RE_GERADOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,79}$")
-MIGRACOES = {"vangogh.preview/0", "vangogh.recipe/1", "vangogh.recipe/2", "vangogh.recipe/3"}
+MIGRACOES = {"vangogh.preview/0", "vangogh.recipe/1", "vangogh.recipe/2", "vangogh.recipe/3",
+             "vangogh.recipe/4"}
 RE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 MAX_NOME = 120
 
@@ -127,7 +135,8 @@ def _operacao(op, caminho, erros, vistos, tabela=OPERACOES):
     if tipo not in tabela:
         extra = (" (só existe em vangogh.recipe/2 e posteriores)" if tipo in OPERACOES_V2 else
                  " (só existe em vangogh.recipe/3 e posteriores)" if tipo in OPERACOES_V3 else
-                 " (só existe em vangogh.recipe/4)" if tipo in OPERACOES_V4 else "")
+                 " (só existe em vangogh.recipe/4 e posteriores)" if tipo in OPERACOES_V4 else
+                 " (só existe em vangogh.recipe/5)" if tipo in OPERACOES_V5 else "")
         erros.append(f"{caminho}.op: operação desconhecida {tipo!r}{extra}")
         return None
     if tipo in vistos:
@@ -139,6 +148,8 @@ def _operacao(op, caminho, erros, vistos, tabela=OPERACOES):
         return _operacao_curvas(op, caminho, erros, params, saida)
     if tipo == "secondary":
         return _operacao_secundaria(op, caminho, erros, saida)
+    if tipo == "chromatic_adaptation":
+        return _operacao_adaptacao(op, caminho, erros, saida)
     for k in sorted(set(op) - set(params) - {"op", "enabled"}):
         erros.append(f"{caminho}.{k}: parâmetro desconhecido para {tipo!r}")
     for k, faixa in params.items():
@@ -236,6 +247,32 @@ def _operacao_secundaria(op, caminho, erros, saida):
     return saida
 
 
+def _operacao_adaptacao(op, caminho, erros, saida):
+    for k in sorted(set(op) - {"op", "enabled", "source_white", "method"}):
+        erros.append(f"{caminho}.{k}: parâmetro desconhecido para 'chromatic_adaptation'")
+    metodo = op.get("method")
+    if "method" not in op:
+        erros.append(f"{caminho}.method: parâmetro obrigatório ausente")
+    elif metodo not in METODOS_ADAPTACAO:
+        erros.append(f"{caminho}.method: {metodo!r} não suportado (use {', '.join(METODOS_ADAPTACAO)})")
+    saida["method"] = metodo
+    v = op.get("source_white")
+    if "source_white" not in op:
+        erros.append(f"{caminho}.source_white: parâmetro obrigatório ausente")
+        saida["source_white"] = None
+    elif not (isinstance(v, list) and len(v) == 2):
+        erros.append(f"{caminho}.source_white: esperada lista [x, y]")
+        saida["source_white"] = None
+    else:
+        saida["source_white"] = [_num_finito(c, f"{caminho}.source_white[{i}]", FAIXA_BRANCO[i], erros)
+                                 for i, c in enumerate(v)]
+    ativo = op.get("enabled", True)
+    if not isinstance(ativo, bool):
+        erros.append(f"{caminho}.enabled: esperado booleano")
+    saida["enabled"] = ativo is not False
+    return saida
+
+
 def validar(doc):
     """Recebe um objeto já decodificado e devolve a forma canônica (dict novo).
 
@@ -252,7 +289,7 @@ def validar(doc):
         raise ReceitaInvalida([f"$.schema: versão não suportada {esquema!r}; este leitor aceita "
                                f"{' e '.join(ESQUEMAS)}"])
     tabela = {ESQUEMA: OPERACOES, ESQUEMA_V2: OPERACOES_V2, ESQUEMA_V3: OPERACOES_V3,
-              ESQUEMA_V4: OPERACOES_V4}[esquema]
+              ESQUEMA_V4: OPERACOES_V4, ESQUEMA_V5: OPERACOES_V5}[esquema]
 
     erros = []
     for k in sorted(set(doc) - CHAVES_RAIZ):
@@ -454,9 +491,17 @@ def aplicar(rgb, receita):
             x = C.aplicar_matiz(x, _curvas_op(op, CURVAS_MATIZ))
         elif op["op"] == "secondary":
             x = C.aplicar_secundaria(x, op["layers"])
+        elif op["op"] == "chromatic_adaptation":
+            if tuple(op["source_white"]) != A.D65:
+                x = A.aplicar(x, _matriz_adaptacao(tuple(op["source_white"])))
         else:  # validar() impede este caso.
             raise AssertionError(op["op"])
     return misturar(origem, x, receita["intensity"])
+
+
+@lru_cache(maxsize=64)
+def _matriz_adaptacao(branco):
+    return A.matriz(branco)
 
 
 def neutra(receita):
@@ -469,6 +514,8 @@ def neutra(receita):
         if op["op"] in OPS_CURVAS:
             t = OPS_CURVAS[op["op"]]
             return all(_curva_neutra(op, k, t) for k in t if k in op)
+        if op["op"] == "chromatic_adaptation":
+            return tuple(op["source_white"]) == A.D65
         if op["op"] == "secondary":
             return all(c["hue_shift"] == 0 and c["sat_gain"] == 1 and c["luma_offset"] == 0
                        and c["gains"] == [1.0, 1.0, 1.0] for c in op["layers"])
@@ -480,7 +527,7 @@ def migrar_v1(doc, gerador=None, alvo=ESQUEMA_V2):
     """v1 (ou v2) -> esquema `alvo` sem perda: as operações existem no alvo com o mesmo efeito,
     bit a bit. Uma receita já no alvo volta como está; não há rebaixamento."""
     r = validar(doc)
-    if alvo not in (ESQUEMA_V2, ESQUEMA_V3, ESQUEMA_V4):
+    if alvo not in (ESQUEMA_V2, ESQUEMA_V3, ESQUEMA_V4, ESQUEMA_V5):
         raise ValueError(f"alvo de migração não suportado {alvo!r}")
     if ESQUEMAS.index(r["schema"]) >= ESQUEMAS.index(alvo):
         if r["schema"] != alvo:

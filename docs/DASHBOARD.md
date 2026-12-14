@@ -90,4 +90,10 @@ Medido no Chromium 158 ([evidência](evidencias/f4-painel-editores-chromium.json
 
 Os 20 códigos são do tamanho da grade 33³, não da GPU: é o mesmo erro da LUT exportada para o editor, e o manifesto da LUT já o declara (`fidelity`). Nos exemplos do repositório a LUT fica em até 5 códigos ([teste](../dashboard/editor.test.js)).
 
-Limitações: sem waveform, parade e vectorscope; sem refino espacial da chave (D49); temperatura e tint ainda não existem como controle (só ganhos).
+Limitações: sem waveform, parade e vectorscope; sem refino espacial da chave (D49).
+
+## Temperatura, tint e conta-gotas de branco (14/12/2026)
+
+Os primeiros controles do painel dizem a luz da cena: **Temperatura da cena** (2.000 a 15.000 K, em mired) e **Tint** (±30, positivo = magenta). O botão **Conta-gotas de branco** usa a média 5×5 do original em torno do clique como branco da cena. A receita ganha a operação `chromatic_adaptation` (Bradford) e passa a v5; o detalhe e a medição que levou à matriz estão em [receita-v5.md](receita-v5.md). Em 6.504 K e tint 0 não há operação e o esquema continua o menor possível.
+
+Chromium 158, 31 de 31 verificações ([evidência](evidencias/f4-painel-temperatura-chromium.json)): receita v5 aberta igual ao Python (0 canais diferentes), salva sem edição com o mesmo hash, temperatura pelo teclado com resultado exato e conta-gotas que deixa a região clicada neutra a 1e-9.

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Modelo do painel, sem interface: estado completo dos controles <-> receita.
-// O painel edita, nesta ordem fixa: balanço de branco -> contraste -> exposição -> saturação ->
+// O painel edita, nesta ordem fixa: adaptação cromática (temperatura e tint) -> balanço de branco -> contraste -> exposição -> saturação ->
 // curvas -> curvas de matiz -> secundárias. A receita gravada usa o menor esquema que a
 // representa (v1 quando só há os três ajustes globais), para continuar legível pelos leitores antigos.
 (function (root) {
   "use strict";
   const R = typeof module === "object" && module.exports ? require("./receita.js") : root.VanGoghReceita;
-  const ORDER = ["white_balance", "contrast", "exposure", "saturation", "curves", "hue_curves", "secondary"];
-  const RANGES = { ev: [-2, 2], power: [0.5, 1.5], sat: [0, 2], intensity: [0, 1], gain: [0.5, 2] };
+  const ORDER = ["chromatic_adaptation", "white_balance", "contrast", "exposure", "saturation", "curves", "hue_curves", "secondary"];
+  const RANGES = { ev: [-2, 2], power: [0.5, 1.5], sat: [0, 2], intensity: [0, 1], gain: [0.5, 2],
+    temperature: [2000, 15000], tint: [-30, 30] };
   const TONE = ["master", "red", "green", "blue"];
   const HUE = ["hue_vs_hue", "hue_vs_sat", "hue_vs_luma", "luma_vs_sat"];
   const NEUTRAL_Y = { hue_vs_hue: 0, hue_vs_sat: 1, hue_vs_luma: 0, luma_vs_sat: 1 };
@@ -25,7 +26,8 @@
   }
 
   function emptyState() {
-    return { gains: [1, 1, 1], power: 1, ev: 0, sat: 1, intensity: 1,
+    // white: branco da cena em xy (null = D65, sem adaptação). Temperatura e tint só o exibem.
+    return { white: null, gains: [1, 1, 1], power: 1, ev: 0, sat: 1, intensity: 1,
       curves: Object.fromEntries(TONE.map(k => [k, identity()])),
       hue: Object.fromEntries(HUE.map(k => [k, []])), layers: [] };
   }
@@ -38,17 +40,21 @@
   function toRecipe(state, name = "Ajuste do painel") {
     const ops = [];
     let level = 1;
-    if (state.gains.some(g => g !== 1)) { ops.push({ op: "white_balance", gains: state.gains.slice() }); level = 2; }
+    const w = state.white;
+    if (w && !(w[0] === R.adaptation.D65[0] && w[1] === R.adaptation.D65[1])) {
+      ops.push({ op: "chromatic_adaptation", method: "bradford", source_white: w.slice() }); level = 5;
+    }
+    if (state.gains.some(g => g !== 1)) { ops.push({ op: "white_balance", gains: state.gains.slice() }); level = Math.max(level, 2); }
     ops.push({ op: "contrast", power: state.power, pivot: 0.18 }, { op: "exposure", ev: state.ev },
              { op: "saturation", amount: state.sat });
     const curves = {};
     for (const k of TONE) if (!isIdentity(state.curves[k])) curves[k] = copy(state.curves[k]);
-    if (Object.keys(curves).length) { ops.push({ op: "curves", ...curves }); level = 3; }
+    if (Object.keys(curves).length) { ops.push({ op: "curves", ...curves }); level = Math.max(level, 3); }
     const hue = {};
     for (const k of HUE) if (state.hue[k].length && !isNeutral(k, state.hue[k])) hue[k] = copy(state.hue[k]);
-    if (Object.keys(hue).length) { ops.push({ op: "hue_curves", ...hue }); level = 3; }
+    if (Object.keys(hue).length) { ops.push({ op: "hue_curves", ...hue }); level = Math.max(level, 3); }
     // Camadas sem correção também ficam: guardam a chave que o colorista montou (desfazer e salvar não a perdem).
-    if (state.layers.length) { ops.push({ op: "secondary", layers: state.layers.map(L => copy(L)) }); level = 4; }
+    if (state.layers.length) { ops.push({ op: "secondary", layers: state.layers.map(L => copy(L)) }); level = Math.max(level, 4); }
     return R.validate({ schema: R.SCHEMAS[level - 1], id: slug(name), name, revision: 1, domain: copy(DOMAIN),
       operations: ops, intensity: state.intensity, provenance: { generator: "vangogh painel" } });
   }
@@ -64,6 +70,7 @@
     for (const op of rec.operations) {
       if (!op.enabled) { problems.push(op.op + " desligada"); continue; }
       switch (op.op) {
+        case "chromatic_adaptation": st.white = op.source_white.slice(); break;
         case "white_balance": st.gains = op.gains.slice(); break;
         case "contrast": if (op.pivot !== 0.18) problems.push("pivô " + op.pivot); st.power = op.power; break;
         case "exposure": st.ev = op.ev; break;
@@ -121,7 +128,22 @@
     return best;
   }
 
-  const api = { ORDER, RANGES, TONE, HUE, HUE_VIEW, NEUTRAL_Y, emptyState, newLayer, toRecipe, fromRecipe,
+  // Temperatura e tint mostrados para o branco do estado; branco do estado para temperatura e tint.
+  const temperatureOf = state => state.white ? R.adaptation.temperatureFromWhite(state.white) : [R.adaptation.T_NEUTRAL, 0];
+  function setTemperature(state, t, tint) {
+    const w = R.adaptation.whiteFromTemperature(t, tint);
+    state.white = (w[0] === R.adaptation.D65[0] && w[1] === R.adaptation.D65[1]) ? null : w;
+  }
+  // Conta-gotas de branco: o pixel (RGB linear antes de qualquer ajuste) passa a ser o branco da cena.
+  // Devolve false se a cor está longe demais de um branco (fora da faixa da receita).
+  function setWhiteFromPixel(state, rgb) {
+    const w = R.adaptation.whiteOf(rgb), [[x0, x1], [y0, y1]] = R.adaptation.WHITE_RANGE;
+    if (!(w[0] >= x0 && w[0] <= x1 && w[1] >= y0 && w[1] <= y1)) return false;
+    state.white = w;
+    return true;
+  }
+
+  const api = { ORDER, temperatureOf, setTemperature, setWhiteFromPixel, RANGES, TONE, HUE, HUE_VIEW, NEUTRAL_Y, emptyState, newLayer, toRecipe, fromRecipe,
     addPoint, movePoint, removePoint, nearest, isIdentity, slug };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.VanGoghEditor = api;

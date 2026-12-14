@@ -1,0 +1,284 @@
+{
+ "checks": {
+  "inicio_revisao_1": {
+   "ok": true,
+   "detail": "Revisão 1 de 1 · sha256:437618a3…"
+  },
+  "desfazer_desabilitado_no_inicio": {
+   "ok": true
+  },
+  "imagem_local_aberta": {
+   "ok": true,
+   "detail": "Imagem aberta localmente · cores.png. Tratada como sRGB de 8 bits; perfil ICC ignorado; nada é enviado."
+  },
+  "pixels_iguais_ao_python_sol_de_trigo": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0
+   }
+  },
+  "teclado_altera_exposicao": {
+   "ok": true,
+   "detail": "-0,44 EV"
+  },
+  "revisao_2_apos_ajuste": {
+   "ok": true,
+   "detail": "Revisão 2 de 2 · sha256:5d1cb050…"
+  },
+  "ctrl_z_restaura_exatamente": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0,
+    "ev": "-0.45",
+    "rev": "Revisão 1 de 2 · sha256:437618a3…"
+   }
+  },
+  "ctrl_y_refaz": {
+   "ok": true,
+   "detail": "Revisão 2 de 2 · sha256:5d1cb050…"
+  },
+  "receita_com_intensidade_aberta_e_igual_ao_python": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0,
+    "status": "Receita aberta · meia-intensidade (revisão 1 do arquivo)."
+   }
+  },
+  "abrir_receita_descarta_refazer": {
+   "ok": true
+  },
+  "todos_os_controles_ativos_por_tab": {
+   "ok": true,
+   "detail": {
+    "ativos": [
+     "undo",
+     "openImg",
+     "open",
+     "save",
+     "synthetic",
+     "split",
+     "temp",
+     "tint",
+     "whitePick",
+     "gainR",
+     "gainB",
+     "ev",
+     "power",
+     "sat",
+     "intensity",
+     "reset",
+     "curve",
+     "curveReset",
+     "addLayer"
+    ],
+    "ordem": [
+     "power",
+     "sat",
+     "intensity",
+     "BODY",
+     "undo",
+     "openImg",
+     "open",
+     "save",
+     "synthetic",
+     "split",
+     "BUTTON",
+     "BUTTON",
+     "BUTTON",
+     "BUTTON",
+     "curveReset",
+     "BUTTON",
+     "BUTTON",
+     "BUTTON",
+     "BUTTON",
+     "BUTTON",
+     "BUTTON",
+     "BUTTON",
+     "BUTTON",
+     "curve",
+     "addLayer",
+     "reset",
+     "temp",
+     "tint",
+     "whitePick",
+     "gainR",
+     "gainB",
+     "ev",
+     "power",
+     "sat",
+     "intensity",
+     "BODY",
+     "undo",
+     "openImg",
+     "open",
+     "save"
+    ]
+   }
+  },
+  "receita_v4_igual_ao_python": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0,
+    "status": "Receita aberta · Exemplo v4: céu mais fundo, verdes contidos (revisão 1 do arquivo)."
+   }
+  },
+  "receita_v4_editavel": {
+   "ok": true,
+   "detail": "Receita aberta · Exemplo v4: céu mais fundo, verdes contidos (revisão 1 do arquivo)."
+  },
+  "download_v4_mesmo_hash_sem_edicao": {
+   "ok": true
+  },
+  "curva_editada_pelo_teclado_exata": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0,
+    "master": [
+     [
+      0,
+      0
+     ],
+     [
+      0.125,
+      0.15
+     ],
+     [
+      0.25,
+      0.21
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.75,
+      0.79
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   }
+  },
+  "webgl2_disponivel": {
+   "ok": true,
+   "detail": "Prévia ao vivo em GPU (WebGL2, LUT 33³); ao soltar, o resultado exato."
+  },
+  "previa_gpu_igual_a_lut_simulada": {
+   "ok": true,
+   "detail": {
+    "gpu_vs_lut": {
+     "canais_diferentes": 0,
+     "max_codigos": 0
+    },
+    "lut_vs_exato": {
+     "canais_diferentes": 267,
+     "max_codigos": 20
+    },
+    "gpu_vs_exato": {
+     "canais_diferentes": 267,
+     "max_codigos": 20
+    },
+    "modo": "Prévia GPU (LUT 33³) · solte o controle para o resultado exato"
+   }
+  },
+  "ao_soltar_volta_ao_exato": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0
+   }
+  },
+  "ver_chave_mostra_mascara_cinza": {
+   "ok": true,
+   "detail": "Chave da camada 1 (branco = dentro), exata"
+  },
+  "conta_gotas_pega_o_matiz": {
+   "ok": true,
+   "detail": {
+    "matiz": 0.6883,
+    "pixel": [
+     22,
+     30,
+     214
+    ]
+   }
+  },
+  "receita_cdl_visualizacao_exata": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0,
+    "viewing": "Visualização exata · receita v2 · balanço de branco → ASC CDL → saturação. Os controles não representam esta receita sem perda: escolha um visual ou Zerar para voltar a editar."
+   }
+  },
+  "download_cdl_mesmo_hash": {
+   "ok": true
+  },
+  "desfazer_sai_da_visualizacao": {
+   "ok": true
+  },
+  "refazer_volta_a_cdl": {
+   "ok": true
+  },
+  "zerar_destrava": {
+   "ok": true
+  },
+  "receita_v5_igual_ao_python": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0,
+    "temp": "3200 K",
+    "tint": "0,0"
+   }
+  },
+  "download_v5_mesmo_hash_sem_edicao": {
+   "ok": true
+  },
+  "temperatura_pelo_teclado_exata": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0,
+    "temp": "6156 K",
+    "branco": [
+     0.3185101864910916,
+     0.3345705735363979
+    ]
+   }
+  },
+  "conta_gotas_de_branco_neutraliza": {
+   "ok": true,
+   "detail": {
+    "pixel": 292,
+    "branco": [
+     0.33026632982190257,
+     0.33682104811391766
+    ],
+    "saida": [
+     0.41519269566877764,
+     0.4151926956687778,
+     0.4151926956687781
+    ],
+    "status": "Branco da cena = 5568 K, tint 4,3 (pixel 4, 9)."
+   }
+  },
+  "sem_requisicoes_de_rede": {
+   "ok": true,
+   "detail": []
+  },
+  "sem_erros_no_console": {
+   "ok": true,
+   "detail": []
+  }
+ },
+ "chromium": "158.0.8127.88",
+ "ok": true
+}

@@ -48,7 +48,7 @@ A borda da chave é estreita, então a LUT erra mais aqui do que nas operações
 
 O núcleo do painel (`dashboard/receita.js` e `cor.js`, sem interface) lê, valida, calcula o hash e aplica v1 a v4, com a mesma matemática do Python. Esse núcleo é a peça que o executável e os futuros plugins reaproveitam.
 
-- **Paridade:** hash idêntico ao do Python para os exemplos v2 a v4 ([canonicos.json](../vetores/canonicos.json)). Valores em ponto flutuante a 1e-12 em 205 cores com negativos e superbrancos ([receitas-v2-v4.json](../vetores/receitas-v2-v4.json)). Pixels sRGB de 8 bits idênticos ao Python nos dois caminhos de renderização: 0 de 23.040 canais diferentes.
+- **Paridade:** hash idêntico ao do Python para os exemplos v2 a v4 ([canonicos.json](../vetores/canonicos.json)). Valores em ponto flutuante a 1e-12 em 205 cores com negativos e superbrancos ([receitas-v2-v5.json](../vetores/receitas-v2-v5.json)). Pixels sRGB de 8 bits idênticos ao Python nos dois caminhos de renderização: 0 de 23.040 canais diferentes.
 - **Abrir receita v2 a v4:** a imagem é desenhada exatamente como a receita manda, e os controles ficam travados com a lista de operações. "Baixar" devolve a mesma receita (mesmo hash). Desfazer, refazer e Zerar entram e saem desse modo. Ensaio no Chromium: [f4-painel-v4-chromium.json](evidencias/f4-painel-v4-chromium.json), 19 de 19 verificações.
 - **Caminho rápido por canal:** balanço, CDL e curvas por canal têm uma tabela por canal. Antes havia uma tabela só, o que estaria errado para essas operações. Curvas de matiz e secundárias misturam canais e vão pelo caminho por pixel.
 

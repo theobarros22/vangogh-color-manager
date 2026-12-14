@@ -23,6 +23,31 @@ test("vetores batem com a fórmula independente", () => {
   }
 });
 
+test("receitas v2 a v4 batem com o Python a 1e-12", () => {
+  const v = JSON.parse(read("vetores/receitas-v2-v4.json"));
+  for (const [name, c] of Object.entries(v.casos)) {
+    const rec = R.parse(read(c.arquivo));
+    v.entradas.forEach((x, i) => R.apply(x, rec).forEach((y, k) => {
+      assert.ok(Math.abs(y - c.saidas[i][k]) <= v.tolerancia_absoluta, `${name} ${x} canal ${k}: ${y} vs ${c.saidas[i][k]}`);
+    }));
+  }
+});
+
+test("v2 a v4: mesmas recusas do Python", () => {
+  const dom = { input: { ...R.DOMAIN }, output: { ...R.DOMAIN } };
+  const base = (schema, ops) => ({ schema, id: "x", name: "X", revision: 1, domain: dom, operations: ops });
+  const casos = [
+    [base("vangogh.recipe/1", [{ op: "white_balance", gains: [1, 1, 1] }]), "só existe em vangogh.recipe/2"],
+    [base("vangogh.recipe/2", [{ op: "curves", master: [[0, 0], [1, 1]] }]), "só existe em vangogh.recipe/3"],
+    [base("vangogh.recipe/3", [{ op: "secondary", layers: [] }]), "só existe em vangogh.recipe/4"],
+    [base("vangogh.recipe/3", [{ op: "curves", master: [[0.5, 0], [0.2, 1]] }]), "estritamente crescente"],
+    [base("vangogh.recipe/3", [{ op: "curves" }]), "ao menos uma curva"],
+    [base("vangogh.recipe/2", [{ op: "cdl", slope: [1, 1, 1], offset: [0, 0, 0], power: [1, 0, 1] }]), "power[1]"],
+    [base("vangogh.recipe/4", [{ op: "secondary", layers: [{ hue: 0 }] }]), "layers[0].hue_width"],
+  ];
+  for (const [doc, campo] of casos) assert.throws(() => R.validate(doc), e => e instanceof R.InvalidRecipe && e.message.includes(campo), campo);
+});
+
 test("recusa os mesmos documentos que o Python", () => {
   for (const c of invalid) {
     assert.throws(() => R.parse(c.texto), err => err instanceof R.InvalidRecipe && err.message.includes(c.campo), c.caso);
@@ -37,7 +62,7 @@ test("migração de preview/0 equivale ao Sol de trigo", () => {
 });
 
 test("salvar e reabrir conserva a receita", () => {
-  for (const f of ["identity", "wheat", "piloto-alvo"]) {
+  for (const f of ["identity", "wheat", "piloto-alvo", "v2-balanco-cdl", "v3-curvas", "v4-secundaria"]) {
     const rec = R.parse(read(`examples/${f}.json`));
     const again = R.parse(R.serialize(R.parse(R.serialize(rec))));
     assert.deepEqual(again, rec);

@@ -31,6 +31,8 @@ test("caminho rápido só quando a saturação é a última operação ativa", (
   assert.ok(C.plan(R.validate(vec.casos["wheat"].receita)));
   assert.equal(C.plan(R.validate(vec.casos["ordem-invertida"].receita)), null);
   assert.ok(C.plan(R.validate(vec.casos["desligada"].receita)));
+  assert.ok(C.plan(R.validate(vec.casos["v2-por-canal"].receita)), "balanço e curvas por canal usam tabela");
+  assert.equal(C.plan(R.validate(vec.casos["v4-secundaria"].receita)), null, "secundária mistura canais");
 });
 
 test("histórico segue a regra de vangogh.pilha.Historico", () => {

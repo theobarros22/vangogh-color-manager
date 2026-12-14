@@ -18,7 +18,8 @@ from .motor import PESOS_BT709, balanco_branco, cdl, contraste, exposicao, mistu
 ESQUEMA = "vangogh.recipe/1"
 ESQUEMA_V2 = "vangogh.recipe/2"
 ESQUEMA_V3 = "vangogh.recipe/3"
-ESQUEMAS = (ESQUEMA, ESQUEMA_V2, ESQUEMA_V3)
+ESQUEMA_V4 = "vangogh.recipe/4"
+ESQUEMAS = (ESQUEMA, ESQUEMA_V2, ESQUEMA_V3, ESQUEMA_V4)
 ESQUEMA_PREVIEW = "vangogh.preview/0"
 PREFIXO = "vangogh.recipe/"
 
@@ -53,6 +54,16 @@ CURVAS_MATIZ = {
 }
 OPS_CURVAS = {"curves": CURVAS_TOM, "hue_curves": CURVAS_MATIZ}
 OPERACOES_V3 = {**OPERACOES_V2, "curves": CURVAS_TOM, "hue_curves": CURVAS_MATIZ}
+# v4 (F4, terceira parte): v3 mais secundárias com chave (docs/receita-v4.md). Uma operação
+# `secondary` com 1 a 8 camadas, aplicadas em sequência; todos os campos são obrigatórios.
+MAX_CAMADAS = 8
+CAMPOS_CAMADA = {
+    "hue": (0.0, 0.999999), "hue_width": (0.0, 1.0), "sat_min": (0.0, 1.0),
+    "luma_min": (0.0, 1.0), "luma_max": (0.0, 1.0), "softness": (0.001, 0.5),
+    "hue_shift": (-0.5, 0.5), "sat_gain": (0.0, 4.0), "luma_offset": (-0.5, 0.5),
+    "gains": (0.25, 4.0),
+}
+OPERACOES_V4 = {**OPERACOES_V3, "secondary": {"layers": None}}
 OPS_VETORIAIS = {"white_balance", "cdl"}  # parâmetros dessas operações são [R, G, B]
 NEUTROS = {"contrast": {"power": 1.0}, "exposure": {"ev": 0.0}, "saturation": {"amount": 1.0},
            "white_balance": {"gains": [1.0, 1.0, 1.0]},
@@ -61,7 +72,7 @@ CHAVES_RAIZ = {"schema", "id", "name", "revision", "domain", "operations", "inte
 OBRIGATORIAS = {"schema", "id", "name", "revision", "domain", "operations"}
 CHAVES_PROVENIENCIA = {"generator", "migrated_from"}
 RE_GERADOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,79}$")
-MIGRACOES = {"vangogh.preview/0", "vangogh.recipe/1", "vangogh.recipe/2"}
+MIGRACOES = {"vangogh.preview/0", "vangogh.recipe/1", "vangogh.recipe/2", "vangogh.recipe/3"}
 RE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 MAX_NOME = 120
 
@@ -115,7 +126,8 @@ def _operacao(op, caminho, erros, vistos, tabela=OPERACOES):
     tipo = op.get("op")
     if tipo not in tabela:
         extra = (" (só existe em vangogh.recipe/2 e posteriores)" if tipo in OPERACOES_V2 else
-                 " (só existe em vangogh.recipe/3)" if tipo in OPERACOES_V3 else "")
+                 " (só existe em vangogh.recipe/3 e posteriores)" if tipo in OPERACOES_V3 else
+                 " (só existe em vangogh.recipe/4)" if tipo in OPERACOES_V4 else "")
         erros.append(f"{caminho}.op: operação desconhecida {tipo!r}{extra}")
         return None
     if tipo in vistos:
@@ -125,6 +137,8 @@ def _operacao(op, caminho, erros, vistos, tabela=OPERACOES):
     saida = {"op": tipo}
     if tipo in OPS_CURVAS:
         return _operacao_curvas(op, caminho, erros, params, saida)
+    if tipo == "secondary":
+        return _operacao_secundaria(op, caminho, erros, saida)
     for k in sorted(set(op) - set(params) - {"op", "enabled"}):
         erros.append(f"{caminho}.{k}: parâmetro desconhecido para {tipo!r}")
     for k, faixa in params.items():
@@ -183,6 +197,45 @@ def _operacao_curvas(op, caminho, erros, params, saida):
     return saida
 
 
+def _operacao_secundaria(op, caminho, erros, saida):
+    for k in sorted(set(op) - {"op", "enabled", "layers"}):
+        erros.append(f"{caminho}.{k}: parâmetro desconhecido para 'secondary'")
+    camadas = op.get("layers")
+    lista = []
+    if not (isinstance(camadas, list) and 1 <= len(camadas) <= MAX_CAMADAS):
+        erros.append(f"{caminho}.layers: esperada lista de 1 a {MAX_CAMADAS} camadas")
+    else:
+        for i, cam in enumerate(camadas):
+            p = f"{caminho}.layers[{i}]"
+            if not isinstance(cam, dict):
+                erros.append(f"{p}: esperado objeto")
+                continue
+            for k in sorted(set(cam) - set(CAMPOS_CAMADA)):
+                erros.append(f"{p}.{k}: campo desconhecido")
+            out = {}
+            for k, faixa in CAMPOS_CAMADA.items():
+                if k not in cam:
+                    erros.append(f"{p}.{k}: campo obrigatório ausente")
+                elif k == "gains":
+                    v = cam[k]
+                    if not (isinstance(v, list) and len(v) == 3):
+                        erros.append(f"{p}.gains: esperada lista [R, G, B]")
+                    else:
+                        out[k] = [_num_finito(c, f"{p}.gains[{j}]", faixa, erros) for j, c in enumerate(v)]
+                else:
+                    out[k] = _num_finito(cam[k], f"{p}.{k}", faixa, erros)
+            if isinstance(out.get("luma_min"), float) and isinstance(out.get("luma_max"), float) \
+                    and out["luma_min"] > out["luma_max"]:
+                erros.append(f"{p}.luma_min: maior que luma_max")
+            lista.append(out)
+    saida["layers"] = lista
+    ativo = op.get("enabled", True)
+    if not isinstance(ativo, bool):
+        erros.append(f"{caminho}.enabled: esperado booleano")
+    saida["enabled"] = ativo is not False
+    return saida
+
+
 def validar(doc):
     """Recebe um objeto já decodificado e devolve a forma canônica (dict novo).
 
@@ -198,7 +251,8 @@ def validar(doc):
     if esquema not in ESQUEMAS:
         raise ReceitaInvalida([f"$.schema: versão não suportada {esquema!r}; este leitor aceita "
                                f"{' e '.join(ESQUEMAS)}"])
-    tabela = {ESQUEMA: OPERACOES, ESQUEMA_V2: OPERACOES_V2, ESQUEMA_V3: OPERACOES_V3}[esquema]
+    tabela = {ESQUEMA: OPERACOES, ESQUEMA_V2: OPERACOES_V2, ESQUEMA_V3: OPERACOES_V3,
+              ESQUEMA_V4: OPERACOES_V4}[esquema]
 
     erros = []
     for k in sorted(set(doc) - CHAVES_RAIZ):
@@ -398,6 +452,8 @@ def aplicar(rgb, receita):
             x = C.aplicar_tom(x, _curvas_op(op, CURVAS_TOM))
         elif op["op"] == "hue_curves":
             x = C.aplicar_matiz(x, _curvas_op(op, CURVAS_MATIZ))
+        elif op["op"] == "secondary":
+            x = C.aplicar_secundaria(x, op["layers"])
         else:  # validar() impede este caso.
             raise AssertionError(op["op"])
     return misturar(origem, x, receita["intensity"])
@@ -413,6 +469,9 @@ def neutra(receita):
         if op["op"] in OPS_CURVAS:
             t = OPS_CURVAS[op["op"]]
             return all(_curva_neutra(op, k, t) for k in t if k in op)
+        if op["op"] == "secondary":
+            return all(c["hue_shift"] == 0 and c["sat_gain"] == 1 and c["luma_offset"] == 0
+                       and c["gains"] == [1.0, 1.0, 1.0] for c in op["layers"])
         return all(op[k] == v for k, v in NEUTROS[op["op"]].items())
     return all(op_neutra(op) for op in receita["operations"])
 
@@ -421,7 +480,7 @@ def migrar_v1(doc, gerador=None, alvo=ESQUEMA_V2):
     """v1 (ou v2) -> esquema `alvo` sem perda: as operações existem no alvo com o mesmo efeito,
     bit a bit. Uma receita já no alvo volta como está; não há rebaixamento."""
     r = validar(doc)
-    if alvo not in (ESQUEMA_V2, ESQUEMA_V3):
+    if alvo not in (ESQUEMA_V2, ESQUEMA_V3, ESQUEMA_V4):
         raise ValueError(f"alvo de migração não suportado {alvo!r}")
     if ESQUEMAS.index(r["schema"]) >= ESQUEMAS.index(alvo):
         if r["schema"] != alvo:

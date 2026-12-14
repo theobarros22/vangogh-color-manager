@@ -8,6 +8,7 @@ O VanGogh é distribuído sob a Apache License 2.0 (`LICENSE`). Partes abaixo de
 - O que foi portado de Rust para Python, com reescrita e testes próprios:
   - `vangogh/curvas.py`: interpolação das curvas (`curve_lut`, `hue_lut`, `vs_sat_lut` em `crates/render/src/effects.rs`) e a regra de inclinação 1 fora de [0, 1].
   - `research/experiments/casamento_faixas.py`: estatísticas Oklab por faixa tonal, peso de pele e resíduos (`crates/render/src/color_match.rs`). Só experimento; não entra no motor.
+  - `vangogh/curvas.py` (`chave`) e `dashboard/receita.js` (`key`): a chave de secundária, adaptada de `hsl_key` em `crates/render/src/effects.rs` (rampas de matiz, saturação mínima e faixa de luma com suavidade; limites nas pontas desligados). `dashboard/receita.js` também espelha as curvas.
   - Ideia, sem código: o manifesto da LUT declara o que ela não carrega (`crates/render/src/lumetri_cube.rs`).
 - Nada da interface, da GPU, dos presets nem das marcas do FilmCraft ou do ArtCraft foi copiado.
 

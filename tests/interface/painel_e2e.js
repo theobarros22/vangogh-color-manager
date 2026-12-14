@@ -88,6 +88,28 @@ function png(file) {
   for (const id of precisa) if (!(await page.locator("#" + id).isDisabled())) ativos.push(id);
   check("todos_os_controles_ativos_por_tab", ativos.every(id => order.includes(id)), { ativos, ordem: order.slice(0, 16) });
 
+  // Receita v4 (curvas + secundárias): visualização exata, controles travados, download sem perda.
+  const v4 = path.join(ROOT, "examples/v4-secundaria.json");
+  n = await rendered();
+  await page.setInputFiles("#file", v4); await waitRender(n);
+  const p4 = compare(await pixels(), "v4-secundaria");
+  check("receita_v4_igual_ao_python", p4.canais_diferentes === 0, { ...p4, status: await text("status") });
+  check("receita_v4_trava_controles", (await page.locator("#ev").isDisabled()) && !(await page.locator("#viewing").isHidden()),
+        await text("viewing"));
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#save")]);
+  const baixada = fs.readFileSync(await dl.path(), "utf8");
+  const R = require(path.join(ROOT, "dashboard/receita.js"));
+  check("download_v4_mesmo_hash", R.hash(R.parse(baixada)) === R.hash(R.parse(fs.readFileSync(v4, "utf8"))));
+  n = await rendered();
+  await page.keyboard.press("Control+z"); await waitRender(n);
+  check("desfazer_sai_da_visualizacao", !(await page.locator("#ev").isDisabled()) && (await text("intensityVal")) === "50%");
+  n = await rendered();
+  await page.keyboard.press("Control+y"); await waitRender(n);
+  check("refazer_volta_a_v4", await page.locator("#ev").isDisabled());
+  n = await rendered();
+  await page.click("#reset"); await waitRender(n);
+  check("zerar_destrava", !(await page.locator("#ev").isDisabled()) && await page.locator("#viewing").isHidden());
+
   check("sem_requisicoes_de_rede", requests.every(u => u.startsWith("file://")), requests.filter(u => !u.startsWith("file://")));
   check("sem_erros_no_console", errors.length === 0, errors);
   if (shot) {

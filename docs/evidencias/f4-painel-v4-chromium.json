@@ -1,0 +1,124 @@
+{
+ "checks": {
+  "inicio_revisao_1": {
+   "ok": true,
+   "detail": "Revisão 1 de 1 · sha256:437618a3…"
+  },
+  "desfazer_desabilitado_no_inicio": {
+   "ok": true
+  },
+  "imagem_local_aberta": {
+   "ok": true,
+   "detail": "Imagem aberta localmente · cores.png. Tratada como sRGB de 8 bits; perfil ICC ignorado; nada é enviado."
+  },
+  "pixels_iguais_ao_python_sol_de_trigo": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0
+   }
+  },
+  "teclado_altera_exposicao": {
+   "ok": true,
+   "detail": "-0,44 EV"
+  },
+  "revisao_2_apos_ajuste": {
+   "ok": true,
+   "detail": "Revisão 2 de 2 · sha256:5d1cb050…"
+  },
+  "ctrl_z_restaura_exatamente": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0,
+    "ev": "-0.45",
+    "rev": "Revisão 1 de 2 · sha256:437618a3…"
+   }
+  },
+  "ctrl_y_refaz": {
+   "ok": true,
+   "detail": "Revisão 2 de 2 · sha256:5d1cb050…"
+  },
+  "receita_com_intensidade_aberta_e_igual_ao_python": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0,
+    "status": "Receita aberta · meia-intensidade (revisão 1 do arquivo)."
+   }
+  },
+  "abrir_receita_descarta_refazer": {
+   "ok": true
+  },
+  "todos_os_controles_ativos_por_tab": {
+   "ok": true,
+   "detail": {
+    "ativos": [
+     "undo",
+     "openImg",
+     "open",
+     "save",
+     "synthetic",
+     "split",
+     "ev",
+     "power",
+     "sat",
+     "intensity",
+     "reset"
+    ],
+    "ordem": [
+     "power",
+     "sat",
+     "intensity",
+     "BODY",
+     "undo",
+     "openImg",
+     "open",
+     "save",
+     "synthetic",
+     "split",
+     "BUTTON",
+     "BUTTON",
+     "BUTTON",
+     "BUTTON",
+     "reset",
+     "ev"
+    ]
+   }
+  },
+  "receita_v4_igual_ao_python": {
+   "ok": true,
+   "detail": {
+    "canais_diferentes": 0,
+    "max_codigos": 0,
+    "status": "Receita aberta para visualização exata · Exemplo v4: céu mais fundo, verdes contidos (receita v4 tem operações que os controles não têm; ordem curves → secondary difere da ordem do painel; curves; secondary)."
+   }
+  },
+  "receita_v4_trava_controles": {
+   "ok": true,
+   "detail": "Visualização exata · receita v4 · curvas → secundárias. Os controles editam só contraste, exposição e saturação: escolha um visual ou Zerar para voltar a editar."
+  },
+  "download_v4_mesmo_hash": {
+   "ok": true
+  },
+  "desfazer_sai_da_visualizacao": {
+   "ok": true
+  },
+  "refazer_volta_a_v4": {
+   "ok": true
+  },
+  "zerar_destrava": {
+   "ok": true
+  },
+  "sem_requisicoes_de_rede": {
+   "ok": true,
+   "detail": []
+  },
+  "sem_erros_no_console": {
+   "ok": true,
+   "detail": []
+  }
+ },
+ "chromium": "158.0.8127.88",
+ "ok": true
+}

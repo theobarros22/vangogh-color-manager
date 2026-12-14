@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Renderização da prévia: sRGB 8 bits -> RGB linear BT.709 -> receita v1 -> sRGB 8 bits.
+// Renderização da prévia: sRGB 8 bits -> RGB linear BT.709 -> receita (v1 a v4) -> sRGB 8 bits.
 // Mesma cadeia de vangogh.espacos + vangogh.receita, conferida pixel a pixel por
 // vetores/pixels-srgb8.json. Sem dependências; roda no navegador e no Node.
 (function (root) {
@@ -16,14 +16,18 @@
   const to8 = v => Math.floor(255 * encode(v < 0 ? 0 : v > 1 ? 1 : v) + 0.5);
 
   // Caminho rápido quando a receita é "operações por canal, depois no máximo uma saturação":
-  // tabela de 256 entradas para a parte por canal. Fora disso, aplica a receita por pixel.
+  // uma tabela de 256 entradas por canal (balanço, CDL e curvas por canal diferem entre R, G e B).
+  // Curvas de matiz e secundárias misturam canais: aí a receita é aplicada por pixel.
   function plan(recipe) {
     const ops = recipe.operations.filter(o => o.enabled);
     const satAt = ops.findIndex(o => o.op === "saturation");
     if (satAt !== -1 && satAt !== ops.length - 1) return null;
-    const perChannel = { ...recipe, intensity: 1, operations: satAt === -1 ? ops : ops.slice(0, -1) };
-    const table = Float64Array.from(LIN, c => R.apply([c, c, c], perChannel)[0]);
-    return { table, sat: satAt === -1 ? null : ops[satAt].amount, k: recipe.intensity };
+    const head = satAt === -1 ? ops : ops.slice(0, -1);
+    if (!head.every(o => R.PER_CHANNEL.includes(o.op))) return null;
+    const perChannel = { ...recipe, intensity: 1, operations: head };
+    const t = [new Float64Array(256), new Float64Array(256), new Float64Array(256)];
+    LIN.forEach((c, i) => { const v = R.apply([c, c, c], perChannel); t[0][i] = v[0]; t[1][i] = v[1]; t[2][i] = v[2]; });
+    return { table: t, sat: satAt === -1 ? null : ops[satAt].amount, k: recipe.intensity };
   }
 
   function render(src, dst, recipe, opts = {}) {
@@ -34,7 +38,7 @@
     for (let i = 0; i < src.length; i += 4) {
       const a0 = LIN[src[i]], a1 = LIN[src[i + 1]], a2 = LIN[src[i + 2]];
       if (p) {
-        let x0 = p.table[src[i]], x1 = p.table[src[i + 1]], x2 = p.table[src[i + 2]];
+        let x0 = p.table[0][src[i]], x1 = p.table[1][src[i + 1]], x2 = p.table[2][src[i + 2]];
         if (p.sat !== null) {
           const y = W[0] * x0 + W[1] * x1 + W[2] * x2;
           x0 = y + p.sat * (x0 - y); x1 = y + p.sat * (x1 - y); x2 = y + p.sat * (x2 - y);

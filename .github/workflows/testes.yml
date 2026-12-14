@@ -35,7 +35,7 @@ jobs:
           PYTHONIOENCODING: cp1252
         run: python -m unittest tests.clonar.test_clonar.PontaAPonta.test_cli_pares_em_422_prores
       - name: Testar o leitor de receita do painel
-        run: node --test dashboard/receita.test.js dashboard/painel.test.js dashboard/editor.test.js
+        run: node --test dashboard/receita.test.js dashboard/painel.test.js dashboard/editor.test.js dashboard/scopes.test.js
       - name: Conferir vetores contra a fórmula independente
         run: |
           python vetores/gerar.py

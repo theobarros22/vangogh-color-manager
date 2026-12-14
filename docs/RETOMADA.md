@@ -53,7 +53,7 @@ Continue a implementação do VanGogh Color Manager em https://github.com/theoba
 
 Rode python -m unittest -v (requer FFmpeg com zscale, lut3d e scdet), node --test dashboard/receita.test.js dashboard/painel.test.js e python -B research/benchmarks/video.py.
 
-Continue F4 (docs/receita-v2.md e docs/receita-v3.md: balanço de branco, ASC CDL e curvas de tom e de matiz já existem no Python, com migração e clonar --balanco): secundárias com chave HSL, leitor v2/v3 no painel (dashboard/receita.js) com paridade Python/JavaScript, e temperatura/tint na interface convertidos para ganhos. Depois, F5: casamento entre planos (o casamento entre câmeras por carta já existe) e o teste com carta nas quatro câmeras.
+Continue F4 (docs/receita-v2.md e docs/receita-v3.md: balanço de branco, ASC CDL e curvas de tom e de matiz já existem no Python, com migração e clonar --balanco): (feito: secundárias na receita v4 e painel visualizando v1 a v4, docs/receita-v4.md) editores de curvas e secundárias no painel com prévia em GPU, leitor v2/v3 no painel (dashboard/receita.js) com paridade Python/JavaScript, e temperatura/tint na interface convertidos para ganhos. Depois, F5: casamento entre planos (o casamento entre câmeras por carta já existe) e o teste com carta nas quatro câmeras.
 
 Acompanhe RE-01, RE-02 e RE-05. Não altere resultados históricos. Não publique mídia privada nem binários de terceiros. Atualize este checkpoint, docs/PLANO.md e as evidências no mesmo PR.
 ```

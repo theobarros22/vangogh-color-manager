@@ -75,6 +75,21 @@ const state={ev:0,power:1,sat:1,intensity:1};
 const params=()=>keys.map(k=>state[k]);
 const RANGES={ev:[-2,2],power:[.5,1.5],sat:[0,2],intensity:[0,1]};
 let lookName="Ajuste do painel";
+// Receita aberta que os controles não representam (v2 a v4, ou v1 fora das faixas): é
+// desenhada exatamente como está, os controles ficam travados e "Baixar" devolve os mesmos bytes canônicos.
+let opened=null;
+const NOMES_OP={contrast:"contraste",exposure:"exposição",saturation:"saturação",white_balance:"balanço de branco",
+  cdl:"ASC CDL",curves:"curvas",hue_curves:"curvas de matiz",secondary:"secundárias"};
+function lockControls(rec){
+  opened=rec;
+  keys.forEach(k=>{el(k).disabled=Boolean(rec);});
+  el("viewing").hidden=!rec;
+  if(rec){
+    el("viewing").textContent="Visualização exata · "+rec.schema.replace("vangogh.recipe/","receita v")+" · "+
+      rec.operations.filter(o=>o.enabled).map(o=>NOMES_OP[o.op]||o.op).join(" → ")+
+      ". Os controles editam só contraste, exposição e saturação: escolha um visual ou Zerar para voltar a editar.";
+  }
+}
 const looks=[["Neutro",0,1,1,1],["Sol de trigo",-.45,1.12,.97,1],["Bruma",.31,.8,.64,1],["Prata",-.2,1.21,0,1]];
 function draw(){
   const values=params();
@@ -92,10 +107,10 @@ function draw(){
   });
   el("clip").textContent=(100*outside/(W*H)).toFixed(2).replace(".",",")+"% dos pixels fora da faixa antes do recorte · "+
     Math.round(ms)+" ms para "+W+" × "+H+".";
-  keys.forEach((k,i)=>el(k+"Val").textContent=k==="intensity"?Math.round(values[i]*100)+"%":
+  keys.forEach((k,i)=>el(k+"Val").textContent=opened?(k==="intensity"?Math.round(opened.intensity*100)+"%":"—"):k==="intensity"?Math.round(values[i]*100)+"%":
     values[i].toFixed(2).replace(".",",")+(i?"":" EV"));
   [...el("presets").children].forEach((btn,i)=>{
-    btn.setAttribute("aria-pressed",String(values.every((v,k)=>v===looks[i][k+1])));
+    btn.setAttribute("aria-pressed",String(!opened&&values.every((v,k)=>v===looks[i][k+1])));
   });
   document.body.dataset.rendered=String(Number(document.body.dataset.rendered||0)+1);
 }
@@ -103,6 +118,7 @@ function setParams(values){
   keys.forEach((k,i)=>{state[k]=values[i];el(k).value=values[i];});
 }
 function choose(look){
+  lockControls(null);
   setParams(look.slice(1));
   lookName=look[0];
   draw();
@@ -156,6 +172,7 @@ function recipeFrom(name,ev,power,amount,intensity){
     intensity,provenance:{generator:"vangogh painel"}});
 }
 function currentRecipe(){
+  if(opened)return opened;
   const [ev,power,amount,intensity]=params();
   return recipeFrom(lookName,ev,power,amount,intensity);
 }
@@ -163,6 +180,7 @@ function currentRecipe(){
 // com intensidade 1 e dentro das faixas dos controles. O resto é recusado, nunca ajustado.
 function toPanel(rec){
   const problems=[], v={ev:0,power:1,sat:1,intensity:rec.intensity};
+  if(rec.schema!==Rc.SCHEMA)problems.push(rec.schema.replace("vangogh.recipe/","receita v")+" tem operações que os controles não têm");
   const order=["contrast","exposure","saturation"];
   const used=rec.operations.map(o=>o.op);
   if(used.join()!==order.filter(o=>used.includes(o)).join())problems.push("ordem "+used.join(" → ")+" difere da ordem do painel");
@@ -171,6 +189,7 @@ function toPanel(rec){
     if(op.op==="contrast"){if(op.pivot!==.18)problems.push("pivô "+op.pivot);v.power=op.power;}
     if(op.op==="exposure")v.ev=op.ev;
     if(op.op==="saturation")v.sat=op.amount;
+    if(!order.includes(op.op))problems.push(op.op);
   }
   for(const k of keys){const [lo,hi]=RANGES[k];if(v[k]<lo||v[k]>hi)problems.push(k+" = "+v[k]+" fora de ["+lo+", "+hi+"]");}
   return {values:[v.ev,v.power,v.sat,v.intensity],problems};
@@ -186,9 +205,16 @@ function openRecipe(text,fileName){
     return;
   }
   const {values,problems}=toPanel(rec);
-  if(problems.length){el("status").textContent="Receita válida, mas o painel não a representa sem perda: "+problems.join("; ")+".";return;}
-  setParams(values);
   lookName=rec.name;
+  if(problems.length){
+    lockControls(rec);
+    draw();
+    commit("Receita "+rec.name);
+    el("status").textContent="Receita aberta para visualização exata · "+rec.name+" ("+problems.join("; ")+")."+note;
+    return;
+  }
+  lockControls(null);
+  setParams(values);
   draw();
   commit("Receita "+rec.name);
   el("status").textContent="Receita aberta · "+rec.name+" (revisão "+rec.revision+" do arquivo)."+note;
@@ -208,7 +234,7 @@ el("save").onclick=()=>{
   link.download=recipe.id+".vangogh.json";
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
-  el("status").textContent="Download da receita v1 solicitado.";
+  el("status").textContent="Download da "+recipe.schema.replace("vangogh.recipe/","receita v")+" solicitado.";
 };
 // Histórico: mesma regra de vangogh.pilha.Historico. Desfazer restaura os valores exatos.
 let history=null;
@@ -223,8 +249,9 @@ function commit(label){
   if(history.change(currentRecipe(),label))showHistory();
 }
 function restore(entry,verb){
-  const {values}=toPanel(entry.recipe);
-  setParams(values);
+  const {values,problems}=toPanel(entry.recipe);
+  if(problems.length)lockControls(entry.recipe);
+  else{lockControls(null);setParams(values);}
   lookName=entry.recipe.name;
   draw();
   showHistory();

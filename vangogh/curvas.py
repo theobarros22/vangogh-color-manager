@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Portions derived from FilmCraft (https://github.com/storytold/filmcraft, commit 7319257,
-# crates/render/src/effects.rs: curve_lut, hue_lut, vs_sat_lut), used under the MIT License:
+# crates/render/src/effects.rs: curve_lut, hue_lut, vs_sat_lut, hsl_key), used under the MIT License:
 # Copyright (c) 2026 ArtCraft Team and the FilmCraft contributors. See THIRD_PARTY_NOTICES.md.
 """Curvas por pontos (F4, segunda parte): RGB, matiz e luma vs saturação.
 
@@ -187,3 +187,54 @@ def aplicar_matiz(rgb_lin, curvas):
     if c is not None:
         y += c(h0) * min(1.0, raio / RAIO_CINZA)
     return tuple(decodificar(s) for s in rgb(y, cb, cr))
+
+
+# --- Secundárias (receita v4) ------------------------------------------------------
+# Chave por matiz, saturação e luma, adaptada do HSL Secondary do FilmCraft (hsl_key em
+# crates/render/src/effects.rs, MIT). Diferenças: matiz e luma do Y'CbCr acima (não HSL),
+# saturação (máx − mín)/máx do sinal, e cinzas fora de uma chave de matiz.
+def saturacao_sinal(v):
+    m = max(v)
+    return 0.0 if m <= 0.0 else min(1.0, max(0.0, (m - min(v)) / m))
+
+
+def chave(v, camada):
+    """Peso 0..1 de uma cor de sinal `v` na chave de `camada` (dict validado)."""
+    y, cb, cr = ycbcr(v)
+    soft = camada["softness"]
+    largura = camada["hue_width"]
+    if largura >= 1.0:
+        mh = 1.0
+    else:
+        raio = hypot(cb, cr)
+        h = matiz(cb, cr) if raio > 0.0 else 0.0
+        dh = abs(h - camada["hue"])
+        dh = min(dh, 1.0 - dh)
+        mh = (1.0 - min(1.0, max(0.0, (dh - largura / 2.0) / soft))) * min(1.0, raio / RAIO_CINZA)
+    smin = camada["sat_min"]
+    ms = 1.0 if smin <= 0.0 else min(1.0, max(0.0, (saturacao_sinal(v) - smin) / soft))
+    lmin, lmax = camada["luma_min"], camada["luma_max"]
+    acima = 1.0 if lmin <= 0.0 else min(1.0, max(0.0, (y - lmin) / soft))
+    abaixo = 1.0 if lmax >= 1.0 else min(1.0, max(0.0, (lmax - y) / soft))
+    return mh * ms * min(acima, abaixo)
+
+
+def aplicar_secundaria(rgb_lin, camadas):
+    """Camadas em sequência: cada uma recorta a sua chave na saída da anterior e corrige
+    dentro dela (giro de matiz, ganho de croma, soma à luma e ganhos por canal no sinal)."""
+    v = [codificar(c) for c in rgb_lin]
+    for cam in camadas:
+        k = chave(v, cam)
+        if k == 0.0:
+            continue
+        y, cb, cr = ycbcr(v)
+        g = cam["sat_gain"]
+        cb, cr = cb * g, cr * g
+        a = SENTIDO * 2 * pi * cam["hue_shift"]
+        if a != 0.0:
+            ca, sa = cos(a), sin(a)
+            cb, cr = cb * ca - cr * sa, cb * sa + cr * ca
+        y += cam["luma_offset"]
+        c = [s * ganho for s, ganho in zip(rgb(y, cb, cr), cam["gains"])]
+        v = [a0 + k * (b0 - a0) for a0, b0 in zip(v, c)]
+    return tuple(decodificar(s) for s in v)

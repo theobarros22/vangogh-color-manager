@@ -6,7 +6,7 @@
 
 ## O que o protótipo demonstra
 
-A pasta `dashboard` usa HTML, CSS, JavaScript e Canvas, sem dependências externas. Abra `index.html` localmente com `receita.js` e `studio.js` na mesma pasta. O painel desenha uma paisagem sintética determinística, divide a tela entre original e ajuste, processa sRGB em luz linear, mede pixels fora da faixa antes de limitar a exibição e calcula o histograma RGB da imagem ajustada. A altura do histograma usa escala logarítmica. **Baixar receita** grava uma [receita v1](receita-v1.md). **Abrir receita** lê v1 e migra `vangogh.preview/0`, com aviso.
+A pasta `dashboard` usa HTML, CSS, JavaScript e Canvas, sem dependências externas. Abra `index.html` localmente com `receita.js` e `studio.js` na mesma pasta. O painel desenha uma paisagem sintética determinística, divide a tela entre original e ajuste, processa sRGB em luz linear, mede pixels fora da faixa antes de limitar a exibição e calcula o histograma RGB da imagem ajustada. A altura do histograma usa escala logarítmica. **Baixar receita** grava uma [receita v1](receita-v1.md). **Abrir receita** lê v1 a v4 e migra `vangogh.preview/0`, com aviso. Receitas que os controles não representam (v2 a v4, ou v1 fora das faixas) abrem em visualização exata, com os controles travados ([receita-v4.md](receita-v4.md#painel)).
 
 A escolha do visual substitui os três ajustes. **Zerar** leva à identidade. A divisão muda somente a área visível. A prévia tem resolução fixa de 960 × 540 e não é um monitor de referência calibrado. Não houve conexão com o executor Python.
 
@@ -65,6 +65,6 @@ Limites: só Chromium foi testado; Firefox e Safari faltam. Imagens com perfil I
 
 ## Receita no painel (12/12/2026)
 
-[dashboard/receita.js](../dashboard/receita.js) espelha o leitor Python e passa pelos mesmos vetores e recusas ([teste Node](../dashboard/receita.test.js)). O estado guarda o valor exato; o controle deslizante só exibe. O painel recusa, com o motivo, toda receita válida que não consegue representar sem perda: ordem diferente de contraste → exposição → saturação, operação desligada, pivô diferente de 0,18 ou valor fora das faixas dos controles (EV ±2, contraste 0,5 a 1,5, saturação 0 a 2). Arquivos acima de 64 KB são recusados antes da leitura. A conferência em navegador está em [evidencias/P0.md](evidencias/P0.md#painel).
+[dashboard/receita.js](../dashboard/receita.js) espelha o leitor Python e passa pelos mesmos vetores e recusas ([teste Node](../dashboard/receita.test.js)). O estado guarda o valor exato; o controle deslizante só exibe. Uma receita válida que os controles não representam sem perda abre em visualização exata (antes era recusada). Isso acontece com ordem diferente de contraste → exposição → saturação, operação desligada, pivô diferente de 0,18 ou valor fora das faixas dos controles (EV ±2, contraste 0,5 a 1,5, saturação 0 a 2). Arquivos acima de 64 KB são recusados antes da leitura. A conferência em navegador está em [evidencias/P0.md](evidencias/P0.md#painel).
 
 Pendências desta seção resolvidas em P4 (acima), exceto waveform, parade e vectorscope. Uma captura de tela não comprova fidelidade dos pixels; a paridade vem dos vetores.

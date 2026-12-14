@@ -103,6 +103,10 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D45 | Matiz por Y'CbCr BT.709 no sinal, não HSL; luma por matiz proporcional à croma | Preserva a luma exatamente, não recorta superbrancos e não mexe em cinzas (o HSL do FilmCraft clareia cinzas com um ponto no vermelho) | HSL como no FilmCraft; Oklab (mais caro, sem ganho medido) |
 | D46 | Manifesto declara `fidelity` (erro medido da LUT) e `not_carried` | Ideia do FilmCraft: a LUT diz o que não carrega; com 4.096 pontos fixos o número é reproduzível | Só `clipped_grid_points` |
 | D47 | Casamento por faixas Oklab com proteção de pele (FilmCraft) fica como experimento | Medido: não supera os quantis e a proteção de pele piora 12 de 14 casos ([receita-v3.md](receita-v3.md)) | Trocar o modo só referência |
+| D48 | Receita v4 = v3 + `secondary` (1 a 8 camadas em sequência); versão futura passa a `recipe/5` | Secundária é a peça que falta para controle de cor completo; camadas em sequência são determinísticas e entram no hash pela ordem | Camadas em paralelo (nós); acrescentar à v3 já mesclada |
+| D49 | Chave sem refino espacial na receita | A receita só guarda operações por pixel, que cabem numa LUT 3D e nos plugins; blur/denoise da chave dependem de vizinhos | Guardar blur na receita e marcar a LUT como incompleta |
+| D50 | Painel abre v2 a v4 em visualização exata, com controles travados; núcleo JS sem interface reaproveitável | Nunca mostrar uma aproximação da receita; o mesmo núcleo serve ao executável e aos plugins (Premiere e Resolve) | Recusar v2+ (antes); converter para sliders v1 com perda |
+| D51 | Caminho rápido (painel e lote) com uma tabela por canal e só para operações por canal | Balanço, CDL e curvas por canal diferem entre R, G e B; a tabela única errava o lote com receita v2 | Manter a tabela única e desviar v2+ para o caminho lento |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

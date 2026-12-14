@@ -38,6 +38,9 @@ def _sha(dados):
     return "sha256:" + hashlib.sha256(dados).hexdigest()
 
 
+POR_CANAL = ("contrast", "exposure", "white_balance", "cdl", "curves")  # = PER_CHANNEL do painel
+
+
 class Processador:
     """Cadeia sRGB -> receita -> sRGB com tabela por canal quando a ordem permite.
 
@@ -54,10 +57,14 @@ class Processador:
         self.lin = [dec(c) for c in range(self.max + 1)]
         ops = [o for o in self.rec["operations"] if o["enabled"]]
         sat = [i for i, o in enumerate(ops) if o["op"] == "saturation"]
-        self.rapido = not sat or sat == [len(ops) - 1]
+        cabeca = ops[:-1] if sat else ops
+        # Tabela só para operações que agem em cada canal sem olhar os outros. Uma tabela por
+        # canal: balanço de branco, CDL e curvas por canal diferem entre R, G e B.
+        self.rapido = (not sat or sat == [len(ops) - 1]) and all(o["op"] in POR_CANAL for o in cabeca)
         if self.rapido:
-            parcial = dict(self.rec, intensity=1.0, operations=ops[:-1] if sat else ops)
-            self.tab = [R.aplicar((a, a, a), parcial)[0] for a in self.lin]
+            parcial = dict(self.rec, intensity=1.0, operations=cabeca)
+            trios = [R.aplicar((a, a, a), parcial) for a in self.lin]
+            self.tab = [[t[k] for t in trios] for k in range(3)]
             self.sat = ops[-1]["amount"] if sat else None
         self.k = self.rec["intensity"]
 
@@ -65,7 +72,7 @@ class Processador:
         a = (self.lin[c3[0]], self.lin[c3[1]], self.lin[c3[2]])
         if not self.rapido:
             return R.aplicar(a, self.rec)
-        x0, x1, x2 = self.tab[c3[0]], self.tab[c3[1]], self.tab[c3[2]]
+        x0, x1, x2 = self.tab[0][c3[0]], self.tab[1][c3[1]], self.tab[2][c3[2]]
         if self.sat is not None:
             y = 0.2126 * x0 + 0.7152 * x1 + 0.0722 * x2
             s = self.sat
@@ -182,7 +189,7 @@ def _processar_numpy(img, pr):
     c = img["canais"]
     a = np.frombuffer(img["amostras"], dtype=tipo).astype(np.int64).reshape(-1, c)
     tab = np.asarray(pr.tab, dtype=np.float64)
-    x = tab[a[:, :3]]
+    x = np.stack([tab[k][a[:, k]] for k in range(3)], axis=1)
     if pr.sat is not None:
         y = 0.2126 * x[:, 0] + 0.7152 * x[:, 1] + 0.0722 * x[:, 2]
         x = y[:, None] + pr.sat * (x - y[:, None])

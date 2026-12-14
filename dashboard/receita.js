@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Leitor da receita v1 para o painel. Espelha vangogh/receita.py.
-// A referência numérica e o hash canônico continuam sendo os do Python.
+// Leitor das receitas v1 a v4 para o painel. Espelha vangogh/receita.py e vangogh/curvas.py.
+// Curvas e chave de secundária: porte do FilmCraft (MIT); ver THIRD_PARTY_NOTICES.md.
+// A referência numérica e o hash canônico continuam sendo os do Python. Núcleo sem interface:
+// serve ao painel, ao executável e aos futuros plugins.
 (function (root) {
   "use strict";
   const SCHEMA = "vangogh.recipe/1";
+  const SCHEMAS = ["vangogh.recipe/1", "vangogh.recipe/2", "vangogh.recipe/3", "vangogh.recipe/4"];
   const PREVIEW = "vangogh.preview/0";
   const DOMAIN = { model: "rgb", primaries: "bt709", white: "d65", transfer: "linear" };
   const OPS = {
@@ -11,6 +14,21 @@
     exposure: { ev: [-10, 10] },
     saturation: { amount: [0, 4] },
   };
+  const OPS_V2 = { ...OPS, white_balance: { gains: [0.25, 4] }, cdl: { slope: [0, 8], offset: [-1, 1], power: [0.1, 4] } };
+  const VECTOR_OPS = ["white_balance", "cdl"];
+  const MAX_POINTS = 16;
+  // [faixa de x, faixa de y, mínimo de pontos, neutro de y (null = identidade)]
+  const TONE_CURVES = Object.fromEntries(["master", "red", "green", "blue"].map(k => [k, [[0, 1], [0, 1.1], 2, null]]));
+  const HUE_CURVES = { hue_vs_hue: [[0, 0.999999], [-0.5, 0.5], 1, 0], hue_vs_sat: [[0, 0.999999], [0, 4], 1, 1],
+    hue_vs_luma: [[0, 0.999999], [-0.5, 0.5], 1, 0], luma_vs_sat: [[0, 1], [0, 4], 1, 1] };
+  const CURVE_OPS = { curves: TONE_CURVES, hue_curves: HUE_CURVES };
+  const OPS_V3 = { ...OPS_V2, ...CURVE_OPS };
+  const MAX_LAYERS = 8;
+  const LAYER_FIELDS = { hue: [0, 0.999999], hue_width: [0, 1], sat_min: [0, 1], luma_min: [0, 1], luma_max: [0, 1],
+    softness: [0.001, 0.5], hue_shift: [-0.5, 0.5], sat_gain: [0, 4], luma_offset: [-0.5, 0.5], gains: [0.25, 4] };
+  const OPS_V4 = { ...OPS_V3, secondary: { layers: null } };
+  const TABLES = { "vangogh.recipe/1": OPS, "vangogh.recipe/2": OPS_V2, "vangogh.recipe/3": OPS_V3, "vangogh.recipe/4": OPS_V4 };
+  const MIGRATIONS = [PREVIEW, "vangogh.recipe/1", "vangogh.recipe/2", "vangogh.recipe/3"];
   const ROOT_KEYS = ["schema", "id", "name", "revision", "domain", "operations", "intensity", "provenance"];
   const REQUIRED = ["schema", "id", "name", "revision", "domain", "operations"];
   const RE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -92,12 +110,73 @@
     }
   }
 
+  function points(v, path, [xlo, xhi], fy, min, errors) {
+    if (!(Array.isArray(v) && v.length >= min && v.length <= MAX_POINTS)) {
+      errors.push(`${path}: esperada lista de ${min} a ${MAX_POINTS} pontos [x, y]`); return null;
+    }
+    const out = [];
+    for (let i = 0; i < v.length; i++) {
+      const p = v[i];
+      if (!(Array.isArray(p) && p.length === 2)) { errors.push(`${path}[${i}]: esperado ponto [x, y]`); return null; }
+      const x = num(p[0], `${path}[${i}][0]`, [xlo, xhi], errors), y = num(p[1], `${path}[${i}][1]`, fy, errors);
+      if (x === null || y === null) return null;
+      if (out.length && x <= out[out.length - 1][0]) { errors.push(`${path}[${i}][0]: x deve ser estritamente crescente`); return null; }
+      out.push([x, y]);
+    }
+    return out;
+  }
+
+  function enabledOf(op, p, errors) {
+    const en = "enabled" in op ? op.enabled : true;
+    if (typeof en !== "boolean") errors.push(`${p}.enabled: esperado booleano`);
+    return en !== false;
+  }
+
+  function curveOp(op, p, spec, errors) {
+    const out = { op: op.op };
+    for (const k of keys(op)) if (!own(spec, k) && k !== "op" && k !== "enabled") errors.push(`${p}.${k}: curva desconhecida para '${op.op}'`);
+    const present = Object.keys(spec).filter(k => own(op, k));
+    if (!present.length) errors.push(`${p}: informe ao menos uma curva (${Object.keys(spec).join(", ")})`);
+    for (const k of present) { const [fx, fy, min] = spec[k]; out[k] = points(op[k], `${p}.${k}`, fx, fy, min, errors); }
+    out.enabled = enabledOf(op, p, errors);
+    return out;
+  }
+
+  function secondaryOp(op, p, errors) {
+    const out = { op: "secondary" };
+    for (const k of keys(op)) if (!["op", "enabled", "layers"].includes(k)) errors.push(`${p}.${k}: parâmetro desconhecido para 'secondary'`);
+    const layers = op.layers, list = [];
+    if (!(Array.isArray(layers) && layers.length >= 1 && layers.length <= MAX_LAYERS))
+      errors.push(`${p}.layers: esperada lista de 1 a ${MAX_LAYERS} camadas`);
+    else layers.forEach((cam, i) => {
+      const q = `${p}.layers[${i}]`;
+      if (!isObj(cam)) { errors.push(`${q}: esperado objeto`); return; }
+      for (const k of keys(cam)) if (!own(LAYER_FIELDS, k)) errors.push(`${q}.${k}: campo desconhecido`);
+      const o = {};
+      for (const [k, r] of Object.entries(LAYER_FIELDS)) {
+        if (!own(cam, k)) errors.push(`${q}.${k}: campo obrigatório ausente`);
+        else if (k === "gains") {
+          const v = cam[k];
+          if (!(Array.isArray(v) && v.length === 3)) errors.push(`${q}.gains: esperada lista [R, G, B]`);
+          else o[k] = v.map((c, j) => num(c, `${q}.gains[${j}]`, r, errors));
+        } else o[k] = num(cam[k], `${q}.${k}`, r, errors);
+      }
+      if (typeof o.luma_min === "number" && typeof o.luma_max === "number" && o.luma_min > o.luma_max)
+        errors.push(`${q}.luma_min: maior que luma_max`);
+      list.push(o);
+    });
+    out.layers = list;
+    out.enabled = enabledOf(op, p, errors);
+    return out;
+  }
+
   function validate(doc) {
     if (!isObj(doc)) throw new InvalidRecipe(["$: esperado objeto JSON"]);
     const schema = doc.schema;
     if (schema === PREVIEW) throw new InvalidRecipe([`$.schema: ${PREVIEW} exige migração explícita (migratePreview0)`]);
     if (typeof schema !== "string" || !schema.startsWith("vangogh.recipe/")) throw new InvalidRecipe([`$.schema: esquema desconhecido '${schema}'`]);
-    if (schema !== SCHEMA) throw new InvalidRecipe([`$.schema: versão não suportada '${schema}'; este leitor aceita ${SCHEMA}`]);
+    if (!SCHEMAS.includes(schema)) throw new InvalidRecipe([`$.schema: versão não suportada '${schema}'; este leitor aceita ${SCHEMAS.join(", ")}`]);
+    const table = TABLES[schema];
     const errors = [];
     for (const k of keys(doc)) if (!ROOT_KEYS.includes(k)) errors.push(`$.${k}: campo desconhecido`);
     for (const k of REQUIRED) if (!(k in doc)) errors.push(`$.${k}: campo obrigatório ausente`);
@@ -121,25 +200,33 @@
         doc.operations.forEach((op, idx) => {
           const p = `$.operations[${idx}]`;
           if (!isObj(op)) { errors.push(`${p}: esperado objeto`); return; }
-          const spec = OPS[op.op];
-          if (!own(OPS, op.op)) { errors.push(`${p}.op: operação desconhecida '${op.op}'`); return; }
-          if (seen.has(op.op)) errors.push(`${p}.op: '${op.op}' repetida; v1 aceita cada operação uma vez`);
+          if (typeof op.op !== "string" || !own(table, op.op)) {
+            const later = SCHEMAS.find(sc => own(TABLES[sc], op.op));
+            errors.push(`${p}.op: operação desconhecida '${op.op}'` + (later ? ` (só existe em ${later} e posteriores)` : ""));
+            return;
+          }
+          const spec = table[op.op];
+          if (seen.has(op.op)) errors.push(`${p}.op: '${op.op}' repetida; cada operação aparece uma vez`);
           seen.add(op.op);
+          if (own(CURVE_OPS, op.op)) { ops.push(curveOp(op, p, spec, errors)); return; }
+          if (op.op === "secondary") { ops.push(secondaryOp(op, p, errors)); return; }
           const out = { op: op.op };
           for (const k of keys(op)) if (!own(spec, k) && k !== "op" && k !== "enabled") errors.push(`${p}.${k}: parâmetro desconhecido para '${op.op}'`);
           for (const k of Object.keys(spec)) {
             if (!own(op, k)) errors.push(`${p}.${k}: parâmetro obrigatório ausente`);
-            else out[k] = num(op[k], `${p}.${k}`, spec[k], errors);
+            else if (VECTOR_OPS.includes(op.op)) {
+              const v = op[k];
+              if (!(Array.isArray(v) && v.length === 3)) { errors.push(`${p}.${k}: esperada lista [R, G, B]`); out[k] = null; }
+              else out[k] = v.map((c, j) => num(c, `${p}.${k}[${j}]`, spec[k], errors));
+            } else out[k] = num(op[k], `${p}.${k}`, spec[k], errors);
           }
-          const en = "enabled" in op ? op.enabled : true;
-          if (typeof en !== "boolean") errors.push(`${p}.enabled: esperado booleano`);
-          out.enabled = en !== false;
+          out.enabled = enabledOf(op, p, errors);
           ops.push(out);
         });
       }
     }
     const intensity = num("intensity" in doc ? doc.intensity : 1, "$.intensity", [0, 1], errors);
-    const out = { schema: SCHEMA, id: doc.id, name: n, revision: r,
+    const out = { schema, id: doc.id, name: n, revision: r,
       domain: { input: { ...DOMAIN }, output: { ...DOMAIN } }, operations: ops, intensity };
     if ("provenance" in doc) {
       const p = doc.provenance;
@@ -148,7 +235,7 @@
         for (const k of keys(p)) if (k !== "generator" && k !== "migrated_from") errors.push(`$.provenance.${k}: campo desconhecido`);
         if ("generator" in p && !(typeof p.generator === "string" && RE_GEN.test(p.generator)))
           errors.push("$.provenance.generator: 1 a 80 caracteres A-Z, a-z, 0-9, espaço, ponto, + ou -; sem caminhos");
-        if ("migrated_from" in p && p.migrated_from !== PREVIEW) errors.push(`$.provenance.migrated_from: valor não reconhecido '${p.migrated_from}'`);
+        if ("migrated_from" in p && !MIGRATIONS.includes(p.migrated_from)) errors.push(`$.provenance.migrated_from: valor não reconhecido '${p.migrated_from}'`);
         out.provenance = Object.fromEntries(keys(p).map(k => [k, p[k]]));
       }
     }
@@ -254,6 +341,117 @@
     const y = WEIGHTS[0] * rgb[0] + WEIGHTS[1] * rgb[1] + WEIGHTS[2] * rgb[2];
     return rgb.map(c => y + s * (c - y));
   }
+  const balance = (rgb, g) => rgb.map((c, i) => c * g[i]);
+  function cdl(rgb, slope, offset, power) {
+    return rgb.map((c, i) => { const x = c * slope[i] + offset[i]; return x > 0 ? x ** power[i] : x; });
+  }
+
+  // --- Curvas e secundárias (vangogh/curvas.py; interpolação portada do FilmCraft, MIT) ---
+  const GAMMA = 2.4, KR = 0.2126, KB = 0.0722, KG = 1 - KR - KB;
+  const SCB = 2 * (1 - KB), SCR = 2 * (1 - KR), GREY_RADIUS = 0.025, TAU = 2 * Math.PI;
+  const enc = v => (v < 0 ? -1 : 1) * Math.abs(v) ** (1 / GAMMA);
+  const dec = s => (s < 0 ? -1 : 1) * Math.abs(s) ** GAMMA;
+  function tangents(p) {
+    const m = p.length, d = [], t = new Array(m).fill(0);
+    for (let i = 0; i < m - 1; i++) d.push((p[i + 1][1] - p[i][1]) / (p[i + 1][0] - p[i][0]));
+    t[0] = d[0]; t[m - 1] = d[m - 2];
+    for (let i = 1; i < m - 1; i++) t[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+    for (let i = 0; i < m - 1; i++) {
+      if (d[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+      const a = t[i] / d[i], b = t[i + 1] / d[i], h = a * a + b * b;
+      if (h > 9) { const k = 3 / h ** 0.5; t[i] = k * a * d[i]; t[i + 1] = k * b * d[i]; }
+    }
+    return t;
+  }
+  function curve(pts) {
+    const p = pts.map(([x, y]) => [x, y]), t = p.length > 1 ? tangents(p) : [0];
+    function inner(x) {
+      if (x <= p[0][0]) return p[0][1];
+      if (x >= p[p.length - 1][0]) return p[p.length - 1][1];
+      let lo = 0, hi = p.length - 1;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (p[mid][0] <= x) lo = mid; else hi = mid; }
+      const [x0, y0] = p[lo], [x1, y1] = p[hi], h = x1 - x0, u = (x - x0) / h, u2 = u * u, u3 = u * u * u;
+      return (2 * u3 - 3 * u2 + 1) * y0 + (u3 - 2 * u2 + u) * h * t[lo] + (-2 * u3 + 3 * u2) * y1 + (u3 - u2) * h * t[hi];
+    }
+    const f = s => s < 0 ? inner(0) + s : s > 1 ? inner(1) + (s - 1) : inner(s);
+    f.inner = inner;
+    return f;
+  }
+  function periodic(pts) {
+    const sorted = pts.map(([x, y]) => [x, y]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    if (sorted.length === 1) { const c = sorted[0][1]; return () => c; }
+    const ext = [];
+    for (const k of [-1, 0, 1]) for (const [x, y] of sorted) ext.push([x + k, y]);
+    const c = curve(ext);
+    return h => c.inner(((h % 1) + 1) % 1);
+  }
+  const ycbcr = v => { const y = KR * v[0] + KG * v[1] + KB * v[2]; return [y, (v[2] - y) / SCB, (v[0] - y) / SCR]; };
+  const fromYcc = (y, cb, cr) => { const r = y + SCR * cr, b = y + SCB * cb; return [r, (y - KR * r - KB * b) / KG, b]; };
+  const RED = ycbcr([1, 0, 0]), YEL = ycbcr([1, 1, 0]);
+  const RED_ANGLE = Math.atan2(RED[2], RED[1]);
+  const SENSE = (((Math.atan2(YEL[2], YEL[1]) - RED_ANGLE) % TAU) + TAU) % TAU < Math.PI ? 1 : -1;
+  const hueOf = (cb, cr) => ((((SENSE * (Math.atan2(cr, cb) - RED_ANGLE)) / TAU) % 1) + 1) % 1;
+  const curveCache = new WeakMap();
+  function curvesOf(op, spec) {
+    let c = curveCache.get(op);
+    if (!c) {
+      c = {};
+      for (const k of Object.keys(spec)) if (own(op, k)) c[k] = k.startsWith("hue_") ? periodic(op[k]) : curve(op[k]);
+      curveCache.set(op, c);
+    }
+    return c;
+  }
+  function toneCurves(rgb, c) {
+    let v = rgb.map(enc);
+    if (c.master) v = v.map(c.master);
+    ["red", "green", "blue"].forEach((k, i) => { if (c[k]) v[i] = c[k](v[i]); });
+    return v.map(dec);
+  }
+  function rotate(cb, cr, turns) {
+    const a = SENSE * TAU * turns, ca = Math.cos(a), sa = Math.sin(a);
+    return [cb * ca - cr * sa, cb * sa + cr * ca];
+  }
+  function hueCurves(rgb, c) {
+    let [y, cb, cr] = ycbcr(rgb.map(enc));
+    const radius = Math.hypot(cb, cr), h0 = radius === 0 ? 0 : hueOf(cb, cr);
+    let gain = 1;
+    if (c.hue_vs_sat) gain *= c.hue_vs_sat(h0);
+    if (c.luma_vs_sat) gain *= c.luma_vs_sat.inner(y);
+    cb *= gain; cr *= gain;
+    if (c.hue_vs_hue) [cb, cr] = rotate(cb, cr, c.hue_vs_hue(h0));
+    if (c.hue_vs_luma) y += c.hue_vs_luma(h0) * Math.min(1, radius / GREY_RADIUS);
+    return fromYcc(y, cb, cr).map(dec);
+  }
+  const clamp01 = x => Math.min(1, Math.max(0, x));
+  function satOf(v) { const m = Math.max(...v); return m <= 0 ? 0 : clamp01((m - Math.min(...v)) / m); }
+  function key(v, L) {
+    const [y, cb, cr] = ycbcr(v), soft = L.softness;
+    let mh = 1;
+    if (L.hue_width < 1) {
+      const radius = Math.hypot(cb, cr), h = radius > 0 ? hueOf(cb, cr) : 0;
+      let dh = Math.abs(h - L.hue); dh = Math.min(dh, 1 - dh);
+      mh = (1 - clamp01((dh - L.hue_width / 2) / soft)) * Math.min(1, radius / GREY_RADIUS);
+    }
+    const ms = L.sat_min <= 0 ? 1 : clamp01((satOf(v) - L.sat_min) / soft);
+    const above = L.luma_min <= 0 ? 1 : clamp01((y - L.luma_min) / soft);
+    const below = L.luma_max >= 1 ? 1 : clamp01((L.luma_max - y) / soft);
+    return mh * ms * Math.min(above, below);
+  }
+  function secondary(rgb, layers) {
+    let v = rgb.map(enc);
+    for (const L of layers) {
+      const k = key(v, L);
+      if (k === 0) continue;
+      let [y, cb, cr] = ycbcr(v);
+      cb *= L.sat_gain; cr *= L.sat_gain;
+      if (L.hue_shift !== 0) [cb, cr] = rotate(cb, cr, L.hue_shift);
+      y += L.luma_offset;
+      const c = fromYcc(y, cb, cr).map((s, i) => s * L.gains[i]);
+      v = v.map((a, i) => a + k * (c[i] - a));
+    }
+    return v.map(dec);
+  }
+
   function apply(rgb, recipe) {
     if (!Array.isArray(rgb) || rgb.length !== 3 || !rgb.every(c => typeof c === "number" && Number.isFinite(c)))
       throw new Error("Esperada cor RGB com três valores finitos");
@@ -263,6 +461,12 @@
       if (op.op === "contrast") x = contrast(x, op.power, op.pivot);
       else if (op.op === "exposure") x = exposure(x, op.ev);
       else if (op.op === "saturation") x = saturation(x, op.amount);
+      else if (op.op === "white_balance") x = balance(x, op.gains);
+      else if (op.op === "cdl") x = cdl(x, op.slope, op.offset, op.power);
+      else if (op.op === "curves") x = toneCurves(x, curvesOf(op, TONE_CURVES));
+      else if (op.op === "hue_curves") x = hueCurves(x, curvesOf(op, HUE_CURVES));
+      else if (op.op === "secondary") x = secondary(x, op.layers);
+      else throw new Error("operação sem implementação: " + op.op);
     }
     const k = recipe.intensity;
     if (k === 0) return rgb.slice();
@@ -270,7 +474,10 @@
     return rgb.map((a, i) => a + k * (x[i] - a));
   }
 
-  const api = { SCHEMA, PREVIEW, DOMAIN, InvalidRecipe, parseStrict, validate, parse, migratePreview0, serialize, apply,
+  // Operações que agem em cada canal sem olhar os outros (o painel tabela essas por canal).
+  const PER_CHANNEL = ["contrast", "exposure", "white_balance", "cdl", "curves"];
+
+  const api = { SCHEMA, SCHEMAS, PER_CHANNEL, PREVIEW, DOMAIN, InvalidRecipe, parseStrict, validate, parse, migratePreview0, serialize, apply,
     canonical, hash, sha256Hex, pyFloat };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.VanGoghReceita = api;

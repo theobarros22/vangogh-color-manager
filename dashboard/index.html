@@ -68,13 +68,14 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
    <input id="sat" type="range" min="0" max="2" step="0.01"></div>
   <div class="control"><label for="intensity" class="row">Intensidade <output id="intensityVal"></output></label>
    <input id="intensity" type="range" min="0" max="1" step="0.01"></div>
+  <p class="muted" id="viewing" hidden></p>
   <p class="muted" id="rev" aria-live="polite"></p>
   <div class="group">
    <h2>Histograma RGB</h2>
    <canvas id="hist" width="512" height="175" role="img" aria-label="Distribuição RGB da imagem ajustada"></canvas>
    <p class="muted" id="clip"></p>
   </div>
-  <p class="group muted">A prévia usa RGB linear e volta a sRGB para exibição. A receita v1 contém os ajustes, sem a imagem. Arquivos vangogh.preview/0 são migrados ao abrir.</p>
+  <p class="group muted">A prévia usa RGB linear e volta a sRGB para exibição. A receita contém os ajustes, sem a imagem. Receitas v2 a v4 (balanço, CDL, curvas, secundárias) abrem em visualização exata; arquivos vangogh.preview/0 são migrados ao abrir.</p>
   <p role="status" id="status"></p>
  </aside>
 </main>

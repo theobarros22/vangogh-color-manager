@@ -119,6 +119,263 @@
  },
  {
   "documento": {
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    }
+   },
+   "id": "exemplo-v2",
+   "intensity": 1.0,
+   "name": "Exemplo v2: balanço quente e CDL",
+   "operations": [
+    {
+     "enabled": true,
+     "gains": [
+      1.08,
+      1.0,
+      0.9
+     ],
+     "op": "white_balance"
+    },
+    {
+     "enabled": true,
+     "offset": [
+      0.002,
+      0.0,
+      -0.002
+     ],
+     "op": "cdl",
+     "power": [
+      0.97,
+      1.0,
+      1.04
+     ],
+     "slope": [
+      1.02,
+      1.0,
+      0.97
+     ]
+    },
+    {
+     "amount": 0.92,
+     "enabled": true,
+     "op": "saturation"
+    }
+   ],
+   "revision": 1,
+   "schema": "vangogh.recipe/2"
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"exemplo-v2\",\"intensity\":1.0,\"name\":\"Exemplo v2: balanço quente e CDL\",\"operations\":[{\"enabled\":true,\"gains\":[1.08,1.0,0.9],\"op\":\"white_balance\"},{\"enabled\":true,\"offset\":[0.002,0.0,-0.002],\"op\":\"cdl\",\"power\":[0.97,1.0,1.04],\"slope\":[1.02,1.0,0.97]},{\"amount\":0.92,\"enabled\":true,\"op\":\"saturation\"}],\"revision\":1,\"schema\":\"vangogh.recipe/2\"}",
+  "hash": "sha256:12702fad9f4930bd4ca8a827240af50734429f8928d7f08908b7974c8a97f9b4"
+ },
+ {
+  "documento": {
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    }
+   },
+   "id": "exemplo-v3",
+   "intensity": 1.0,
+   "name": "Exemplo v3: curva em S, verdes contidos",
+   "operations": [
+    {
+     "enabled": true,
+     "gains": [
+      1.04,
+      1.0,
+      0.95
+     ],
+     "op": "white_balance"
+    },
+    {
+     "blue": [
+      [
+       0.0,
+       0.02
+      ],
+      [
+       1.0,
+       0.98
+      ]
+     ],
+     "enabled": true,
+     "master": [
+      [
+       0.0,
+       0.0
+      ],
+      [
+       0.25,
+       0.21
+      ],
+      [
+       0.5,
+       0.5
+      ],
+      [
+       0.75,
+       0.79
+      ],
+      [
+       1.0,
+       1.0
+      ]
+     ],
+     "op": "curves"
+    },
+    {
+     "enabled": true,
+     "hue_vs_hue": [
+      [
+       0.35,
+       -0.03
+      ]
+     ],
+     "hue_vs_sat": [
+      [
+       0.05,
+       1.1
+      ],
+      [
+       0.35,
+       0.75
+      ],
+      [
+       0.6,
+       1.0
+      ]
+     ],
+     "op": "hue_curves"
+    }
+   ],
+   "revision": 1,
+   "schema": "vangogh.recipe/3"
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"exemplo-v3\",\"intensity\":1.0,\"name\":\"Exemplo v3: curva em S, verdes contidos\",\"operations\":[{\"enabled\":true,\"gains\":[1.04,1.0,0.95],\"op\":\"white_balance\"},{\"blue\":[[0.0,0.02],[1.0,0.98]],\"enabled\":true,\"master\":[[0.0,0.0],[0.25,0.21],[0.5,0.5],[0.75,0.79],[1.0,1.0]],\"op\":\"curves\"},{\"enabled\":true,\"hue_vs_hue\":[[0.35,-0.03]],\"hue_vs_sat\":[[0.05,1.1],[0.35,0.75],[0.6,1.0]],\"op\":\"hue_curves\"}],\"revision\":1,\"schema\":\"vangogh.recipe/3\"}",
+  "hash": "sha256:ae73328123be30bfc8670d791daea0011aef7eb5325e5e97be3ff8ab11b42cf4"
+ },
+ {
+  "documento": {
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "transfer": "linear",
+     "white": "d65"
+    }
+   },
+   "id": "exemplo-v4",
+   "intensity": 1.0,
+   "name": "Exemplo v4: céu mais fundo, verdes contidos",
+   "operations": [
+    {
+     "blue": [
+      [
+       0.0,
+       0.02
+      ],
+      [
+       1.0,
+       0.98
+      ]
+     ],
+     "enabled": true,
+     "master": [
+      [
+       0.0,
+       0.0
+      ],
+      [
+       0.25,
+       0.21
+      ],
+      [
+       0.5,
+       0.5
+      ],
+      [
+       0.75,
+       0.79
+      ],
+      [
+       1.0,
+       1.0
+      ]
+     ],
+     "op": "curves"
+    },
+    {
+     "enabled": true,
+     "layers": [
+      {
+       "gains": [
+        0.97,
+        1.0,
+        1.04
+       ],
+       "hue": 0.68,
+       "hue_shift": 0.01,
+       "hue_width": 0.12,
+       "luma_max": 1.0,
+       "luma_min": 0.3,
+       "luma_offset": -0.04,
+       "sat_gain": 1.15,
+       "sat_min": 0.15,
+       "softness": 0.06
+      },
+      {
+       "gains": [
+        1.0,
+        1.0,
+        1.0
+       ],
+       "hue": 0.36,
+       "hue_shift": -0.02,
+       "hue_width": 0.15,
+       "luma_max": 1.0,
+       "luma_min": 0.0,
+       "luma_offset": 0.0,
+       "sat_gain": 0.8,
+       "sat_min": 0.1,
+       "softness": 0.05
+      }
+     ],
+     "op": "secondary"
+    }
+   ],
+   "revision": 1,
+   "schema": "vangogh.recipe/4"
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"exemplo-v4\",\"intensity\":1.0,\"name\":\"Exemplo v4: céu mais fundo, verdes contidos\",\"operations\":[{\"blue\":[[0.0,0.02],[1.0,0.98]],\"enabled\":true,\"master\":[[0.0,0.0],[0.25,0.21],[0.5,0.5],[0.75,0.79],[1.0,1.0]],\"op\":\"curves\"},{\"enabled\":true,\"layers\":[{\"gains\":[0.97,1.0,1.04],\"hue\":0.68,\"hue_shift\":0.01,\"hue_width\":0.12,\"luma_max\":1.0,\"luma_min\":0.3,\"luma_offset\":-0.04,\"sat_gain\":1.15,\"sat_min\":0.15,\"softness\":0.06},{\"gains\":[1.0,1.0,1.0],\"hue\":0.36,\"hue_shift\":-0.02,\"hue_width\":0.15,\"luma_max\":1.0,\"luma_min\":0.0,\"luma_offset\":0.0,\"sat_gain\":0.8,\"sat_min\":0.1,\"softness\":0.05}],\"op\":\"secondary\"}],\"revision\":1,\"schema\":\"vangogh.recipe/4\"}",
+  "hash": "sha256:5af148ab0d448beb6ead354c9bb704ac6bbf0aff3cd23c6136b3ccfca1808eba"
+ },
+ {
+  "documento": {
    "schema": "vangogh.recipe/1",
    "id": "ordem-invertida",
    "name": "ordem-invertida",
@@ -232,6 +489,62 @@
   },
   "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"desligada\",\"intensity\":1.0,\"name\":\"desligada\",\"operations\":[{\"enabled\":false,\"ev\":1.5,\"op\":\"exposure\"},{\"amount\":1.4,\"enabled\":true,\"op\":\"saturation\"}],\"revision\":1,\"schema\":\"vangogh.recipe/1\"}",
   "hash": "sha256:64ee65170f57a012d6afc27c3fbb69571c71a037c9eafe9d013b3d6245a3dc3c"
+ },
+ {
+  "documento": {
+   "schema": "vangogh.recipe/3",
+   "id": "v2-por-canal",
+   "name": "v2-por-canal",
+   "revision": 1,
+   "domain": {
+    "input": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    },
+    "output": {
+     "model": "rgb",
+     "primaries": "bt709",
+     "white": "d65",
+     "transfer": "linear"
+    }
+   },
+   "operations": [
+    {
+     "op": "white_balance",
+     "gains": [
+      1.2,
+      1.0,
+      0.8
+     ]
+    },
+    {
+     "op": "curves",
+     "red": [
+      [
+       0.0,
+       0.05
+      ],
+      [
+       0.5,
+       0.55
+      ],
+      [
+       1.0,
+       1.0
+      ]
+     ]
+    },
+    {
+     "op": "saturation",
+     "amount": 1.1
+    }
+   ],
+   "intensity": 1.0
+  },
+  "canonico": "{\"domain\":{\"input\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"},\"output\":{\"model\":\"rgb\",\"primaries\":\"bt709\",\"transfer\":\"linear\",\"white\":\"d65\"}},\"id\":\"v2-por-canal\",\"intensity\":1.0,\"name\":\"v2-por-canal\",\"operations\":[{\"enabled\":true,\"gains\":[1.2,1.0,0.8],\"op\":\"white_balance\"},{\"enabled\":true,\"op\":\"curves\",\"red\":[[0.0,0.05],[0.5,0.55],[1.0,1.0]]},{\"amount\":1.1,\"enabled\":true,\"op\":\"saturation\"}],\"revision\":1,\"schema\":\"vangogh.recipe/3\"}",
+  "hash": "sha256:6d57e012c91db415ce5566598616e0a45787079f536e5eb7a9e6535f4806ffba"
  },
  {
   "documento": {

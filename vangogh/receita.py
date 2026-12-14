@@ -8,14 +8,17 @@ vínculo com um item, o relatório de erro e o manifesto de LUT ficam fora dela.
 import hashlib
 import json
 import re
+from functools import lru_cache
 from math import isfinite
 
 from . import __version__
+from . import curvas as C
 from .motor import PESOS_BT709, balanco_branco, cdl, contraste, exposicao, misturar, rgb_finito, saturacao
 
 ESQUEMA = "vangogh.recipe/1"
 ESQUEMA_V2 = "vangogh.recipe/2"
-ESQUEMAS = (ESQUEMA, ESQUEMA_V2)
+ESQUEMA_V3 = "vangogh.recipe/3"
+ESQUEMAS = (ESQUEMA, ESQUEMA_V2, ESQUEMA_V3)
 ESQUEMA_PREVIEW = "vangogh.preview/0"
 PREFIXO = "vangogh.recipe/"
 
@@ -37,6 +40,19 @@ OPERACOES_V2 = {
     "white_balance": {"gains": (0.25, 4.0)},
     "cdl": {"slope": (0.0, 8.0), "offset": (-1.0, 1.0), "power": (0.1, 4.0)},
 }
+# v3 (F4, segunda parte): v2 mais curvas por pontos no sinal BT.1886 (docs/receita-v3.md).
+# Cada curva é uma lista [[x, y], ...] com x estritamente crescente: (faixa de x, faixa de y,
+# mínimo de pontos, valor neutro de y ou None quando o neutro é a identidade y = x).
+MAX_PONTOS = 16
+CURVAS_TOM = {k: ((0.0, 1.0), (0.0, 1.1), 2, None) for k in ("master", "red", "green", "blue")}
+CURVAS_MATIZ = {
+    "hue_vs_hue": ((0.0, 0.999999), (-0.5, 0.5), 1, 0.0),
+    "hue_vs_sat": ((0.0, 0.999999), (0.0, 4.0), 1, 1.0),
+    "hue_vs_luma": ((0.0, 0.999999), (-0.5, 0.5), 1, 0.0),
+    "luma_vs_sat": ((0.0, 1.0), (0.0, 4.0), 1, 1.0),
+}
+OPS_CURVAS = {"curves": CURVAS_TOM, "hue_curves": CURVAS_MATIZ}
+OPERACOES_V3 = {**OPERACOES_V2, "curves": CURVAS_TOM, "hue_curves": CURVAS_MATIZ}
 OPS_VETORIAIS = {"white_balance", "cdl"}  # parâmetros dessas operações são [R, G, B]
 NEUTROS = {"contrast": {"power": 1.0}, "exposure": {"ev": 0.0}, "saturation": {"amount": 1.0},
            "white_balance": {"gains": [1.0, 1.0, 1.0]},
@@ -45,7 +61,7 @@ CHAVES_RAIZ = {"schema", "id", "name", "revision", "domain", "operations", "inte
 OBRIGATORIAS = {"schema", "id", "name", "revision", "domain", "operations"}
 CHAVES_PROVENIENCIA = {"generator", "migrated_from"}
 RE_GERADOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,79}$")
-MIGRACOES = {"vangogh.preview/0", "vangogh.recipe/1"}
+MIGRACOES = {"vangogh.preview/0", "vangogh.recipe/1", "vangogh.recipe/2"}
 RE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 MAX_NOME = 120
 
@@ -98,7 +114,8 @@ def _operacao(op, caminho, erros, vistos, tabela=OPERACOES):
         return None
     tipo = op.get("op")
     if tipo not in tabela:
-        extra = " (só existe em vangogh.recipe/2)" if tipo in OPERACOES_V2 else ""
+        extra = (" (só existe em vangogh.recipe/2 e posteriores)" if tipo in OPERACOES_V2 else
+                 " (só existe em vangogh.recipe/3)" if tipo in OPERACOES_V3 else "")
         erros.append(f"{caminho}.op: operação desconhecida {tipo!r}{extra}")
         return None
     if tipo in vistos:
@@ -106,6 +123,8 @@ def _operacao(op, caminho, erros, vistos, tabela=OPERACOES):
     vistos.add(tipo)
     params = tabela[tipo]
     saida = {"op": tipo}
+    if tipo in OPS_CURVAS:
+        return _operacao_curvas(op, caminho, erros, params, saida)
     for k in sorted(set(op) - set(params) - {"op", "enabled"}):
         erros.append(f"{caminho}.{k}: parâmetro desconhecido para {tipo!r}")
     for k, faixa in params.items():
@@ -128,6 +147,42 @@ def _operacao(op, caminho, erros, vistos, tabela=OPERACOES):
     return saida
 
 
+def _pontos(v, caminho, fx, fy, minimo, erros):
+    if not (isinstance(v, list) and minimo <= len(v) <= MAX_PONTOS):
+        erros.append(f"{caminho}: esperada lista de {minimo} a {MAX_PONTOS} pontos [x, y]")
+        return None
+    pts = []
+    for i, p in enumerate(v):
+        if not (isinstance(p, list) and len(p) == 2):
+            erros.append(f"{caminho}[{i}]: esperado ponto [x, y]")
+            return None
+        x = _num_finito(p[0], f"{caminho}[{i}][0]", fx, erros)
+        y = _num_finito(p[1], f"{caminho}[{i}][1]", fy, erros)
+        if x is None or y is None:
+            return None
+        if pts and x <= pts[-1][0]:
+            erros.append(f"{caminho}[{i}][0]: x deve ser estritamente crescente")
+            return None
+        pts.append([x, y])
+    return pts
+
+
+def _operacao_curvas(op, caminho, erros, params, saida):
+    for k in sorted(set(op) - set(params) - {"op", "enabled"}):
+        erros.append(f"{caminho}.{k}: curva desconhecida para {op['op']!r}")
+    presentes = [k for k in params if k in op]
+    if not presentes:
+        erros.append(f"{caminho}: informe ao menos uma curva ({', '.join(params)})")
+    for k in presentes:
+        fx, fy, minimo, _ = params[k]
+        saida[k] = _pontos(op[k], f"{caminho}.{k}", fx, fy, minimo, erros)
+    ativo = op.get("enabled", True)
+    if not isinstance(ativo, bool):
+        erros.append(f"{caminho}.enabled: esperado booleano")
+    saida["enabled"] = ativo is not False
+    return saida
+
+
 def validar(doc):
     """Recebe um objeto já decodificado e devolve a forma canônica (dict novo).
 
@@ -143,7 +198,7 @@ def validar(doc):
     if esquema not in ESQUEMAS:
         raise ReceitaInvalida([f"$.schema: versão não suportada {esquema!r}; este leitor aceita "
                                f"{' e '.join(ESQUEMAS)}"])
-    tabela = OPERACOES_V2 if esquema == ESQUEMA_V2 else OPERACOES
+    tabela = {ESQUEMA: OPERACOES, ESQUEMA_V2: OPERACOES_V2, ESQUEMA_V3: OPERACOES_V3}[esquema]
 
     erros = []
     for k in sorted(set(doc) - CHAVES_RAIZ):
@@ -299,6 +354,27 @@ def migrar_preview0(doc, id_="preview", nome="Receita do painel", gerador=None):
     })
 
 
+def _congelar(pts):
+    return tuple(tuple(p) for p in pts)
+
+
+@lru_cache(maxsize=256)
+def _curva(pts, periodica):
+    return C.CurvaPeriodica(pts) if periodica else C.Curva(pts)
+
+
+def _curvas_op(op, tabela):
+    """Objetos de curva de uma operação validada (em cache: a LUT chama milhares de vezes)."""
+    return {k: _curva(_congelar(op[k]), k.startswith("hue_")) for k in tabela if k in op}
+
+
+def _curva_neutra(op, k, tabela):
+    neutro = tabela[k][3]
+    if neutro is None:
+        return all(x == y for x, y in op[k])
+    return all(y == neutro for _, y in op[k])
+
+
 def aplicar(rgb, receita):
     """Aplica uma receita validada a uma cor RGB linear. Sempre parte da origem."""
     if not rgb_finito(rgb):
@@ -318,6 +394,10 @@ def aplicar(rgb, receita):
             x = balanco_branco(x, op["gains"])
         elif op["op"] == "cdl":
             x = cdl(x, op["slope"], op["offset"], op["power"])
+        elif op["op"] == "curves":
+            x = C.aplicar_tom(x, _curvas_op(op, CURVAS_TOM))
+        elif op["op"] == "hue_curves":
+            x = C.aplicar_matiz(x, _curvas_op(op, CURVAS_MATIZ))
         else:  # validar() impede este caso.
             raise AssertionError(op["op"])
     return misturar(origem, x, receita["intensity"])
@@ -327,16 +407,27 @@ def neutra(receita):
     """Verdadeiro se nenhuma operação ativa altera a cor."""
     if receita["intensity"] == 0:
         return True
-    return all(not op["enabled"] or all(op[k] == v for k, v in NEUTROS[op["op"]].items())
-               for op in receita["operations"])
+    def op_neutra(op):
+        if not op["enabled"]:
+            return True
+        if op["op"] in OPS_CURVAS:
+            t = OPS_CURVAS[op["op"]]
+            return all(_curva_neutra(op, k, t) for k in t if k in op)
+        return all(op[k] == v for k, v in NEUTROS[op["op"]].items())
+    return all(op_neutra(op) for op in receita["operations"])
 
 
-def migrar_v1(doc, gerador=None):
-    """v1 -> v2 sem perda: as operações da v1 existem na v2 com o mesmo efeito, bit a bit."""
+def migrar_v1(doc, gerador=None, alvo=ESQUEMA_V2):
+    """v1 (ou v2) -> esquema `alvo` sem perda: as operações existem no alvo com o mesmo efeito,
+    bit a bit. Uma receita já no alvo volta como está; não há rebaixamento."""
     r = validar(doc)
-    if r["schema"] == ESQUEMA_V2:
+    if alvo not in (ESQUEMA_V2, ESQUEMA_V3):
+        raise ValueError(f"alvo de migração não suportado {alvo!r}")
+    if ESQUEMAS.index(r["schema"]) >= ESQUEMAS.index(alvo):
+        if r["schema"] != alvo:
+            raise ReceitaInvalida([f"$.schema: {r['schema']} não pode ser rebaixada para {alvo}"])
         return r
     novo = {k: v for k, v in r.items() if k != "provenance"}
-    novo["schema"] = ESQUEMA_V2
-    novo["provenance"] = {"generator": gerador or f"vangogh {__version__}", "migrated_from": ESQUEMA}
+    novo["schema"] = alvo
+    novo["provenance"] = {"generator": gerador or f"vangogh {__version__}", "migrated_from": r["schema"]}
     return validar(novo)

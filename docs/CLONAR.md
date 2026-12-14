@@ -58,7 +58,7 @@ Condições: Sol de trigo (ev −0,45, contraste 1,12, saturação 0,97), LUT 33
 
 Leitura dos resultados:
 - O modo pares é o caminho confiável. Com um plano graduado como referência, ele clona o look e diz quando a v1 não basta. O erro de parâmetro de 0,003 equivale a cerca de 0,2 % de exposição.
-- O modo só referência é um protótipo. Ele casa distribuições e não sabe o que é conteúdo e o que é grading. Serve como ponto de partida quando não há pares, e o relatório diz quanto ficou sem casar.
+- O modo só referência é um protótipo. O casamento por faixas tonais do FilmCraft foi medido como alternativa e não melhorou ([receita-v3.md](receita-v3.md)). Ele casa distribuições e não sabe o que é conteúdo e o que é grading. Serve como ponto de partida quando não há pares, e o relatório diz quanto ficou sem casar.
 
 ## Limitações
 

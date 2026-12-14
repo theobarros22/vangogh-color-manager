@@ -1,0 +1,16 @@
+{
+  "domain": {
+    "input": {"model": "rgb", "primaries": "bt709", "transfer": "linear", "white": "d65"},
+    "output": {"model": "rgb", "primaries": "bt709", "transfer": "linear", "white": "d65"}
+  },
+  "id": "exemplo-v3",
+  "intensity": 1.0,
+  "name": "Exemplo v3: curva em S, verdes contidos",
+  "operations": [
+    {"enabled": true, "gains": [1.04, 1.0, 0.95], "op": "white_balance"},
+    {"blue": [[0.0, 0.02], [1.0, 0.98]], "enabled": true, "master": [[0.0, 0.0], [0.25, 0.21], [0.5, 0.5], [0.75, 0.79], [1.0, 1.0]], "op": "curves"},
+    {"enabled": true, "hue_vs_hue": [[0.35, -0.03]], "hue_vs_sat": [[0.05, 1.1], [0.35, 0.75], [0.6, 1.0]], "op": "hue_curves"}
+  ],
+  "revision": 1,
+  "schema": "vangogh.recipe/3"
+}

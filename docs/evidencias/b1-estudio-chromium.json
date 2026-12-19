@@ -1,0 +1,23 @@
+{
+ "url": "http://127.0.0.1:<porta livre>/",
+ "checks": {
+  "secao_filme_visivel": true,
+  "midias": [
+   "plano.mkv"
+  ],
+  "quadro_igual_api": true,
+  "dif_max_codigos": 0,
+  "planos": [
+   "Plano 1 · 0–23",
+   "Plano 2 · 24–47"
+  ],
+  "plano_2_abre_quadro_do_meio": true,
+  "quadro_por_teclado": true,
+  "erros_console": [],
+  "requisicoes_fora_do_servidor": []
+ },
+ "resultado": "aprovado",
+ "chromium": "158.0.8127.88",
+ "ffmpeg": "6.1.1",
+ "data": "2026-12-19"
+}

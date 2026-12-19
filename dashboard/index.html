@@ -53,6 +53,11 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
 #vector{aspect-ratio:1}
 #scopeTabs{display:flex;gap:6px}#scopeTabs button{padding:5px 9px;font-size:13px}
 #mode{font-size:12px;color:var(--muted);margin-top:4px}
+#film{margin-top:14px;padding:14px 16px}
+#film .row{justify-content:flex-start;gap:10px}
+#film select,#film input{font:inherit;font-size:14px;background:#15171c;color:inherit;border:1px solid #535964;border-radius:7px;padding:6px 8px}
+#film input[type=number]{width:7.5em}
+#shots{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#shots button{padding:4px 9px;font-size:13px}
 @media(max-width:1100px){#editors .cols,#scopes .cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:840px){main{grid-template-columns:minmax(0,1fr);gap:24px}header,main{padding:16px}aside{padding:16px}}
 </style>
@@ -63,6 +68,18 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
 <main>
  <section aria-labelledby="scene">
   <div class="row"><h1 id="scene">Fim de tarde em Arles</h1><span class="row"><span class="muted" id="dims">Cena sintética · 960 × 540</span><button id="synthetic">Cena sintética</button></span></div>
+  <div class="card" id="film" hidden aria-labelledby="filmTitle">
+   <div class="row"><h2 id="filmTitle">Filme</h2><span class="muted" id="filmFolder"></span></div>
+   <div class="row" style="margin-top:8px">
+    <label for="media">Vídeo</label><select id="media"></select>
+    <label for="signal">Sinal</label><select id="signal"><option value="">Do arquivo</option></select>
+    <label for="frameNo">Quadro</label><input id="frameNo" type="number" min="0" value="0">
+    <button id="loadFrame" type="button">Abrir quadro</button>
+    <button id="findShots" type="button">Planos</button>
+   </div>
+   <p class="muted" id="mediaInfo"></p>
+   <div id="shots" role="group" aria-label="Planos do vídeo"></div>
+  </div>
   <figure id="frame">
    <canvas id="source" width="960" height="540" role="img" aria-label="Sol baixo entre colinas, ciprestes e um campo florido"></canvas>
    <canvas id="result" width="960" height="540" aria-hidden="true"></canvas>

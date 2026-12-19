@@ -548,3 +548,87 @@ choose(looks[1]);
 history=new VanGoghHistorico.History(currentRecipe(),"Visual Sol de trigo");
 showHistory();
 split();
+// Filme (Fase B): com `python -m vangogh estudio --pasta ...`, o painel lê os vídeos da pasta
+// pelo servidor local. Aberto como arquivo (file://), esta parte fica escondida.
+const film={media:"",info:null,busy:false};
+async function api(path){
+  const r=await fetch(path,{cache:"no-store"});
+  const t=r.headers.get("Content-Type")||"";
+  if(!t.startsWith("application/json"))return r;
+  const j=await r.json();
+  if(!r.ok)throw new Error(j.erro||("HTTP "+r.status));
+  return j;
+}
+const q=o=>Object.entries(o).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&");
+function filmBusy(b,msg){
+  film.busy=b;
+  for(const id of ["media","signal","frameNo","loadFrame","findShots"])el(id).disabled=b;
+  if(msg)el("status").textContent=msg;
+}
+async function chooseMedia(name){
+  film.media=name;film.info=null;el("shots").replaceChildren();
+  if(!name){el("mediaInfo").textContent="Nenhum vídeo nesta pasta.";return;}
+  filmBusy(true,"Lendo "+name+"…");
+  try{
+    const i=film.info=await api("/api/sondar?"+q({arquivo:name}));
+    el("frameNo").max=Math.max(0,(i.quadros||1)-1);
+    const s=i.sinal?i.sinal.espaco+" · faixa "+i.sinal.faixa+" · matriz "+i.sinal.matriz:"sinal não identificado: escolha o espaço em Sinal";
+    el("mediaInfo").textContent=i.codec+" · "+i.largura+" × "+i.altura+" · "+i.bits+" bits · "+i.fps+" qps · "+
+      (i.quadros||"?")+" quadros · "+s;
+    filmBusy(false,"");
+    if(i.sinal||el("signal").value)await loadFrame(0);
+    else el("status").textContent=i.sinal_erro;
+  }catch(e){filmBusy(false,"Vídeo recusado: "+e.message);}
+}
+async function loadFrame(n){
+  n=Math.max(0,Math.min(+el("frameNo").max||0,Math.round(+n||0)));
+  el("frameNo").value=n;
+  filmBusy(true,"Abrindo o quadro "+n+"…");
+  try{
+    const r=await api("/api/quadro?"+q({arquivo:film.media,n,largura:MAX_LADO,espaco:el("signal").value}));
+    const meta=JSON.parse(r.headers.get("X-VanGogh-Quadro"));
+    const bmp=await createImageBitmap(await r.blob(),{colorSpaceConversion:"none"});
+    const [w,h]=[bmp.width,bmp.height];
+    const tmp=document.createElement("canvas");tmp.width=w;tmp.height=h;
+    const ctx=tmp.getContext("2d");ctx.drawImage(bmp,0,0);bmp.close&&bmp.close();
+    useImage(ctx.getImageData(0,0,w,h).data,w,h,"Quadro "+n);
+    el("scene").textContent=meta.arquivo+" · quadro "+n;
+    el("source").setAttribute("aria-label","Quadro "+n+" de "+meta.arquivo);
+    const total=meta.largura*meta.altura, fora=meta.fora_da_faixa;
+    filmBusy(false,"Quadro "+n+" de "+meta.arquivo+" ("+meta.sinal.espaco+")"+
+      (meta.largura<meta.largura_original?" · reduzido de "+meta.largura_original+" × "+meta.altura_original+" para a prévia":"")+
+      (fora?" · "+(100*fora/total).toFixed(1)+" % dos pixels fora de 0 a 100 % na luz linear, cortados na exibição":"")+".");
+  }catch(e){filmBusy(false,"Quadro recusado: "+e.message);}
+}
+async function findShots(){
+  filmBusy(true,"Procurando cortes em "+film.media+" (lê o vídeo inteiro)…");
+  try{
+    const {planos}=await api("/api/planos?"+q({arquivo:film.media}));
+    const box=el("shots");box.replaceChildren();
+    planos.forEach((p,i)=>{
+      const b=document.createElement("button");b.type="button";
+      b.textContent="Plano "+(i+1)+" · "+p.primeiro+"–"+p.ultimo;
+      b.onclick=()=>loadFrame(Math.floor((p.primeiro+p.ultimo)/2));
+      box.append(b);
+    });
+    filmBusy(false,planos.length+" planos por cortes secos. Clique num plano para abrir o quadro do meio.");
+  }catch(e){filmBusy(false,"Planos recusados: "+e.message);}
+}
+async function startFilm(){
+  if(!location.protocol.startsWith("http"))return;
+  let st;
+  try{st=await api("/api/estudio");}catch(e){return;}
+  if(!st||!st.espacos)return;
+  for(const e of st.espacos){const o=document.createElement("option");o.value=o.textContent=e;el("signal").append(o);}
+  el("filmFolder").textContent="Pasta "+st.pasta+" · servidor local, nada sai da máquina";
+  el("film").hidden=false;
+  el("media").onchange=()=>chooseMedia(el("media").value);
+  el("signal").onchange=()=>film.media&&loadFrame(el("frameNo").value);
+  el("loadFrame").onclick=()=>loadFrame(el("frameNo").value);
+  el("frameNo").onkeydown=e=>{if(e.key==="Enter")loadFrame(el("frameNo").value);};
+  el("findShots").onclick=findShots;
+  const {midias}=await api("/api/midias");
+  for(const m of midias){const o=document.createElement("option");o.value=o.textContent=m.arquivo;el("media").append(o);}
+  await chooseMedia(midias.length?midias[0].arquivo:"");
+}
+startFilm();

@@ -1,0 +1,322 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Estúdio local (Fase B, parte 1): o painel abre o filme por um servidor só da máquina.
+
+`python -m vangogh estudio --pasta L:\\filme` serve o painel (dashboard/) e uma API de
+leitura sobre os vídeos daquela pasta. Nada sai da máquina e nada é gravado.
+
+Decisões (docs/ESTUDIO.md):
+- Escuta só em 127.0.0.1 e recusa pedidos cujo cabeçalho Host não seja o do próprio
+  servidor (defesa contra DNS rebinding: uma página externa não lê a API).
+- Só arquivos dentro da pasta declarada, resolvidos depois de seguir links simbólicos.
+- O quadro chega ao painel como PNG sRGB de 8 bits, porque a cadeia do painel (cor.js,
+  gpu.js) parte de sRGB 8 bits. A conversão de sinal é a do motor: o FFmpeg (zscale) leva
+  Y'CbCr ao R'G'B' planar de faixa total em 16 bits (gbrp16le, sem
+  passar pelo swscale), e o Python decodifica pelo espaço do sinal
+  (BT.1886, sRGB ou log de câmera), converte as primárias e codifica em sRGB. Assim a
+  receita vê a mesma luz linear que veria na LUT exportada, a menos da quantização.
+- Valores fora de [0, 1] na luz linear (superbrancos, log acima do branco, cores fora do
+  BT.709) são cortados na exibição e contados no cabeçalho X-VanGogh-Fora.
+"""
+import json
+import mimetypes
+import os
+import re
+import subprocess
+import sys
+import threading
+from array import array
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from . import __version__
+from . import espacos as E
+from . import png as P
+from . import transferencia as T
+from . import video as V
+
+PAINEL = Path(__file__).resolve().parent.parent / "dashboard"
+EXTENSOES = {".mov", ".mp4", ".mxf", ".mkv", ".m4v", ".avi", ".mts", ".m2ts"}
+LARGURA_PADRAO = 1600
+LARGURA_MAX = 3840
+# Espaços que o painel sabe exibir: os de tela e os de câmera (log só como entrada).
+ESPACOS_ENTRADA = tuple(V.TRC)
+
+
+class EstudioInvalido(ValueError):
+    pass
+
+
+def _tabela_decodificar(espaco_sinal):
+    """Código de 16 bits (0..65535) -> luz linear do canal, pela transferência do espaço."""
+    dec = T.TRANSFERENCIAS[E.espaco(espaco_sinal)["transfer"]][1]
+    return [dec(i / 65535.0) for i in range(65536)]
+
+
+def _codificar_srgb8(v):
+    if not v > 0.0:  # também pega NaN
+        return 0
+    if v >= 1.0:
+        return 255
+    return int(T.srgb_codificar(v) * 255.0 + 0.5)
+
+
+_TABELAS = {}
+_TRAVA_TABELAS = threading.Lock()
+
+
+def _tabelas(espaco_sinal):
+    """(tabela de decodificação, tabela direta 16 bits -> sRGB 8 bits ou None), em cache."""
+    with _TRAVA_TABELAS:
+        if espaco_sinal not in _TABELAS:
+            dec = _tabela_decodificar(espaco_sinal)
+            mesmo_gamut = E.espaco(espaco_sinal)["primaries"] == "bt709"
+            direta = bytes(_codificar_srgb8(v) for v in dec) if mesmo_gamut else None
+            _TABELAS[espaco_sinal] = (dec, direta)
+        return _TABELAS[espaco_sinal]
+
+
+def sinal16_para_srgb8(amostras, espaco_sinal):
+    """R'G'B' de 16 bits intercalado -> (bytes sRGB 8 bits, pixels fora de [0, 1] no linear).
+
+    Mesma cadeia de `espacos.Conversor(espaco_sinal, "srgb")`, com a saída cortada e
+    arredondada para 8 bits. Para primárias BT.709 a conversão é por canal (tabela direta);
+    nas gamas de câmera passa pela matriz para BT.709.
+    """
+    dec, direta = _tabelas(espaco_sinal)
+    fora = 0
+    if direta is not None:
+        saida = bytes(direta[c] for c in amostras)
+        for i in range(0, len(amostras), 3):
+            if (not 0.0 <= dec[amostras[i]] <= 1.0 or not 0.0 <= dec[amostras[i + 1]] <= 1.0
+                    or not 0.0 <= dec[amostras[i + 2]] <= 1.0):
+                fora += 1
+        return saida, fora
+    (a, b, c), (d, e, f), (g, h, k) = E.matriz_conversao(espaco_sinal, "srgb")
+    saida = bytearray(len(amostras))
+    for i in range(0, len(amostras), 3):
+        r, gg, bb = dec[amostras[i]], dec[amostras[i + 1]], dec[amostras[i + 2]]
+        lr, lg, lb = a * r + b * gg + c * bb, d * r + e * gg + f * bb, g * r + h * gg + k * bb
+        if not (0.0 <= lr <= 1.0 and 0.0 <= lg <= 1.0 and 0.0 <= lb <= 1.0):
+            fora += 1
+        saida[i], saida[i + 1], saida[i + 2] = _codificar_srgb8(lr), _codificar_srgb8(lg), _codificar_srgb8(lb)
+    return bytes(saida), fora
+
+
+def dimensoes(largura, altura, maximo):
+    """Reduz para o lado maior <= `maximo`, mantendo a proporção e dimensões pares."""
+    s = min(1.0, maximo / max(largura, altura))
+    w = max(2, int(round(largura * s / 2)) * 2)
+    h = max(2, int(round(altura * s / 2)) * 2)
+    return w, h
+
+
+def quadro_png(arquivo, indice, largura=LARGURA_PADRAO, declarado=None, info=None):
+    """Quadro `indice` como PNG sRGB 8 bits para o painel. Devolve (png, metadados)."""
+    info = info or V.sondar(arquivo)
+    sig = V.sinal(info, declarado)
+    indice = int(indice)
+    if indice < 0 or (info.get("quadros") and indice >= info["quadros"]):
+        raise V.VideoInvalido(f"quadro {indice} fora do vídeo ({info.get('quadros')} quadros)")
+    w, h = dimensoes(info["largura"], info["altura"], max(16, min(LARGURA_MAX, int(largura))))
+    t = V.TRC[sig["espaco"]][0]
+    # Na resolução original, o grafo é o mesmo de video.quadros_rgb (mesma conversão de croma).
+    # Reduzido, escala no próprio zscale (spline36), só para a prévia; a LUT exportada
+    # continua valendo para a resolução cheia.
+    tamanho = "" if (w, h) == (info["largura"], info["altura"]) else f"w={w}:h={h}:filter=spline36:"
+    grafo = (f"select='eq(n\\,{indice})',zscale={tamanho}primariesin=709:primaries=709:"
+             f"transferin={t}:transfer={t}:matrixin={V.MATRIZ_ZSCALE[sig['matriz']]}:"
+             f"rangein={sig['faixa']}:range=full,format=gbrp16le")
+    p = subprocess.run([V.ferramenta("ffmpeg"), "-v", "error", "-nostdin", "-i", str(arquivo), "-map", "0:v:0",
+                        "-vf", grafo, "-fps_mode", "passthrough", "-frames:v", "1", "-f", "rawvideo", "-"],
+                       capture_output=True, timeout=600)
+    if p.returncode:
+        raise V.VideoInvalido(f"ffmpeg falhou: {p.stderr.decode('utf8', 'replace')[-300:]}")
+    if len(p.stdout) != w * h * 6:
+        raise V.VideoInvalido(f"quadro {indice} não foi lido ({len(p.stdout)} bytes)")
+    planos = array("H")
+    planos.frombytes(p.stdout)
+    if sys.byteorder == "big":
+        planos.byteswap()
+    # gbrp16le: planos na ordem G, B, R; o painel quer R, G, B intercalados.
+    n = w * h
+    amostras = array("H", bytes(6 * n))
+    amostras[0::3], amostras[1::3], amostras[2::3] = planos[2 * n:], planos[:n], planos[n:2 * n]
+    rgb8, fora = sinal16_para_srgb8(amostras, sig["espaco"])
+    meta = {"arquivo": Path(arquivo).name, "quadro": indice, "largura": w, "altura": h,
+            "largura_original": info["largura"], "altura_original": info["altura"],
+            "sinal": sig, "fora_da_faixa": fora}
+    return P.gravar(w, h, 8, 3, rgb8), meta
+
+
+class Estudio:
+    """Estado do servidor: pasta raiz e caches (sondagem e planos, que são caros)."""
+
+    def __init__(self, pasta):
+        self.pasta = Path(pasta).resolve(strict=True)
+        if not self.pasta.is_dir():
+            raise EstudioInvalido(f"{pasta} não é uma pasta")
+        self._sondas, self._planos = {}, {}
+        self._trava = threading.Lock()
+
+    def resolver(self, relativo):
+        """Caminho relativo à pasta -> arquivo real; recusa o que sair dela."""
+        if not relativo or "\x00" in relativo:
+            raise EstudioInvalido("informe o arquivo")
+        alvo = (self.pasta / relativo).resolve()
+        if alvo != self.pasta and self.pasta not in alvo.parents:
+            raise EstudioInvalido("arquivo fora da pasta do estúdio")
+        if not alvo.is_file():
+            raise EstudioInvalido(f"{relativo} não existe")
+        return alvo
+
+    def _chave(self, alvo):
+        st = alvo.stat()
+        return (str(alvo), st.st_size, st.st_mtime_ns)
+
+    def midias(self):
+        itens = []
+        for raiz, pastas, arquivos in os.walk(self.pasta):
+            pastas[:] = sorted(p for p in pastas if not p.startswith("."))
+            for nome in sorted(arquivos):
+                if Path(nome).suffix.lower() in EXTENSOES and not nome.startswith("."):
+                    caminho = Path(raiz) / nome
+                    itens.append({"arquivo": caminho.relative_to(self.pasta).as_posix(),
+                                  "bytes": caminho.stat().st_size})
+        return itens
+
+    def sondar(self, relativo):
+        alvo = self.resolver(relativo)
+        chave = self._chave(alvo)
+        with self._trava:
+            if chave in self._sondas:
+                return self._sondas[chave]
+        info = V.sondar(alvo)
+        info["arquivo"] = relativo
+        try:
+            info["sinal"], info["sinal_erro"] = V.sinal(info), None
+        except V.VideoInvalido as e:
+            info["sinal"], info["sinal_erro"] = None, str(e)
+        with self._trava:
+            self._sondas[chave] = info
+        return info
+
+    def planos(self, relativo):
+        alvo = self.resolver(relativo)
+        chave = self._chave(alvo)
+        with self._trava:
+            if chave in self._planos:
+                return self._planos[chave]
+        lista = [{"primeiro": a, "ultimo": b} for a, b in V.planos(alvo)]
+        with self._trava:
+            self._planos[chave] = lista
+        return lista
+
+    def quadro(self, relativo, indice, largura, declarado):
+        alvo = self.resolver(relativo)
+        info = dict(self.sondar(relativo))
+        return quadro_png(alvo, indice, largura, declarado, info)
+
+
+def _declarado(q):
+    d = {}
+    for chave, valores in (("espaco", ESPACOS_ENTRADA), ("faixa", ("limited", "full")),
+                           ("matriz", tuple(V.MATRIZ_ZSCALE))):
+        v = q.get(chave, [""])[0]
+        if v:
+            if v not in valores:
+                raise EstudioInvalido(f"{chave} {v!r} inválido; aceitos: {', '.join(valores)}")
+            d[chave] = v
+    return d or None
+
+
+def criar_handler(estudio, painel=PAINEL):
+    painel = Path(painel).resolve()
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version = f"VanGogh/{__version__}"
+
+        def log_message(self, fmt, *args):  # silencioso; o terminal mostra só erros
+            pass
+
+        def _host_ok(self):
+            porta = self.server.server_address[1]
+            return self.headers.get("Host", "") in (f"127.0.0.1:{porta}", f"localhost:{porta}")
+
+        def _enviar(self, status, corpo, tipo, extra=None):
+            self.send_response(status)
+            self.send_header("Content-Type", tipo)
+            self.send_header("Content-Length", str(len(corpo)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(corpo)
+
+        def _json(self, status, obj):
+            corpo = json.dumps(obj, ensure_ascii=False, allow_nan=False).encode("utf8")
+            self._enviar(status, corpo, "application/json; charset=utf-8")
+
+        def do_GET(self):
+            if not self._host_ok():
+                return self._json(403, {"erro": "Host não autorizado"})
+            url = urlsplit(self.path)
+            q = parse_qs(url.query)
+            try:
+                if url.path == "/api/estudio":
+                    return self._json(200, {"versao": __version__, "pasta": estudio.pasta.name,
+                                            "espacos": list(ESPACOS_ENTRADA)})
+                if url.path == "/api/midias":
+                    return self._json(200, {"midias": estudio.midias()})
+                arquivo = q.get("arquivo", [""])[0]
+                if url.path == "/api/sondar":
+                    return self._json(200, estudio.sondar(arquivo))
+                if url.path == "/api/planos":
+                    return self._json(200, {"arquivo": arquivo, "planos": estudio.planos(arquivo)})
+                if url.path == "/api/quadro":
+                    n = q.get("n", ["0"])[0]
+                    lg = q.get("largura", [str(LARGURA_PADRAO)])[0]
+                    if not re.fullmatch(r"\d{1,9}", n) or not re.fullmatch(r"\d{1,5}", lg):
+                        raise EstudioInvalido("n e largura devem ser inteiros")
+                    dados, meta = estudio.quadro(arquivo, int(n), int(lg), _declarado(q))
+                    return self._enviar(200, dados, "image/png",
+                                        {"X-VanGogh-Quadro": json.dumps(meta, ensure_ascii=True),
+                                         "X-VanGogh-Fora": str(meta["fora_da_faixa"])})
+                if url.path.startswith("/api/"):
+                    return self._json(404, {"erro": "rota desconhecida"})
+                return self._estatico(url.path)
+            except (EstudioInvalido, V.VideoInvalido, E.EspacoInvalido) as e:
+                return self._json(400, {"erro": str(e)})
+            except Exception as e:  # noqa: BLE001 - o painel precisa de uma resposta legível
+                return self._json(500, {"erro": f"{type(e).__name__}: {e}"})
+
+        def _estatico(self, caminho):
+            nome = "index.html" if caminho in ("/", "") else caminho.lstrip("/")
+            alvo = (painel / nome).resolve()
+            if painel not in alvo.parents or not alvo.is_file():
+                return self._json(404, {"erro": "não encontrado"})
+            tipo = mimetypes.guess_type(alvo.name)[0] or "application/octet-stream"
+            if tipo.startswith("text/") or tipo.endswith("javascript"):
+                tipo += "; charset=utf-8"
+            self._enviar(200, alvo.read_bytes(), tipo)
+
+        def do_POST(self):
+            self._json(405, {"erro": "o estúdio é só leitura"})
+
+        do_PUT = do_DELETE = do_PATCH = do_POST
+
+    return Handler
+
+
+def servidor(pasta, porta=0, painel=PAINEL):
+    """Cria o servidor (sem iniciar). Porta 0 escolhe uma livre."""
+    estudio = Estudio(pasta)
+    srv = ThreadingHTTPServer(("127.0.0.1", porta), criar_handler(estudio, painel))
+    srv.daemon_threads = True
+    srv.estudio = estudio
+    return srv
+
+
+def endereco(srv):
+    return f"http://127.0.0.1:{srv.server_address[1]}/"

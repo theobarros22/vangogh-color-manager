@@ -56,8 +56,21 @@ P0 a P4 continuam valendo (receita, motor, LUT, espaços, painel). A sequência 
 | F3 · Log de câmera e ACES | Entradas log (por fabricante, com tabelas publicadas), superbrancos, ACES | Validação contra documentos dos fabricantes e OCIO. **Log concluído para 7 espaços; ACES pendente**: [LOG.md](LOG.md) |
 | F4 · Primária e secundária (receita v2) | Lift/gamma/gain, curvas, balanço, HSL por faixa, chaves | Vetores e paridade Python/painel/LUT. **Primeira parte feita**: balanço de branco e ASC CDL, migração, clonar com balanço ([receita-v2.md](receita-v2.md)). **Segunda parte feita**: curvas de tom e de matiz na receita v3 ([receita-v3.md](receita-v3.md)). **Terceira parte feita**: secundárias com chave na v4 e painel visualizando v2 a v4 ([receita-v4.md](receita-v4.md)). **Quarta parte feita**: painel edita curvas e secundárias, com prévia em GPU ([DASHBOARD.md](DASHBOARD.md#editores-de-curvas-e-secundárias-com-prévia-em-gpu-14122026)). **Quinta parte feita**: temperatura e tint por adaptação de Bradford na receita v5 ([receita-v5.md](receita-v5.md)) |
 | F5 · Casamento entre planos | Igualar planos da mesma cena e câmeras diferentes, estabilidade temporal | Erro entre planos e cintilação medidos. **Câmeras por carta concluído no sintético**: [CASAR-CAMERAS.md](CASAR-CAMERAS.md) |
-| F6 · Painel de vídeo | Quadros do filme, waveform, vectorscope, lista de planos | Paridade com o motor, teclado |
+| F6 · Painel de vídeo | Quadros do filme, waveform, vectorscope, lista de planos | Paridade com o motor, teclado. **Primeira parte feita (Fase B.1)**: estúdio local abre os vídeos de uma pasta, quadro com a conversão do motor e lista de planos ([ESTUDIO.md](ESTUDIO.md)) |
 | F7 · Editores | Kdenlive/MLT (rgba64), Resolve, Premiere | Evidência de render por versão |
+
+## Plano de evolução aprovado em 19/12/2026
+
+O dono escolheu o cenário moderado, em quatro fases com portão:
+
+| Fase | Trabalho | Portão |
+|---|---|---|
+| A · Medir em material real | Carta de cor gravada nas quatro câmeras; casar-cameras, D-Log e clonar sobre ela e sobre 10 planos do curta; tempo atual por plano | ΔE2000 médio ≤ 3 (10 bits) e ≤ 5 (8 bits); D-Log da Pocket 4 confirmado ou corrigido |
+| B · Filme no painel, executável | Estúdio local, lista de planos, referência ao lado, receita por plano, LUT por plano, empacotamento Windows | Colorir 10 planos do curta e exportar as LUTs sem sair do VanGogh |
+| C · Clonar com o motor inteiro | Pares estimando curvas e CDL; só referência restrito ao recuperável; casamento entre planos; NumPy opcional | p95 ≤ 4 códigos (10 bits) em looks com curvas, em pares reais |
+| D · Editores | Resolve: DCTL (Studio) e .cube (gratuito), script por plano; Premiere: .cube no Lumetri; Kdenlive como está | Render do editor ≤ 2 códigos da referência em 10 bits |
+
+Parar de adicionar controles de cor até A e B fecharem.
 
 ## Situação em 12/12/2026
 
@@ -80,6 +93,7 @@ P0 a P4 continuam valendo (receita, motor, LUT, espaços, painel). A sequência 
 | F4 (parte 4) | **Editores no painel**: curvas de tom e de matiz, secundárias com conta-gotas e "ver chave", balanço R/B. Prévia ao vivo em WebGL2 por LUT 33³ e exato ao soltar. Prévia GPU = LUT simulada (0 códigos); exato = Python (0 códigos); Chromium 29 de 29 | [DASHBOARD.md](DASHBOARD.md) |
 | F4 (parte 5) | **Temperatura e tint com adaptação de Bradford** (receita v5). Medido com carta espectral: a 2.700 K, ganhos por canal deixam ΔE2000 médio 8,2 (máx. 31); Bradford 2,2 (máx. 5,1). Painel com temperatura em mired, tint e conta-gotas de branco; Chromium 31 de 31 | [receita-v5.md](receita-v5.md) |
 | F4 (parte 6) | **Scopes**: waveform de luma, parade RGB e vectorscope com alvos de 75 % e linha de pele, do sinal exibido em Y'CbCr BT.709. 24 ms por quadro 960 × 540 com todos os pixels; 12 ms amostrado durante a prévia GPU. Chromium 35 de 35 | [DASHBOARD.md](DASHBOARD.md) |
+| B.1 · Estúdio local (19/12) | **Filme dentro do painel.** `python -m vangogh estudio --pasta`: servidor só desta máquina e só leitura; lista vídeos, abre quadro com a conversão do motor (0 códigos entre API e canvas; ≤ 1 código contra `quadros_rgb`), lista planos. Exibição ainda sRGB 8 bits | [ESTUDIO.md](ESTUDIO.md), [evidência](evidencias/b1-estudio-chromium.json) |
 | P6 a P8 | Substituídas por F2 a F7 | — |
 
 ## Validação de precisão por consumidor

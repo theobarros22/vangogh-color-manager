@@ -27,6 +27,26 @@ test("pixels sRGB de 8 bits idênticos aos do Python, nos dois caminhos", () => 
   }
 });
 
+test("exibição BT.1886 (estúdio): pixels idênticos aos do Python, nos dois caminhos", () => {
+  const v = JSON.parse(read("vetores/pixels-bt1886-8.json"));
+  const s = new Uint8ClampedArray(v.entradas.length * 4);
+  v.entradas.forEach((c, i) => s.set([...c, 255], 4 * i));
+  C.setTransfer("bt1886");
+  try {
+    assert.equal(C.transfer(), "bt1886");
+    for (const [nome, c] of Object.entries(v.casos)) {
+      for (const generic of [false, true]) {
+        const dst = new Uint8ClampedArray(s.length);
+        C.render(s, dst, R.validate(c.receita), { generic });
+        let dif = 0;
+        c.saidas.forEach((o, i) => o.forEach((x, k) => { if (dst[4 * i + k] !== x) dif++; }));
+        assert.equal(dif, 0, `${nome} (${generic ? "genérico" : "rápido"}): ${dif} canais diferentes`);
+      }
+    }
+  } finally { C.setTransfer("srgb"); }
+  assert.throws(() => C.setTransfer("pq"));
+});
+
 test("caminho rápido só quando a saturação é a última operação ativa", () => {
   assert.ok(C.plan(R.validate(vec.casos["wheat"].receita)));
   assert.equal(C.plan(R.validate(vec.casos["ordem-invertida"].receita)), null);

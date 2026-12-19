@@ -55,13 +55,16 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     await page.waitForFunction(() => /quadro 0/.test(document.getElementById("scene").textContent), null, { timeout: 60000 });
     res.checks.secao_filme_visivel = await page.isVisible("#film");
     res.checks.midias = await page.$$eval("#media option", o => o.map(x => x.value));
-    const api = decodePng(Buffer.from(await (await fetch(url + "api/quadro?arquivo=plano.mkv&n=0&largura=1600")).arrayBuffer()));
+    const api = decodePng(Buffer.from(await (await fetch(url + "api/quadro?arquivo=plano.mkv&n=0&largura=1600&exibicao=bt1886")).arrayBuffer()));
     const canvas = await page.evaluate(() => { const c = document.getElementById("source");
       return { w: c.width, h: c.height, d: Array.from(c.getContext("2d").getImageData(0, 0, c.width, c.height).data) }; });
     let dif = 0;
     for (let i = 0, j = 0; i < api.rgb.length; i += 3, j += 4)
       for (let k = 0; k < 3; k++) dif = Math.max(dif, Math.abs(api.rgb[i + k] - canvas.d[j + k]));
     res.checks.quadro_igual_api = canvas.w === api.w && canvas.h === api.h && dif === 0;
+    res.checks.exibicao_padrao_rec709 = await page.evaluate(() => VanGoghCor.transfer()) === "bt1886" &&
+      /Rec\.709 BT\.1886 com códigos de 10 bits/.test(await page.textContent("#scopeInfo")) &&
+      await page.evaluate(() => scopeVideo) === true;
     res.checks.dif_max_codigos = dif;
     await page.click("#findShots");
     await page.waitForFunction(() => document.querySelectorAll("#shots button").length > 0, null, { timeout: 60000 });
@@ -81,6 +84,15 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     res.checks.lut_gravada_no_plano = /^vangogh\/plano\/plano-000024-000047\/[0-9a-f]{12}\/.+\.cube$/.test(lut) &&
       fs.existsSync(path.join(pasta, lut));
     const status = () => page.textContent("#status");
+    await page.selectOption("#display", "srgb");
+    await page.waitForFunction(() => /exibido em sRGB/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
+    res.checks.troca_para_srgb = await page.evaluate(() => VanGoghCor.transfer()) === "srgb";
+    await page.selectOption("#display", "bt1886");
+    await page.waitForFunction(() => /exibido em Rec\.709/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
+    await page.click("#synthetic");
+    res.checks.cena_sintetica_volta_a_srgb = await page.evaluate(() => VanGoghCor.transfer()) === "srgb";
+    await page.click("#shots button:nth-child(2)");
+    await page.waitForFunction(() => /exibido em Rec\.709/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
     const esperar = re => page.waitForFunction(r => new RegExp(r).test(document.getElementById("status").textContent), re.source, { timeout: 120000 });
     await page.click("#saveShot"); await esperar(/guardada no plano 2/);
     await page.fill("#frameNo", "7"); await page.press("#frameNo", "Enter");
@@ -101,7 +113,8 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     res.checks.erros_console = errors;
     res.checks.requisicoes_fora_do_servidor = foreign;
     const ok = res.checks.secao_filme_visivel && res.checks.quadro_igual_api && res.checks.planos.length === 2 &&
-      res.checks.referencia_ao_lado && res.checks.lut_gravada_no_plano && res.checks.plano_1_sem_receita &&
+      res.checks.referencia_ao_lado && res.checks.exibicao_padrao_rec709 && res.checks.troca_para_srgb &&
+      res.checks.cena_sintetica_volta_a_srgb && res.checks.lut_gravada_no_plano && res.checks.plano_1_sem_receita &&
       res.checks.receita_lembrada_por_plano && res.checks.luts_lote.length === 2 && res.checks.projeto_gravado &&
       !errors.length && !foreign.length;
     res.resultado = ok ? "aprovado" : "reprovado";

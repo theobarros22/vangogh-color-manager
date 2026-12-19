@@ -30,7 +30,7 @@ A prévia é local e usa uma cena sintética. O código JavaScript calcula as co
 Python 3.10 ou mais recente, sem pacotes adicionais. `piloto.py` também requer FFmpeg com o filtro `lut3d` no PATH. Os testes do painel usam Node 18 ou mais recente.
 
 ```sh
-python -m unittest -v          # 232 testes (vídeo requer FFmpeg com zscale, lut3d e scdet); o de paridade com OpenColorIO é pulado sem `pip install opencolorio`
+python -m unittest -v          # 234 testes (vídeo requer FFmpeg com zscale, lut3d e scdet); o de paridade com OpenColorIO é pulado sem `pip install opencolorio`
 node --test dashboard/receita.test.js dashboard/painel.test.js   # paridade do painel com o Python
 node tests/interface/painel_e2e.js   # painel no Chromium; requer Playwright
 node tests/interface/estudio_e2e.js  # estúdio local no Chromium; requer Playwright e FFmpeg

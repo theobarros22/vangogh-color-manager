@@ -67,7 +67,7 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
 </style>
 <header>
  <div class="row"><strong>VanGogh</strong><small>Color Manager</small></div>
- <div class="row"><span class="muted">Local · sRGB</span><button id="undo" title="Ctrl+Z">Desfazer</button><button id="redo" title="Ctrl+Shift+Z ou Ctrl+Y">Refazer</button><button id="openImg">Abrir imagem</button><input type="file" id="img" accept="image/png,image/jpeg,image/webp" hidden><button id="open">Abrir receita</button><input type="file" id="file" accept=".json,application/json" hidden><button class="primary" id="save">Baixar receita ↓</button></div>
+ <div class="row"><span class="muted" id="displayTag">Local · sRGB</span><button id="undo" title="Ctrl+Z">Desfazer</button><button id="redo" title="Ctrl+Shift+Z ou Ctrl+Y">Refazer</button><button id="openImg">Abrir imagem</button><input type="file" id="img" accept="image/png,image/jpeg,image/webp" hidden><button id="open">Abrir receita</button><input type="file" id="file" accept=".json,application/json" hidden><button class="primary" id="save">Baixar receita ↓</button></div>
 </header>
 <main>
  <section aria-labelledby="scene">
@@ -77,6 +77,7 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
    <div class="row" style="margin-top:8px">
     <label for="media">Vídeo</label><select id="media"></select>
     <label for="signal">Sinal</label><select id="signal"><option value="">Do arquivo</option></select>
+    <label for="display">Exibição</label><select id="display" title="Rec.709 mostra o sinal de vídeo como ele sai, e os scopes medem códigos Rec.709"><option value="bt1886">Rec.709 (BT.1886)</option><option value="srgb">sRGB</option></select>
     <label for="frameNo">Quadro</label><input id="frameNo" type="number" min="0" value="0">
     <button id="loadFrame" type="button">Abrir quadro</button>
     <button id="findShots" type="button">Planos</button>

@@ -2,7 +2,7 @@
 
 [Plano](PLANO.md) · [Painel](DASHBOARD.md) · [Vídeo](VIDEO.md)
 
-Fase B, partes 1 a 3 (19/12/2026). O painel abre os vídeos de uma pasta, mostra o quadro escolhido com a mesma conversão de sinal do motor e lista os planos por cortes secos. Todos os editores, scopes e receitas do painel passam a valer sobre quadros do filme.
+Fase B, partes 1 a 4 (19/12/2026). O painel abre os vídeos de uma pasta, mostra o quadro escolhido com a mesma conversão de sinal do motor e lista os planos por cortes secos. Todos os editores, scopes e receitas do painel passam a valer sobre quadros do filme.
 
 ```sh
 python -m vangogh estudio --pasta "L:\PROJETOS\curta"        # abre o navegador em http://127.0.0.1:8765/
@@ -16,6 +16,7 @@ Requer FFmpeg com `zscale` e `scdet` (o mesmo do F1). Nenhum pacote Python adici
 - **Seção Filme**, visível só quando o painel vem do estúdio (aberto como arquivo, nada muda).
 - **Vídeo**: lista os vídeos da pasta e das subpastas (`.mov`, `.mp4`, `.mxf`, `.mkv`, `.m4v`, `.avi`, `.mts`, `.m2ts`), com codec, tamanho, bits, cadência, número de quadros e sinal.
 - **Sinal**: vem das etiquetas do arquivo. Sem etiqueta, ou em log de câmera (que não tem etiqueta), o usuário escolhe o espaço, como no `video-aplicar --espaco`.
+- **Exibição** (B.4): Rec.709 BT.1886 por padrão no estúdio; sRGB como opção. Em Rec.709 o painel decodifica e codifica com potência 2,4 (mesma de `vangogh.transferencia`), então um vídeo Rec.709 chega como o próprio sinal e os scopes medem códigos Rec.709; a escala do waveform mostra também os códigos de 10 bits da faixa limitada (0 % = 64, 100 % = 940). Imagem local e cena sintética voltam a sRGB.
 - **Quadro**: número do quadro, Enter ou "Abrir quadro".
 - **Planos**: `video-planos` no vídeo inteiro; cada plano vira um botão que abre o quadro do meio. O plano do quadro aberto passa a ser o alvo da LUT.
 - **Referência ao lado** (B.2): "Fixar como referência" guarda o resultado exato atual (receita aplicada) ao lado do quadro em edição; "Referência de arquivo" abre um still (PNG, JPEG ou WebP, tratado como sRGB). Serve para casar os planos seguintes contra um plano aprovado ou contra o quadro de outro filme.
@@ -33,6 +34,7 @@ Requer FFmpeg com `zscale` e `scdet` (o mesmo do F1). Nenhum pacote Python adici
 | D64 | Gravação só por POST /api/lut com token sorteado na partida (lido em /api/estudio, que outra origem não lê), Origin do próprio servidor, corpo JSON até 1 MB | Uma página externa não consegue gravar nem com formulário nem com fetch | Servidor só leitura para sempre; gravação sem token |
 | D65 | Uma pasta por hash canônico da receita; nunca sobrescreve arquivo diferente (link atômico) | Editar e exportar de novo não colide nem apaga a LUT anterior; a mesma receita exportada duas vezes dá os mesmos bytes | Nome só com id e revisão (o painel mantém revisão 1) |
 | D66 | Projeto do filme em JSON na pasta (`vangogh/projeto.json`), gravado de forma atômica com a versão anterior guardada; receita completa por plano, chave = quadros do plano | Legível, versionável e sem banco de dados; desfazer o último gravar é trocar dois arquivos | Guardar só no navegador (some com o cache); um arquivo por plano |
+| D67 | Exibição Rec.709 como transferência trocável do painel (`VanGoghCor.setTransfer`), com vetores próprios (`vetores/pixels-bt1886-8.json`), sem mudar os vetores sRGB | Scopes medem o sinal que vai para o arquivo; a cadeia sRGB e seus testes ficam intactos | Converter para sRGB no servidor (scopes em códigos errados); trocar a cadeia inteira para BT.1886 |
 | D63 | Na resolução original, o grafo é o mesmo de `video.quadros_rgb`; reduzido (lado maior > 1.600 px), escala no zscale com spline36 | Paridade exata no tamanho original; redução só para a prévia | Reduzir no Python |
 
 ## Medições
@@ -40,12 +42,13 @@ Requer FFmpeg com `zscale` e `scdet` (o mesmo do F1). Nenhum pacote Python adici
 - Paridade com o motor (`tests/estudio`): no tamanho original, o PNG difere de `quadros_rgb` + `espacos.Conversor` em no máximo 1 código de 8 bits (16 bits contra float32 na leitura).
 - B.2: LUT gravada pelo estúdio igual byte a byte à de `L.exportar` com o mesmo sinal; reexportar não duplica; outra receita vai para outra pasta; token errado, Origin externa e corpo não JSON recusados. Chromium: referência ao lado, LUT do plano 2 gravada na pasta certa ([resultado B.2](evidencias/b2-estudio-chromium.json)).
 - B.3: receita por plano gravada e relida pela API, remoção, lote de LUTs (uma por plano com receita), recusas. Chromium: plano 1 sem receita mantém o look; cada plano reabre a própria receita; 2 LUTs no lote ([resultado B.3](evidencias/b3-estudio-chromium.json)).
+- B.4: JavaScript igual ao Python em `pixels-bt1886-8.json` (11 receitas, rápido e genérico, 0 canais diferentes); quadro em BT.1886 a até 1 código do sinal lido pelo motor. Chromium: exibição padrão Rec.709, troca para sRGB, cena sintética volta a sRGB ([resultado B.4](evidencias/b4-estudio-chromium.json)).
 - Chromium 158 ([estudio_e2e.js](../tests/interface/estudio_e2e.js), [resultado](evidencias/b1-estudio-chromium.json)): pixels do canvas iguais ao PNG da API (0 códigos), 2 planos encontrados, plano abre o quadro do meio, quadro por teclado, zero erros no console, zero requisições fora do servidor local.
 - Tempo por quadro no contêiner (Python puro, 4 núcleos): ProRes 1080p, 0,6 s reduzido a 1.600 px e 0,8 s em 1.920 px; S-Log3 (passa pela matriz de gamut) 0,65 s e 1,0 s.
 
 ## Limitações
 
-- **8 bits e sRGB na exibição.** O painel mostra o quadro codificado em sRGB; os scopes medem esse sinal, não o Rec.709 de saída. Próxima parte: transformação de exibição BT.1886 e scopes em códigos de vídeo.
+- **8 bits na exibição.** Rec.709 BT.1886 desde a B.4, mas o canvas é de 8 bits; os códigos de 10 bits da escala são a conversão da porcentagem, não uma leitura em 10 bits. O monitor do computador mostra o sinal sem gestão de cor (como um monitor Rec.709 sem calibração).
 - **Superbrancos e log acima do branco são cortados na prévia.** O zscale grava 16 bits inteiros (corta em 1) e a luz linear acima de 1 é cortada na exibição; a contagem aparece no status. A LUT exportada continua com `--superbrancos` e política `suave`.
 - **Look da cena copiado, não herdado.** Cada plano guarda a receita inteira; mudar o look da cena depois exige reaplicar. A pilha item, visual, exceção do motor (`vangogh/pilha.py`) ainda não está no estúdio.
 - **Planos mudam se a detecção mudar.** A chave é o intervalo de quadros; se os cortes forem detectados de outro jeito, a receita guardada não é encontrada (fica no arquivo).

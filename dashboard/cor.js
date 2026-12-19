@@ -1,17 +1,37 @@
 // SPDX-License-Identifier: Apache-2.0
-// Renderização da prévia: sRGB 8 bits -> RGB linear BT.709 -> receita (v1 a v4) -> sRGB 8 bits.
+// Renderização da prévia: sinal de 8 bits (sRGB ou BT.1886) -> RGB linear BT.709 -> receita (v1 a v5) -> sinal de 8 bits.
 // Mesma cadeia de vangogh.espacos + vangogh.receita, conferida pixel a pixel por
-// vetores/pixels-srgb8.json. Sem dependências; roda no navegador e no Node.
+// vetores/pixels-srgb8.json e vetores/pixels-bt1886-8.json. Sem dependências; roda no navegador e no Node.
 (function (root) {
   "use strict";
   const R = typeof module === "object" && module.exports ? require("./receita.js") : root.VanGoghReceita;
   const W = [0.2126, 0.7152, 0.0722];
 
-  const decode = s => { const a = Math.abs(s);
-    return Math.sign(s) * (a <= 0.04045 ? a / 12.92 : ((a + 0.055) / 1.055) ** 2.4); };
-  const encode = v => { const a = Math.abs(v);
-    return Math.sign(v) * (a <= 0.0031308 ? 12.92 * a : 1.055 * a ** (1 / 2.4) - 0.055); };
-  const LIN = Float64Array.from({ length: 256 }, (_, i) => decode(i / 255));
+  // Transferência da imagem exibida: "srgb" (imagens, cena sintética) ou "bt1886" (quadros de
+  // vídeo Rec.709 no estúdio: potência 2,4, como vangogh.transferencia). Os scopes leem o sinal
+  // exibido, então em "bt1886" medem códigos Rec.709 de faixa completa.
+  const CURVES = {
+    srgb: {
+      decode: s => { const a = Math.abs(s);
+        return Math.sign(s) * (a <= 0.04045 ? a / 12.92 : ((a + 0.055) / 1.055) ** 2.4); },
+      encode: v => { const a = Math.abs(v);
+        return Math.sign(v) * (a <= 0.0031308 ? 12.92 * a : 1.055 * a ** (1 / 2.4) - 0.055); },
+    },
+    bt1886: {
+      decode: s => Math.sign(s) * Math.abs(s) ** 2.4,
+      encode: v => Math.sign(v) * Math.abs(v) ** (1 / 2.4),
+    },
+  };
+  let curve = "srgb", cur = CURVES.srgb, LIN = null;
+  const decode = s => cur.decode(s);
+  const encode = v => cur.encode(v);
+  function setTransfer(name) {
+    if (!CURVES[name]) throw new Error("transferência desconhecida: " + name);
+    curve = name; cur = CURVES[name];
+    LIN = Float64Array.from({ length: 256 }, (_, i) => cur.decode(i / 255));
+  }
+  setTransfer("srgb");
+  const transfer = () => curve;
   // Saída: limita a [0, 1] na luz linear e arredonda floor(255·v + 0,5), como o gerador Python.
   const to8 = v => Math.floor(255 * encode(v < 0 ? 0 : v > 1 ? 1 : v) + 0.5);
 
@@ -63,7 +83,7 @@
     return { outside, hist, fast: Boolean(p) };
   }
 
-  const api = { decode, encode, to8, plan, render };
+  const api = { decode, encode, to8, plan, render, setTransfer, transfer, TRANSFERS: Object.keys(CURVES) };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.VanGoghCor = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -123,6 +123,7 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D65 | LUT do estúdio numa pasta por hash da receita, sem sobrescrever (link atômico) | Reexportar não colide nem apaga | Nome só com id e revisão |
 | D66 | Projeto do filme em vangogh/projeto.json, atômico, versão anterior guardada, receita completa por plano | Legível e versionável, sem banco | Só no navegador; um arquivo por plano |
 | D67 | Exibição Rec.709 do estúdio como transferência trocável do painel, com vetor próprio | Scopes no sinal do arquivo; vetores sRGB intactos | Converter para sRGB no servidor |
+| D68 | Quadro do estúdio por salto -ss antes de -i, meio quadro antes do alvo | Tempo constante; mesmos bytes que decodificar desde o início | Decodificar desde o início |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

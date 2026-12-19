@@ -12,10 +12,108 @@
  "testes_estudio_python": "21 de 21, 14,6 s",
  "clipe": "sintético testsrc2 1920x1080 23,976 ProRes 422 10 bits, 3 s (72 quadros)",
  "medicoes_ms": {
-  "api_estudio": 64, "api_midias": 31, "api_sondar": 233,
-  "api_quadro_n0_bt1886_1600": [689, 603, 587], "api_quadro_n36": 704, "api_quadro_n71": 762,
-  "api_planos": [184, 1.6], "host_externo_403": 1
+  "api_estudio": 64,
+  "api_midias": 31,
+  "api_sondar": 233,
+  "api_quadro_n0_bt1886_1600": [
+   689,
+   603,
+   587
+  ],
+  "api_quadro_n36": 704,
+  "api_quadro_n71": 762,
+  "api_planos": [
+   184,
+   1.6
+  ],
+  "host_externo_403": 1
  },
  "memoria_mb_sem_ffmpeg": 34,
- "nao_testado": ["clipes reais das câmeras", "painel no navegador pelo executável", "janela de escolha de pasta", "POST (LUT e projeto) pelo executável"]
+ "nao_testado": [
+  "clipes reais das câmeras",
+  "painel no navegador pelo executável",
+  "janela de escolha de pasta",
+  "POST (LUT e projeto) pelo executável"
+ ],
+ "clipes_reais": {
+  "origem": "Drive GRAVAÇÃO DIA 27/11, baixados em L: e apagados",
+  "clipes": [
+   {
+    "camera": "Sony A7 IV",
+    "codec": "H.264 8 bits 4:2:0",
+    "resolucao": "3840x2160",
+    "fps": "30000/1001",
+    "quadros": 75,
+    "sinal": "rec709-bt1886",
+    "quadro0_s": [
+     1.79,
+     1.53,
+     1.5
+    ],
+    "ultimo_s": 1.76,
+    "planos_s": 1.05,
+    "superbrancos_quadro0": "1,76 % (pico 1,25), contador mostrava 0 antes da correção"
+   },
+   {
+    "camera": "Sony ZV-E10",
+    "codec": "H.264 8 bits 4:2:0",
+    "resolucao": "3840x2160",
+    "fps": "24000/1001",
+    "quadros": 1272,
+    "sinal": "rec709-bt1886",
+    "quadro0_s": [
+     1.28,
+     1.36,
+     1.4
+    ],
+    "ultimo_s": 9.83,
+    "ultimo_com_salto_s": 1.6,
+    "planos_s": 10.2,
+    "superbrancos_quadro0": "1,68 % (pico 1,40), contador mostrava 0 antes da correção"
+   },
+   {
+    "camera": "DJI Osmo Pocket 4",
+    "codec": "HEVC 10 bits 4:2:0",
+    "resolucao": "3840x2160",
+    "fps": "24000/1001",
+    "quadros": 66,
+    "sinal": "rec709-bt1886",
+    "quadro0_s": [
+     1.24,
+     0.99,
+     0.93
+    ],
+    "ultimo_s": 1.86,
+    "planos_s": 1.32
+   }
+  ],
+  "post_ms": {
+   "lut_33": [
+    602,
+    597,
+    533
+   ],
+   "lut_superbrancos": [
+    743,
+    669
+   ],
+   "projeto": [
+    23,
+    11,
+    6
+   ],
+   "luts_lote": [
+    558,
+    646,
+    506
+   ]
+  },
+  "lut_fidelidade": {
+   "p99": 0.001,
+   "max": 0.0027,
+   "superbrancos_p99": 0.0011,
+   "superbrancos_max": 0.003
+  },
+  "lut3d_ffmpeg_8_1_1": "8 de 8 aceitas"
+ }
 }

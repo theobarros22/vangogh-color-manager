@@ -21,7 +21,10 @@ dist\VanGogh-Estudio\VanGogh-Estudio.exe              &:: pede a pasta do filme 
 dist\VanGogh-Estudio\VanGogh-Estudio.exe --pasta L:\filme --porta 8765
 ```
 
-A pasta `VanGogh-Estudio` (cerca de 27 MB, 30 arquivos) precisa ficar junta. O FFmpeg não vai no executável, porque os builds comuns com x264/x265 são GPL: o estúdio usa o do PATH, `VANGOGH_FFMPEG`/`VANGOGH_FFPROBE`, ou `ffmpeg.exe` e `ffprobe.exe` copiados ao lado do `.exe`. Medido no Windows 11 com PyInstaller 6.22.3 e o FFmpeg 8.1.1 do Kdenlive ([evidência](evidencias/b5-executavel-windows.json)): build em 13 s, executável de 2,5 MB, 34 MB de memória; quadro 1080p ProRes em BT.1886 reduzido a 1.600 px em 0,6 a 0,76 s. Ainda não medido em clipes reais das câmeras.
+A pasta `VanGogh-Estudio` (cerca de 27 MB, 30 arquivos) precisa ficar junta. O FFmpeg não vai no executável, porque os builds comuns com x264/x265 são GPL: o estúdio usa o do PATH, `VANGOGH_FFMPEG`/`VANGOGH_FFPROBE`, ou `ffmpeg.exe` e `ffprobe.exe` copiados ao lado do `.exe`. Medido no Windows 11 com PyInstaller 6.22.3 e o FFmpeg 8.1.1 do Kdenlive ([evidência](evidencias/b5-executavel-windows.json)): build em 13 s, executável de 2,5 MB, 34 MB de memória; quadro 1080p ProRes em BT.1886 reduzido a 1.600 px em 0,6 a 0,76 s. Nos clipes reais do curta (um por câmera, 4K, baixados e apagados depois): A7 IV H.264 8 bits 29,97p, ZV-E10 H.264 8 bits 23,976p e Pocket 4 HEVC 10 bits 23,976p, todos Rec.709 de faixa limitada. Quadro 0 em 0,9 a 1,8 s; LUT exportada em 0,5 a 0,75 s; projeto em até 23 ms; as 8 LUTs foram aceitas pelo `lut3d` do FFmpeg 8.1.1. Esse teste achou dois defeitos, corrigidos na B.5:
+
+- **Contador de fora da faixa sempre 0 em Rec.709**: o `gbrp16le` chega cortado em [0, 1]. Havia superbrancos em 1,76 % (A7 IV, pico 1,25) e 1,68 % (ZV-E10, pico 1,40) do quadro 0. Agora uma segunda saída em `gbrpf32le` (mesma decodificação, um zscale por ramo) conta antes do corte; em log a tabela já contava.
+- **Quadros do fim demoravam** (9,8 s no último quadro de um clipe de 53 s): o FFmpeg decodificava desde o início. Agora salta com `-ss` antes de `-i`, meio quadro antes do alvo (D68). No Windows, o mesmo comando deu 1,6 s e o mesmo quadro byte a byte; nos testes, o salto devolve os mesmos bytes que a decodificação desde o início em H.264 com GOP aberto e quadros B.
 
 ## O que o painel ganha
 
@@ -47,6 +50,7 @@ A pasta `VanGogh-Estudio` (cerca de 27 MB, 30 arquivos) precisa ficar junta. O F
 | D65 | Uma pasta por hash canônico da receita; nunca sobrescreve arquivo diferente (link atômico) | Editar e exportar de novo não colide nem apaga a LUT anterior; a mesma receita exportada duas vezes dá os mesmos bytes | Nome só com id e revisão (o painel mantém revisão 1) |
 | D66 | Projeto do filme em JSON na pasta (`vangogh/projeto.json`), gravado de forma atômica com a versão anterior guardada; receita completa por plano, chave = quadros do plano | Legível, versionável e sem banco de dados; desfazer o último gravar é trocar dois arquivos | Guardar só no navegador (some com o cache); um arquivo por plano |
 | D67 | Exibição Rec.709 como transferência trocável do painel (`VanGoghCor.setTransfer`), com vetores próprios (`vetores/pixels-bt1886-8.json`), sem mudar os vetores sRGB | Scopes medem o sinal que vai para o arquivo; a cadeia sRGB e seus testes ficam intactos | Converter para sRGB no servidor (scopes em códigos errados); trocar a cadeia inteira para BT.1886 |
+| D68 | Quadro por salto (`-ss` antes de `-i`, meio quadro antes do alvo) quando a cadência é conhecida; `select` só no quadro 0 ou sem cadência | Tempo constante pela posição; mesmo quadro (testado com GOP aberto e quadros B) | Decodificar desde o início; cache de quadros |
 | D63 | Na resolução original, o grafo é o mesmo de `video.quadros_rgb`; reduzido (lado maior > 1.600 px), escala no zscale com spline36 | Paridade exata no tamanho original; redução só para a prévia | Reduzir no Python |
 
 ## Medições

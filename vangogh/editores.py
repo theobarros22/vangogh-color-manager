@@ -204,7 +204,7 @@ def script_resolve(caminho_pacote):
 # Roda no Python do Resolve (Workspace > Console > Py3: exec(open(r"...aplicar_no_resolve.py").read())).
 # Não importa nada do VanGogh: só a biblioteca padrão e o objeto `resolve` do console.
 SCRIPT_RESOLVE = r'''# aplicar_no_resolve.py, gerado pelo VanGogh (docs/EDITORES.md)
-# No Resolve: Workspace > Console > Py3, e digite
+# No Resolve: Workspace > Console > Py3 (também na versão gratuita), e digite
 #   exec(open(r"<caminho deste arquivo>", encoding="utf8").read())
 # Põe a LUT de cada plano no nó 1 de cada clipe da timeline atual, numa versão local nova
 # "VanGogh" (a versão anterior do grade fica como estava). SIMULAR = True só mostra o plano.
@@ -238,6 +238,14 @@ def trecho(item):
     return ini, ini + item.GetDuration() - 1, "GetLeftOffset"
 
 
+def aplicar_lut(item, lut):
+    # Resolve 21: SetLUT mora no Graph do clipe; TimelineItem.SetLUT ficou obsoleto.
+    grafo = item.GetNodeGraph() if hasattr(item, "GetNodeGraph") else None
+    if grafo is not None and hasattr(grafo, "SetLUT"):
+        return grafo.SetLUT(1, lut)
+    return item.SetLUT(1, lut)
+
+
 def principal(resolve):
     with open(PACOTE, encoding="utf8") as f:
         pacote = json.load(f)
@@ -247,7 +255,9 @@ def principal(resolve):
     timeline = projeto and projeto.GetCurrentTimeline()
     if not timeline:
         raise SystemExit("abra um projeto com uma timeline")
-    modo = str(projeto.GetSetting("colorScienceMode") or "")
+    # Resolve 21: GetSetting ficou obsoleto; GetSettings() devolve o dicionário.
+    ajustes = projeto.GetSettings() if hasattr(projeto, "GetSettings") else None
+    modo = str((ajustes or {}).get("colorScienceMode") or projeto.GetSetting("colorScienceMode") or "")
     if modo != "davinciYRGB":
         raise SystemExit("o projeto usa %r; a LUT espera DaVinci YRGB sem gerenciamento de cor (D71)" % modo)
     por_caminho, por_nome = {}, {}
@@ -296,7 +306,7 @@ def principal(resolve):
                 continue
             if VERSAO not in (item.GetVersionNameList(0) or []):
                 item.AddVersion(VERSAO, 0)
-            if item.LoadVersionByName(VERSAO, 0) and item.SetLUT(1, lut):
+            if item.LoadVersionByName(VERSAO, 0) and aplicar_lut(item, lut):
                 rel["aplicados"] += 1
             else:
                 rel["falhas"] += 1

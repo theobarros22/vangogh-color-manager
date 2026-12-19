@@ -189,6 +189,23 @@ class Item:
         return True
 
 
+class Grafo:
+    def __init__(self, item):
+        self.item = item
+
+    def SetLUT(self, no, caminho):
+        return Item.SetLUT(self.item, no, caminho)
+
+
+class Item21(Item):
+    """Resolve 21: SetLUT no Graph; o do TimelineItem fica obsoleto (aqui, falha)."""
+    def GetNodeGraph(self):
+        return Grafo(self)
+
+    def SetLUT(self, no, caminho):
+        return False
+
+
 class ItemAntigo(Item):
     """Resolve sem GetSourceStartFrame: o script cai em GetLeftOffset."""
     @property
@@ -206,6 +223,7 @@ class Resolve:
     def GetCurrentProject(self): return self
     def GetCurrentTimeline(self): return self
     def GetSetting(self, k): return self.modo if k == "colorScienceMode" else ""
+    def GetSettings(self): return {"colorScienceMode": self.modo}
     def GetTrackCount(self, t): return 2
     def GetItemListInTrack(self, t, i): return self.itens if i == 1 else []
 
@@ -235,7 +253,7 @@ class ScriptResolve(unittest.TestCase):
 
     def test_aplica_por_plano_em_versao_nova(self):
         a = str(self.pasta / "A001.mov")
-        itens = [Item("dentro", a, 10, 60), Item("cruza", a, 90, 130), Item("nome", r"X:\outro\a001.MOV", 150, 180),
+        itens = [Item("dentro", a, 10, 60), Item("cruza", a, 90, 130), Item21("nome", r"X:\outro\a001.MOV", 150, 180),
                  Item("outro", "/x/C.mov", 0, 10), Item("sem-midia", "", 0, 5), Item("fora", a, 500, 510),
                  ItemAntigo("antigo", a, 120, 140)]
         rel = self._rodar(Resolve(itens, pasta_luts=str(self.luts)))

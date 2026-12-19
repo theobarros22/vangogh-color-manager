@@ -12,9 +12,13 @@ from pathlib import Path
 
 from vangogh import espacos as E
 from vangogh import estudio as ES
+from vangogh import lut as L
+from vangogh import receita as R
 from vangogh import png as P
 from vangogh import video as V
 
+RAIZ = Path(__file__).resolve().parents[2]
+WHEAT = json.loads((RAIZ / "examples" / "wheat.json").read_text(encoding="utf8"))
 FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 
 
@@ -70,9 +74,10 @@ class Servidor(unittest.TestCase):
         cls.srv.server_close()
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def pedir(self, caminho, host=None, metodo="GET"):
-        c = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=60)
-        c.request(metodo, caminho, headers={"Host": host or f"127.0.0.1:{self.porta}"})
+    def pedir(self, caminho, host=None, metodo="GET", corpo=None, cabecalhos=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=120)
+        c.request(metodo, caminho, body=corpo,
+                  headers={"Host": host or f"127.0.0.1:{self.porta}", **(cabecalhos or {})})
         r = c.getresponse()
         corpo = r.read()
         c.close()
@@ -91,9 +96,66 @@ class Servidor(unittest.TestCase):
         r, _ = self.pedir("/api/midias", host=f"localhost:{self.porta}")
         self.assertEqual(r.status, 200)
 
-    def test_so_leitura(self):
-        r, _ = self.pedir("/api/midias", metodo="POST")
+    def post_lut(self, pedido, token=None, origem=None, tipo="application/json"):
+        cab = {"Origin": origem or f"http://127.0.0.1:{self.porta}", "Content-Type": tipo,
+               "X-VanGogh-Token": self.srv.estudio.token if token is None else token}
+        r, corpo = self.pedir("/api/lut", metodo="POST", corpo=json.dumps(pedido).encode(), cabecalhos=cab)
+        return r.status, json.loads(corpo)
+
+    def test_gravacao_exige_token_origem_e_json(self):
+        pedido = {"arquivo": "cena 1/plano.mkv", "receita": WHEAT}
+        self.assertEqual(self.post_lut(pedido, token="errado")[0], 403)
+        self.assertEqual(self.post_lut(pedido, token="")[0], 403)
+        self.assertEqual(self.post_lut(pedido, origem="https://exemplo.com")[0], 403)
+        self.assertEqual(self.post_lut(pedido, tipo="text/plain")[0], 415)
+        r, _ = self.pedir("/api/midias", metodo="PUT")
         self.assertEqual(r.status, 405)
+
+    def test_token_so_pelo_proprio_servidor(self):
+        st, j = self.json("/api/estudio")
+        self.assertEqual(j["token"], self.srv.estudio.token)
+        r, _ = self.pedir("/api/estudio", host="exemplo.com")
+        self.assertEqual(r.status, 403)
+
+    def test_exporta_lut_do_plano_igual_a_cli(self):
+        st, j = self.post_lut({"arquivo": "cena 1/plano.mkv", "receita": WHEAT, "tamanho": 33,
+                               "plano": {"primeiro": 24, "ultimo": 47}})
+        self.assertEqual(st, 200, j)
+        self.assertTrue(j["lut"].startswith("vangogh/plano/plano-000024-000047/"))
+        self.assertEqual((j["entrada"], j["saida"]), ("rec709-bt1886", "rec709-bt1886"))
+        nome, dados, _ = L.exportar(R.validar(WHEAT), 33, "recortar", "tetraedrica", "rec709-bt1886", "rec709-bt1886")
+        self.assertEqual((self.pasta / j["lut"]).read_bytes(), dados)
+        man = json.loads((self.pasta / j["manifesto"]).read_text(encoding="utf8"))
+        self.assertEqual(man["source"]["shot"], {"first_frame": 24, "last_frame": 47})
+        self.assertEqual(R.hash_receita(R.ler((self.pasta / j["receita"]).read_text(encoding="utf8"))),
+                         R.hash_receita(R.validar(WHEAT)))
+        # Exportar de novo a mesma receita não duplica nem falha; outra receita vai para outra pasta.
+        st2, j2 = self.post_lut({"arquivo": "cena 1/plano.mkv", "receita": WHEAT, "tamanho": 33,
+                                 "plano": {"primeiro": 24, "ultimo": 47}})
+        self.assertEqual((st2, j2["lut"]), (200, j["lut"]))
+        outra = json.loads(json.dumps(WHEAT))
+        outra["operations"][-1]["amount"] = 0.5
+        st3, j3 = self.post_lut({"arquivo": "cena 1/plano.mkv", "receita": outra, "tamanho": 33,
+                                 "plano": {"primeiro": 24, "ultimo": 47}})
+        self.assertEqual(st3, 200, j3)
+        self.assertNotEqual(Path(j3["lut"]).parent, Path(j["lut"]).parent)
+
+    def test_lut_de_log_sai_em_rec709_suave(self):
+        st, j = self.post_lut({"arquivo": "sem-etiqueta.mkv", "receita": WHEAT, "espaco": "sony-slog3-sgamut3",
+                               "faixa": "limited", "matriz": "bt709"})
+        self.assertEqual(st, 200, j)
+        self.assertEqual((j["entrada"], j["saida"]), ("sony-slog3-sgamut3", "rec709-bt1886"))
+        self.assertIn("video-inteiro", j["lut"])
+        self.assertTrue(any("ombro" in t for t in j["nao_levado"]))
+
+    def test_recusa_pedidos_invalidos(self):
+        base = {"arquivo": "cena 1/plano.mkv", "receita": WHEAT}
+        for extra, trecho in (({"tamanho": 17}, "tamanho"), ({"plano": {"primeiro": 30, "ultimo": 10}}, "plano"),
+                              ({"plano": {"primeiro": 0, "ultimo": 48}}, "plano"), ({"receita": {"schema": "x"}}, "receita"),
+                              ({"arquivo": "../segredo.mkv"}, "fora da pasta"), ({"espaco": "inventado"}, "espaco")):
+            st, j = self.post_lut({**base, **extra})
+            self.assertEqual(st, 400, extra)
+            self.assertIn(trecho, j["erro"])
 
     def test_lista_so_videos_da_pasta(self):
         st, j = self.json("/api/midias")

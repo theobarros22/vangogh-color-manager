@@ -550,7 +550,7 @@ showHistory();
 split();
 // Filme (Fase B): com `python -m vangogh estudio --pasta ...`, o painel lê os vídeos da pasta
 // pelo servidor local. Aberto como arquivo (file://), esta parte fica escondida.
-const film={media:"",info:null,busy:false};
+const film={media:"",info:null,busy:false,token:"",planos:null,plano:null};
 async function api(path){
   const r=await fetch(path,{cache:"no-store"});
   const t=r.headers.get("Content-Type")||"";
@@ -562,11 +562,11 @@ async function api(path){
 const q=o=>Object.entries(o).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&");
 function filmBusy(b,msg){
   film.busy=b;
-  for(const id of ["media","signal","frameNo","loadFrame","findShots"])el(id).disabled=b;
+  for(const id of ["media","signal","frameNo","loadFrame","findShots","exportLut"])el(id).disabled=b;
   if(msg)el("status").textContent=msg;
 }
 async function chooseMedia(name){
-  film.media=name;film.info=null;el("shots").replaceChildren();
+  film.media=name;film.info=null;film.planos=null;film.plano=null;el("shots").replaceChildren();el("lutOut").replaceChildren();
   if(!name){el("mediaInfo").textContent="Nenhum vídeo nesta pasta.";return;}
   filmBusy(true,"Lendo "+name+"…");
   try{
@@ -575,14 +575,26 @@ async function chooseMedia(name){
     const s=i.sinal?i.sinal.espaco+" · faixa "+i.sinal.faixa+" · matriz "+i.sinal.matriz:"sinal não identificado: escolha o espaço em Sinal";
     el("mediaInfo").textContent=i.codec+" · "+i.largura+" × "+i.altura+" · "+i.bits+" bits · "+i.fps+" qps · "+
       (i.quadros||"?")+" quadros · "+s;
-    filmBusy(false,"");
+    filmBusy(false,"");showShot();
     if(i.sinal||el("signal").value)await loadFrame(0);
     else el("status").textContent=i.sinal_erro;
   }catch(e){filmBusy(false,"Vídeo recusado: "+e.message);}
 }
+function showShot(){
+  const p=film.plano;
+  el("shotInfo").textContent=p?"Plano "+(p.i+1)+" · quadros "+p.primeiro+"–"+p.ultimo+": a LUT vale para este plano.":
+    "Sem plano escolhido: a LUT vale para o vídeo inteiro. Use Planos para separar por cortes.";
+  el("exportLut").textContent=p?"Exportar LUT do plano "+(p.i+1):"Exportar LUT do vídeo";
+}
 async function loadFrame(n){
   n=Math.max(0,Math.min(+el("frameNo").max||0,Math.round(+n||0)));
   el("frameNo").value=n;
+  if(film.planos){
+    const i=film.planos.findIndex(p=>p.primeiro<=n&&n<=p.ultimo), antes=film.plano&&film.plano.i;
+    film.plano=i<0?null:{...film.planos[i],i};
+    if((film.plano&&film.plano.i)!==antes)el("lutOut").replaceChildren();
+  }
+  showShot();
   filmBusy(true,"Abrindo o quadro "+n+"…");
   try{
     const r=await api("/api/quadro?"+q({arquivo:film.media,n,largura:MAX_LADO,espaco:el("signal").value}));
@@ -604,6 +616,7 @@ async function findShots(){
   filmBusy(true,"Procurando cortes em "+film.media+" (lê o vídeo inteiro)…");
   try{
     const {planos}=await api("/api/planos?"+q({arquivo:film.media}));
+    film.planos=planos;
     const box=el("shots");box.replaceChildren();
     planos.forEach((p,i)=>{
       const b=document.createElement("button");b.type="button";
@@ -627,8 +640,55 @@ async function startFilm(){
   el("loadFrame").onclick=()=>loadFrame(el("frameNo").value);
   el("frameNo").onkeydown=e=>{if(e.key==="Enter")loadFrame(el("frameNo").value);};
   el("findShots").onclick=findShots;
+  film.token=st.token;
+  for(const n of st.tamanhos_lut||[33]){const o=document.createElement("option");o.value=n;o.textContent=n+"³";el("lutSize").append(o);}
+  el("exportLut").onclick=exportLut;
   const {midias}=await api("/api/midias");
   for(const m of midias){const o=document.createElement("option");o.value=o.textContent=m.arquivo;el("media").append(o);}
   await chooseMedia(midias.length?midias[0].arquivo:"");
 }
+async function exportLut(){
+  const recipe=currentRecipe(), p=film.plano;
+  filmBusy(true,"Gerando a LUT "+el("lutSize").value+"³…");
+  try{
+    const r=await fetch("/api/lut",{method:"POST",headers:{"Content-Type":"application/json","X-VanGogh-Token":film.token},
+      body:JSON.stringify({arquivo:film.media,receita:recipe,tamanho:+el("lutSize").value,superbrancos:el("lutSuper").checked,
+        plano:p?{primeiro:p.primeiro,ultimo:p.ultimo}:null,espaco:el("signal").value||undefined})});
+    const j=await r.json();
+    if(!r.ok)throw new Error(j.erro||("HTTP "+r.status));
+    const box=el("lutOut");box.replaceChildren();
+    for(const [rot,val] of [["LUT",j.lut],["Manifesto",j.manifesto],["Receita",j.receita]]){
+      const d=document.createElement("div");d.append(rot+": ");const c=document.createElement("code");c.textContent=val;d.append(c);box.append(d);
+    }
+    const fid=j.fidelidade;
+    filmBusy(false,"LUT gravada na pasta do filme ("+j.entrada+" → "+j.saida+", "+j.tamanho+"³; erro p99 "+
+      (fid.p99_abs*876).toFixed(2).replace(".",",")+" códigos de 10 bits)"+(j.nao_levado.length?". Atenção: "+j.nao_levado.join("; "):"")+".");
+  }catch(e){filmBusy(false,"LUT recusada: "+e.message);}
+}
+// Referência: um quadro graduado (ou imagem de arquivo) fixo ao lado, para casar os planos seguintes.
+function showRef(data,w,h,label){
+  const c=el("ref");c.width=w;c.height=h;
+  c.getContext("2d").putImageData(new ImageData(data,w,h),0,0);
+  el("refLabel").textContent="Referência: "+label;
+  c.setAttribute("aria-label","Quadro de referência: "+label);
+  el("refFig").hidden=false;el("viewer").classList.add("withRef");
+}
+el("pinRef").onclick=()=>{
+  const out=new Uint8ClampedArray(input.length);
+  VanGoghCor.render(input,out,currentRecipe(),{});
+  showRef(out,W,H,el("scene").textContent+" com "+lookName);
+  el("status").textContent="Resultado atual fixado como referência.";
+};
+el("refFile").onclick=()=>el("refImg").click();
+el("refImg").onchange=async()=>{
+  const f=el("refImg").files[0];el("refImg").value="";if(!f)return;
+  try{
+    const bmp=await createImageBitmap(f,{colorSpaceConversion:"none"});
+    const s=Math.min(1,MAX_LADO/Math.max(bmp.width,bmp.height));
+    const w=Math.max(1,Math.round(bmp.width*s)),h=Math.max(1,Math.round(bmp.height*s));
+    const t=document.createElement("canvas");t.width=w;t.height=h;t.getContext("2d").drawImage(bmp,0,0,w,h);bmp.close&&bmp.close();
+    showRef(t.getContext("2d").getImageData(0,0,w,h).data,w,h,f.name);
+  }catch(e){el("status").textContent="Referência recusada: "+e.message;}
+};
+el("refClear").onclick=()=>{el("refFig").hidden=true;el("viewer").classList.remove("withRef");el("status").textContent="Referência removida.";};
 startFilm();

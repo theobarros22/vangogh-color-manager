@@ -2,7 +2,8 @@
 """Estúdio local (Fase B, parte 1): o painel abre o filme por um servidor só da máquina.
 
 `python -m vangogh estudio --pasta L:\\filme` serve o painel (dashboard/) e uma API de
-leitura sobre os vídeos daquela pasta. Nada sai da máquina e nada é gravado.
+leitura sobre os vídeos daquela pasta. Nada sai da máquina; a única gravação é a LUT
+exportada, dentro de <pasta>/vangogh/.
 
 Decisões (docs/ESTUDIO.md):
 - Escuta só em 127.0.0.1 e recusa pedidos cujo cabeçalho Host não seja o do próprio
@@ -14,6 +15,9 @@ Decisões (docs/ESTUDIO.md):
   passar pelo swscale), e o Python decodifica pelo espaço do sinal
   (BT.1886, sRGB ou log de câmera), converte as primárias e codifica em sRGB. Assim a
   receita vê a mesma luz linear que veria na LUT exportada, a menos da quantização.
+- Gravação só por POST /api/lut, com o token que o servidor sorteia ao iniciar (lido pelo
+  painel em /api/estudio; outra origem não o lê), Origin igual à do servidor e corpo JSON.
+  As LUTs vão para <pasta>/vangogh/ e nunca sobrescrevem um arquivo diferente.
 - Valores fora de [0, 1] na luz linear (superbrancos, log acima do branco, cores fora do
   BT.709) são cortados na exibição e contados no cabeçalho X-VanGogh-Fora.
 """
@@ -21,6 +25,7 @@ import json
 import mimetypes
 import os
 import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -31,7 +36,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import __version__
 from . import espacos as E
+from . import lut as L
 from . import png as P
+from . import receita as R
 from . import transferencia as T
 from . import video as V
 
@@ -149,15 +156,96 @@ def quadro_png(arquivo, indice, largura=LARGURA_PADRAO, declarado=None, info=Non
     return P.gravar(w, h, 8, 3, rgb8), meta
 
 
+TAMANHOS_LUT = (33, 65)
+SAIDA_TELA = "rec709-bt1886"
+CORPO_MAX = 1 << 20
+
+
+def _gravar_novo(destino, dados):
+    """Grava `dados` em `destino` sem sobrescrever outro conteúdo; mesmo conteúdo é aceito."""
+    if destino.exists():
+        if destino.read_bytes() == dados:
+            return destino
+        raise EstudioInvalido(f"{destino.name} já existe com outro conteúdo")
+    tmp = destino.with_name(f".{destino.name}.{secrets.token_hex(4)}.tmp")
+    tmp.write_bytes(dados)
+    try:
+        os.link(tmp, destino)  # falha se o destino surgiu nesse meio tempo: nada é sobrescrito
+    except FileExistsError:
+        if destino.read_bytes() != dados:
+            raise EstudioInvalido(f"{destino.name} já existe com outro conteúdo") from None
+    finally:
+        tmp.unlink()
+    return destino
+
+
+def _segmento(texto):
+    """Nome de pasta seguro a partir do nome do vídeo."""
+    limpo = re.sub(r"[^\w.-]+", "_", texto, flags=re.UNICODE).strip("._")
+    return limpo[:80] or "video"
+
+
 class Estudio:
-    """Estado do servidor: pasta raiz e caches (sondagem e planos, que são caros)."""
+    """Estado do servidor: pasta raiz, token de gravação e caches (sondagem e planos)."""
 
     def __init__(self, pasta):
         self.pasta = Path(pasta).resolve(strict=True)
         if not self.pasta.is_dir():
             raise EstudioInvalido(f"{pasta} não é uma pasta")
+        self.token = secrets.token_urlsafe(24)
         self._sondas, self._planos = {}, {}
         self._trava = threading.Lock()
+
+    def exportar_lut(self, pedido):
+        """LUT da receita para o sinal do vídeo (ou do plano), gravada em <pasta>/vangogh/.
+
+        Entrada = sinal do vídeo (etiqueta ou declarado). Saída = o mesmo sinal, ou Rec.709
+        BT.1886 com altas luzes suaves quando a entrada é log de câmera (log só entra).
+        Grava a LUT, o manifesto e a receita; devolve os caminhos relativos à pasta.
+        """
+        if not isinstance(pedido, dict):
+            raise EstudioInvalido("corpo deve ser um objeto JSON")
+        relativo = pedido.get("arquivo")
+        if not isinstance(relativo, str):
+            raise EstudioInvalido("informe o arquivo")
+        info = self.sondar(relativo)
+        declarado = {k: pedido[k] for k in ("espaco", "faixa", "matriz") if pedido.get(k)}
+        _declarado({k: [v] for k, v in declarado.items()})
+        sig = V.sinal(info, declarado or None)
+        tamanho = pedido.get("tamanho", 33)
+        if tamanho not in TAMANHOS_LUT:
+            raise EstudioInvalido(f"tamanho deve ser {' ou '.join(map(str, TAMANHOS_LUT))}")
+        plano = pedido.get("plano")
+        if plano is not None:
+            if (not isinstance(plano, dict) or not all(isinstance(plano.get(k), int) and plano[k] >= 0
+                                                       for k in ("primeiro", "ultimo"))
+                    or plano["ultimo"] < plano["primeiro"]
+                    or (info.get("quadros") and plano["ultimo"] >= info["quadros"])):
+                raise EstudioInvalido("plano deve ter primeiro <= último dentro do vídeo")
+        rec = R.validar(pedido.get("receita"))
+        entrada = sig["espaco"]
+        log = entrada in E.LOG_CAMERA
+        saida = SAIDA_TELA if log else entrada
+        superbrancos = bool(pedido.get("superbrancos")) and not log
+        nome, dados, man = L.exportar(rec, tamanho, "suave" if log else "recortar", "tetraedrica",
+                                      entrada, saida, superbrancos=superbrancos)
+        man["source"] = {"video": relativo, "signal": sig,
+                         "shot": None if plano is None else {"first_frame": plano["primeiro"],
+                                                             "last_frame": plano["ultimo"]}}
+        trecho = "video-inteiro" if plano is None else f"plano-{plano['primeiro']:06d}-{plano['ultimo']:06d}"
+        # Uma pasta por receita (hash canônico): editar e exportar de novo nunca colide.
+        marca = man["recipe"]["hash"].split(":")[1][:12]
+        pasta = self.pasta / "vangogh" / _segmento(Path(relativo).stem) / trecho / marca
+        pasta.mkdir(parents=True, exist_ok=True)
+        cube = _gravar_novo(pasta / nome, dados)
+        manifesto = _gravar_novo(pasta / (nome[:-5] + ".manifest.json"),
+                                 L.serializar_manifesto(man).encode("utf8"))
+        receita = _gravar_novo(pasta / f"{rec['id']}-r{rec['revision']}.vangogh.json",
+                               R.serializar(rec).encode("utf8"))
+        rel = lambda c: c.relative_to(self.pasta).as_posix()  # noqa: E731
+        return {"lut": rel(cube), "manifesto": rel(manifesto), "receita": rel(receita),
+                "entrada": entrada, "saida": saida, "tamanho": tamanho,
+                "fidelidade": man["transform"]["fidelity"], "nao_levado": man["transform"]["not_carried"]}
 
     def resolver(self, relativo):
         """Caminho relativo à pasta -> arquivo real; recusa o que sair dela."""
@@ -266,7 +354,8 @@ def criar_handler(estudio, painel=PAINEL):
             try:
                 if url.path == "/api/estudio":
                     return self._json(200, {"versao": __version__, "pasta": estudio.pasta.name,
-                                            "espacos": list(ESPACOS_ENTRADA)})
+                                            "espacos": list(ESPACOS_ENTRADA), "token": estudio.token,
+                                            "tamanhos_lut": list(TAMANHOS_LUT)})
                 if url.path == "/api/midias":
                     return self._json(200, {"midias": estudio.midias()})
                 arquivo = q.get("arquivo", [""])[0]
@@ -302,9 +391,36 @@ def criar_handler(estudio, painel=PAINEL):
             self._enviar(200, alvo.read_bytes(), tipo)
 
         def do_POST(self):
-            self._json(405, {"erro": "o estúdio é só leitura"})
+            porta = self.server.server_address[1]
+            origens = (f"http://127.0.0.1:{porta}", f"http://localhost:{porta}")
+            if not self._host_ok() or self.headers.get("Origin") not in origens:
+                return self._json(403, {"erro": "origem não autorizada"})
+            if not secrets.compare_digest(self.headers.get("X-VanGogh-Token", ""), estudio.token):
+                return self._json(403, {"erro": "token ausente ou errado"})
+            if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                return self._json(415, {"erro": "corpo deve ser application/json"})
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                n = -1
+            if not 0 < n <= CORPO_MAX:
+                return self._json(413, {"erro": "corpo ausente ou maior que 1 MB"})
+            try:
+                pedido = json.loads(self.rfile.read(n).decode("utf8"))
+                if urlsplit(self.path).path == "/api/lut":
+                    return self._json(200, estudio.exportar_lut(pedido))
+                return self._json(404, {"erro": "rota desconhecida"})
+            except R.ReceitaInvalida as e:
+                return self._json(400, {"erro": "receita inválida: " + "; ".join(e.erros[:5])})
+            except (EstudioInvalido, V.VideoInvalido, E.EspacoInvalido, L.LutInvalida, ValueError) as e:
+                return self._json(400, {"erro": str(e)})
+            except Exception as e:  # noqa: BLE001
+                return self._json(500, {"erro": f"{type(e).__name__}: {e}"})
 
-        do_PUT = do_DELETE = do_PATCH = do_POST
+        def do_PUT(self):
+            self._json(405, {"erro": "método não suportado"})
+
+        do_DELETE = do_PATCH = do_PUT
 
     return Handler
 

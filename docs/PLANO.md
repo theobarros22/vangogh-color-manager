@@ -95,7 +95,8 @@ Parar de adicionar controles de cor até A e B fecharem.
 | F4 (parte 6) | **Scopes**: waveform de luma, parade RGB e vectorscope com alvos de 75 % e linha de pele, do sinal exibido em Y'CbCr BT.709. 24 ms por quadro 960 × 540 com todos os pixels; 12 ms amostrado durante a prévia GPU. Chromium 35 de 35 | [DASHBOARD.md](DASHBOARD.md) |
 | B.1 · Estúdio local (19/12) | **Filme dentro do painel.** `python -m vangogh estudio --pasta`: servidor só desta máquina e só leitura; lista vídeos, abre quadro com a conversão do motor (0 códigos entre API e canvas; ≤ 1 código contra `quadros_rgb`), lista planos. Exibição ainda sRGB 8 bits |
 | B.2 · Referência e LUT por plano (19/12) | Referência fixa ao lado (resultado atual ou still de arquivo); exportar LUT, manifesto e receita do plano para `<pasta>/vangogh/`, protegido por token; LUT igual byte a byte à da CLI | [ESTUDIO.md](ESTUDIO.md), [evidência](evidencias/b2-estudio-chromium.json) |
-| B.3 · Receita por plano (19/12) | Projeto do filme em `vangogh/projeto.json`: guardar, reabrir ao trocar de plano, aplicar aos planos sem receita, exportar LUTs em lote | [ESTUDIO.md](ESTUDIO.md), [evidência](evidencias/b3-estudio-chromium.json) | [ESTUDIO.md](ESTUDIO.md), [evidência](evidencias/b1-estudio-chromium.json) |
+| B.3 · Receita por plano (19/12) | Projeto do filme em `vangogh/projeto.json`: guardar, reabrir ao trocar de plano, aplicar aos planos sem receita, exportar LUTs em lote | [ESTUDIO.md](ESTUDIO.md), [evidência](evidencias/b3-estudio-chromium.json) |
+| B.4 · Exibição Rec.709 (19/12) | Painel exibe o vídeo em BT.1886 e os scopes medem códigos Rec.709 (escala com 64 a 940 em 10 bits); paridade JS/Python em vetor próprio | [ESTUDIO.md](ESTUDIO.md), [evidência](evidencias/b4-estudio-chromium.json) | [ESTUDIO.md](ESTUDIO.md), [evidência](evidencias/b1-estudio-chromium.json) |
 | P6 a P8 | Substituídas por F2 a F7 | — |
 
 ## Validação de precisão por consumidor

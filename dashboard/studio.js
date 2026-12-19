@@ -118,10 +118,13 @@ function drawStats(hist,outside,ms,mode){
 // --- Scopes (scopes.js): leem o que está na tela ------------------------------------------
 const Sc=window.VanGoghScopes;
 let scopeMode="luma";
+// Em exibição Rec.709 (estúdio), a escala do waveform traz também os códigos de 10 bits da faixa
+// limitada que o arquivo final terá (0 % = 64, 100 % = 940), que é como o colorista os lê.
+let scopeVideo=false;
 const WAVE=[512,256], VEC=256, PARADE_COLS=168, PARADE_GAP=4;
 function graticuleWave(g){
   g.strokeStyle="rgba(255,255,255,.16)"; g.fillStyle="rgba(255,255,255,.45)"; g.font="10px system-ui"; g.lineWidth=1;
-  for(const p of [0,25,50,75,100]){ const y=Math.round((255-p*2.55))+.5; g.beginPath(); g.moveTo(0,y); g.lineTo(WAVE[0],y); g.stroke(); g.fillText(p+"%",3,Math.min(250,Math.max(10,y-2))); }
+  for(const p of [0,25,50,75,100]){ const y=Math.round((255-p*2.55))+.5; g.beginPath(); g.moveTo(0,y); g.lineTo(WAVE[0],y); g.stroke(); g.fillText(p+"%"+(scopeVideo?" · "+Math.round(64+8.76*p):""),3,Math.min(250,Math.max(10,y-2))); }
 }
 function graticuleVector(g){
   const t=Sc.targets(VEC), c=VEC/2;
@@ -153,7 +156,7 @@ function drawScopes(px,fast){
   gv.putImageData(Sc.paint(Sc.vectorscope(px,W,H,VEC,step),gv.createImageData(VEC,VEC),[200,230,210]),0,0);
   graticuleVector(gv);
   const ms=performance.now()-t0;
-  el("scopeInfo").textContent=(scopeMode==="luma"?"Waveform de luma":"Parade R, G, B")+" e vectorscope do resultado (Y'CbCr BT.709 do sinal exibido; alvos de 75 % e linha de pele) · "+
+  el("scopeInfo").textContent=(scopeMode==="luma"?"Waveform de luma":"Parade R, G, B")+" e vectorscope do resultado (Y'CbCr BT.709 do sinal exibido"+(scopeVideo?", Rec.709 BT.1886 com códigos de 10 bits":", sRGB")+"; alvos de 75 % e linha de pele) · "+
     (fast?"amostra 1/4 durante a prévia":"todos os pixels")+" · "+Math.round(ms)+" ms.";
   document.body.dataset.scopes=String(Number(document.body.dataset.scopes||0)+1);
 }
@@ -507,6 +510,11 @@ document.addEventListener("keydown",e=>{
 });
 // Imagem local: lida no navegador, nunca enviada. Tratada como sRGB de 8 bits.
 const MAX_LADO=1600;
+function setDisplay(t){
+  VanGoghCor.setTransfer(t);
+  el("displayTag").textContent="Local · "+(t==="bt1886"?"Rec.709 (BT.1886)":"sRGB");
+  scopeVideo=t==="bt1886";
+}
 function useImage(data,w,h,label){
   [W,H]=[w,h];
   for(const c of [el("source"),el("result")]){c.width=w;c.height=h;}
@@ -529,6 +537,7 @@ async function openImage(file){
   const tmp=document.createElement("canvas");tmp.width=w;tmp.height=h;
   const ctx=tmp.getContext("2d");ctx.imageSmoothingQuality="high";ctx.drawImage(bmp,0,0,w,h);
   bmp.close&&bmp.close();
+  setDisplay("srgb");
   useImage(ctx.getImageData(0,0,w,h).data,w,h,"Imagem local");
   el("scene").textContent=file.name;
   el("source").setAttribute("aria-label","Imagem local "+file.name);
@@ -538,6 +547,7 @@ async function openImage(file){
 el("openImg").onclick=()=>el("img").click();
 el("img").onchange=()=>{const f=el("img").files[0];el("img").value="";if(f)openImage(f);};
 el("synthetic").onclick=()=>{
+  setDisplay("srgb");
   useImage(synthetic.data,synthetic.w,synthetic.h,"Cena sintética");
   el("scene").textContent="Fim de tarde em Arles";
   el("source").setAttribute("aria-label","Sol baixo entre colinas, ciprestes e um campo florido");
@@ -563,7 +573,7 @@ async function api(path){
 const q=o=>Object.entries(o).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&");
 function filmBusy(b,msg){
   film.busy=b;
-  for(const id of ["media","signal","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll"])el(id).disabled=b;
+  for(const id of ["media","signal","display","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll"])el(id).disabled=b;
   if(msg)el("status").textContent=msg;
 }
 async function chooseMedia(name){
@@ -618,17 +628,18 @@ async function loadFrame(n){
   showShot();
   filmBusy(true,"Abrindo o quadro "+n+"…");
   try{
-    const r=await api("/api/quadro?"+q({arquivo:film.media,n,largura:MAX_LADO,espaco:el("signal").value}));
+    const r=await api("/api/quadro?"+q({arquivo:film.media,n,largura:MAX_LADO,espaco:el("signal").value,exibicao:el("display").value}));
     const meta=JSON.parse(r.headers.get("X-VanGogh-Quadro"));
     const bmp=await createImageBitmap(await r.blob(),{colorSpaceConversion:"none"});
     const [w,h]=[bmp.width,bmp.height];
     const tmp=document.createElement("canvas");tmp.width=w;tmp.height=h;
     const ctx=tmp.getContext("2d");ctx.drawImage(bmp,0,0);bmp.close&&bmp.close();
+    setDisplay(meta.exibicao);
     useImage(ctx.getImageData(0,0,w,h).data,w,h,"Quadro "+n);
     el("scene").textContent=meta.arquivo+" · quadro "+n;
     el("source").setAttribute("aria-label","Quadro "+n+" de "+meta.arquivo);
     const total=meta.largura*meta.altura, fora=meta.fora_da_faixa;
-    filmBusy(false,"Quadro "+n+" de "+meta.arquivo+" ("+meta.sinal.espaco+")"+
+    filmBusy(false,"Quadro "+n+" de "+meta.arquivo+" ("+meta.sinal.espaco+", exibido em "+(meta.exibicao==="bt1886"?"Rec.709 BT.1886":"sRGB")+")"+
       (meta.largura<meta.largura_original?" · reduzido de "+meta.largura_original+" × "+meta.altura_original+" para a prévia":"")+
       (fora?" · "+(100*fora/total).toFixed(1)+" % dos pixels fora de 0 a 100 % na luz linear, cortados na exibição":"")+".");
     const sv=mudou&&film.plano&&film.saved[shotKey(film.plano)];
@@ -660,6 +671,7 @@ async function startFilm(){
   el("film").hidden=false;
   el("media").onchange=()=>chooseMedia(el("media").value);
   el("signal").onchange=()=>film.media&&loadFrame(el("frameNo").value);
+  el("display").onchange=()=>film.media&&loadFrame(el("frameNo").value);
   el("loadFrame").onclick=()=>loadFrame(el("frameNo").value);
   el("frameNo").onkeydown=e=>{if(e.key==="Enter")loadFrame(el("frameNo").value);};
   el("findShots").onclick=findShots;

@@ -9,11 +9,11 @@ Decisões (docs/ESTUDIO.md):
 - Escuta só em 127.0.0.1 e recusa pedidos cujo cabeçalho Host não seja o do próprio
   servidor (defesa contra DNS rebinding: uma página externa não lê a API).
 - Só arquivos dentro da pasta declarada, resolvidos depois de seguir links simbólicos.
-- O quadro chega ao painel como PNG sRGB de 8 bits, porque a cadeia do painel (cor.js,
-  gpu.js) parte de sRGB 8 bits. A conversão de sinal é a do motor: o FFmpeg (zscale) leva
+- O quadro chega ao painel como PNG de 8 bits na exibição pedida: sRGB ou Rec.709 BT.1886
+  (B.4; cor.js decodifica com a mesma transferência, e os scopes medem códigos Rec.709). A conversão de sinal é a do motor: o FFmpeg (zscale) leva
   Y'CbCr ao R'G'B' planar de faixa total em 16 bits (gbrp16le, sem
   passar pelo swscale), e o Python decodifica pelo espaço do sinal
-  (BT.1886, sRGB ou log de câmera), converte as primárias e codifica em sRGB. Assim a
+  (BT.1886, sRGB ou log de câmera), converte as primárias e codifica na exibição (sRGB ou BT.1886). Assim a
   receita vê a mesma luz linear que veria na LUT exportada, a menos da quantização.
 - Gravação só por POST (/api/lut, /api/luts, /api/projeto), com o token que o servidor sorteia ao iniciar (lido pelo
   painel em /api/estudio; outra origem não o lê), Origin igual à do servidor e corpo JSON.
@@ -61,37 +61,54 @@ def _tabela_decodificar(espaco_sinal):
     return [dec(i / 65535.0) for i in range(65536)]
 
 
+# Exibição do painel: sRGB (padrão das imagens) ou Rec.709 BT.1886 (sinal de vídeo, scopes
+# em códigos Rec.709). Mesmos nomes de vangogh.espacos e de VanGoghCor.setTransfer.
+EXIBICOES = {"srgb": "srgb", "bt1886": "rec709-bt1886"}
+
+
+def _codificador8(exibicao):
+    cod = T.TRANSFERENCIAS[E.espaco(EXIBICOES[exibicao])["transfer"]][0]
+
+    def c8(v):
+        if not v > 0.0:  # também pega NaN
+            return 0
+        if v >= 1.0:
+            return 255
+        return int(cod(v) * 255.0 + 0.5)
+    return c8
+
+
 def _codificar_srgb8(v):
-    if not v > 0.0:  # também pega NaN
-        return 0
-    if v >= 1.0:
-        return 255
-    return int(T.srgb_codificar(v) * 255.0 + 0.5)
+    return _codificador8("srgb")(v)
 
 
 _TABELAS = {}
 _TRAVA_TABELAS = threading.Lock()
 
 
-def _tabelas(espaco_sinal):
-    """(tabela de decodificação, tabela direta 16 bits -> sRGB 8 bits ou None), em cache."""
+def _tabelas(espaco_sinal, exibicao="srgb"):
+    """(decodificação 16 bits -> linear, tabela direta 16 bits -> 8 bits exibidos ou None), em cache."""
     with _TRAVA_TABELAS:
-        if espaco_sinal not in _TABELAS:
+        if (espaco_sinal, exibicao) not in _TABELAS:
             dec = _tabela_decodificar(espaco_sinal)
             mesmo_gamut = E.espaco(espaco_sinal)["primaries"] == "bt709"
-            direta = bytes(_codificar_srgb8(v) for v in dec) if mesmo_gamut else None
-            _TABELAS[espaco_sinal] = (dec, direta)
-        return _TABELAS[espaco_sinal]
+            c8 = _codificador8(exibicao)
+            direta = bytes(c8(v) for v in dec) if mesmo_gamut else None
+            _TABELAS[espaco_sinal, exibicao] = (dec, direta)
+        return _TABELAS[espaco_sinal, exibicao]
 
 
-def sinal16_para_srgb8(amostras, espaco_sinal):
-    """R'G'B' de 16 bits intercalado -> (bytes sRGB 8 bits, pixels fora de [0, 1] no linear).
+def sinal16_para_srgb8(amostras, espaco_sinal, exibicao="srgb"):
+    """R'G'B' de 16 bits intercalado -> (bytes de 8 bits da exibição, pixels fora de [0, 1] no linear).
 
-    Mesma cadeia de `espacos.Conversor(espaco_sinal, "srgb")`, com a saída cortada e
-    arredondada para 8 bits. Para primárias BT.709 a conversão é por canal (tabela direta);
-    nas gamas de câmera passa pela matriz para BT.709.
+    Mesma cadeia de `espacos.Conversor(espaco_sinal, EXIBICOES[exibicao])`, com a saída
+    cortada e arredondada para 8 bits. Para primárias BT.709 a conversão é por canal
+    (tabela direta); nas gamas de câmera passa pela matriz para BT.709.
     """
-    dec, direta = _tabelas(espaco_sinal)
+    if exibicao not in EXIBICOES:
+        raise EstudioInvalido(f"exibição {exibicao!r} inválida; aceitas: {', '.join(EXIBICOES)}")
+    dec, direta = _tabelas(espaco_sinal, exibicao)
+    c8 = _codificador8(exibicao)
     fora = 0
     if direta is not None:
         saida = bytes(direta[c] for c in amostras)
@@ -107,7 +124,7 @@ def sinal16_para_srgb8(amostras, espaco_sinal):
         lr, lg, lb = a * r + b * gg + c * bb, d * r + e * gg + f * bb, g * r + h * gg + k * bb
         if not (0.0 <= lr <= 1.0 and 0.0 <= lg <= 1.0 and 0.0 <= lb <= 1.0):
             fora += 1
-        saida[i], saida[i + 1], saida[i + 2] = _codificar_srgb8(lr), _codificar_srgb8(lg), _codificar_srgb8(lb)
+        saida[i], saida[i + 1], saida[i + 2] = c8(lr), c8(lg), c8(lb)
     return bytes(saida), fora
 
 
@@ -119,8 +136,8 @@ def dimensoes(largura, altura, maximo):
     return w, h
 
 
-def quadro_png(arquivo, indice, largura=LARGURA_PADRAO, declarado=None, info=None):
-    """Quadro `indice` como PNG sRGB 8 bits para o painel. Devolve (png, metadados)."""
+def quadro_png(arquivo, indice, largura=LARGURA_PADRAO, declarado=None, info=None, exibicao="srgb"):
+    """Quadro `indice` como PNG de 8 bits na exibição pedida. Devolve (png, metadados)."""
     info = info or V.sondar(arquivo)
     sig = V.sinal(info, declarado)
     indice = int(indice)
@@ -150,8 +167,8 @@ def quadro_png(arquivo, indice, largura=LARGURA_PADRAO, declarado=None, info=Non
     n = w * h
     amostras = array("H", bytes(6 * n))
     amostras[0::3], amostras[1::3], amostras[2::3] = planos[2 * n:], planos[:n], planos[n:2 * n]
-    rgb8, fora = sinal16_para_srgb8(amostras, sig["espaco"])
-    meta = {"arquivo": Path(arquivo).name, "quadro": indice, "largura": w, "altura": h,
+    rgb8, fora = sinal16_para_srgb8(amostras, sig["espaco"], exibicao)
+    meta = {"arquivo": Path(arquivo).name, "quadro": indice, "largura": w, "altura": h, "exibicao": exibicao,
             "largura_original": info["largura"], "altura_original": info["altura"],
             "sinal": sig, "fora_da_faixa": fora}
     return P.gravar(w, h, 8, 3, rgb8), meta
@@ -378,10 +395,10 @@ class Estudio:
             self._planos[chave] = lista
         return lista
 
-    def quadro(self, relativo, indice, largura, declarado):
+    def quadro(self, relativo, indice, largura, declarado, exibicao="srgb"):
         alvo = self.resolver(relativo)
         info = dict(self.sondar(relativo))
-        return quadro_png(alvo, indice, largura, declarado, info)
+        return quadro_png(alvo, indice, largura, declarado, info, exibicao)
 
 
 def _declarado(q):
@@ -433,7 +450,8 @@ def criar_handler(estudio, painel=PAINEL):
                 if url.path == "/api/estudio":
                     return self._json(200, {"versao": __version__, "pasta": estudio.pasta.name,
                                             "espacos": list(ESPACOS_ENTRADA), "token": estudio.token,
-                                            "tamanhos_lut": list(TAMANHOS_LUT)})
+                                            "tamanhos_lut": list(TAMANHOS_LUT),
+                                            "exibicoes": list(EXIBICOES)})
                 if url.path == "/api/midias":
                     return self._json(200, {"midias": estudio.midias()})
                 arquivo = q.get("arquivo", [""])[0]
@@ -448,7 +466,10 @@ def criar_handler(estudio, painel=PAINEL):
                     lg = q.get("largura", [str(LARGURA_PADRAO)])[0]
                     if not re.fullmatch(r"\d{1,9}", n) or not re.fullmatch(r"\d{1,5}", lg):
                         raise EstudioInvalido("n e largura devem ser inteiros")
-                    dados, meta = estudio.quadro(arquivo, int(n), int(lg), _declarado(q))
+                    exib = q.get("exibicao", ["srgb"])[0]
+                    if exib not in EXIBICOES:
+                        raise EstudioInvalido(f"exibição {exib!r} inválida; aceitas: {', '.join(EXIBICOES)}")
+                    dados, meta = estudio.quadro(arquivo, int(n), int(lg), _declarado(q), exib)
                     return self._enviar(200, dados, "image/png",
                                         {"X-VanGogh-Quadro": json.dumps(meta, ensure_ascii=True),
                                          "X-VanGogh-Fora": str(meta["fora_da_faixa"])})

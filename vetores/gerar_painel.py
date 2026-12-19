@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Vetores de paridade entre o painel (JavaScript) e a referência Python (P4).
 
-1. pixels-srgb8.json: códigos sRGB de 8 bits -> receita no espaço de trabalho linear
+1. pixels-srgb8.json (e pixels-bt1886-8.json, exibição Rec.709 do estúdio): códigos sRGB de 8 bits -> receita no espaço de trabalho linear
    -> códigos sRGB de 8 bits, como o painel desenha. Usa vangogh.espacos (validado contra
    tabelas, zscale e OCIO) e vangogh.receita. Arredondamento: floor(255·v + 0,5) depois
    de limitar a [0, 1], o mesmo do painel.
@@ -69,6 +69,15 @@ def main():
         casos[nome] = {"receita": d, "saidas": [pixel8(c, rec, ida, volta) for c in cores]}
     (RAIZ / "vetores" / "pixels-srgb8.json").write_text(json.dumps(
         {"descricao": "sRGB 8 bits -> receita (v1 a v5) em RGB linear BT.709 -> sRGB 8 bits; gerado por vetores/gerar_painel.py",
+         "entradas": cores, "casos": casos}, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
+    # Exibição Rec.709 do estúdio (B.4): mesmo caminho com o sinal BT.1886 (potência 2,4).
+    ida, volta = E.Conversor("rec709-bt1886", "linear-bt709"), E.Conversor("linear-bt709", "rec709-bt1886")
+    casos = {}
+    for nome, d in receitas().items():
+        rec = R.validar(d)
+        casos[nome] = {"receita": d, "saidas": [pixel8(c, rec, ida, volta) for c in cores]}
+    (RAIZ / "vetores" / "pixels-bt1886-8.json").write_text(json.dumps(
+        {"descricao": "Rec.709 BT.1886 8 bits -> receita (v1 a v5) em RGB linear BT.709 -> BT.1886 8 bits; gerado por vetores/gerar_painel.py",
          "entradas": cores, "casos": casos}, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
 
     extras = [doc("pequenos", [{"op": "exposure", "ev": 5e-05}, {"op": "contrast", "power": 0.001, "pivot": 0.001}]),

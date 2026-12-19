@@ -47,6 +47,17 @@ class Conversao(unittest.TestCase):
         _, fora = ES.sinal16_para_srgb8([65535, 0, 32768], "rec709-bt1886")
         self.assertEqual(fora, 0)
 
+    def test_exibicao_bt1886_igual_ao_conversor(self):
+        conv = E.Conversor("sony-slog3-sgamut3", "rec709-bt1886")
+        amostras = [0, 1, 4096, 20000, 32768, 45000, 60000, 65535, 12345]
+        rgb8, _ = ES.sinal16_para_srgb8(amostras, "sony-slog3-sgamut3", "bt1886")
+        lin = E.Conversor("sony-slog3-sgamut3", "linear-bt709")
+        for i in range(0, len(amostras), 3):
+            esperado = [0 if not v > 0 else 255 if v >= 1 else int(c * 255 + 0.5)
+                        for v, c in zip(lin(tuple(x / 65535 for x in amostras[i:i + 3])),
+                                        conv(tuple(x / 65535 for x in amostras[i:i + 3])))]
+            self.assertEqual(list(rgb8[i:i + 3]), esperado)
+
     def test_dimensoes_pares_e_limitadas(self):
         self.assertEqual(ES.dimensoes(3840, 2160, 1600), (1600, 900))
         self.assertEqual(ES.dimensoes(1920, 1080, 4000), (1920, 1080))
@@ -255,6 +266,19 @@ class Servidor(unittest.TestCase):
             dif = max(dif, max(abs(a - b) for a, b in zip(esperado, obtido)))
         # O motor lê em float32; o estúdio, em 16 bits: no máximo 1 código de 8 bits de diferença.
         self.assertLessEqual(dif, 1)
+
+    def test_exibicao_rec709_entrega_o_sinal(self):
+        """Em BT.1886, um vídeo Rec.709 chega ao painel como o próprio sinal (decodificar e recodificar)."""
+        r, corpo = self.pedir("/api/quadro?arquivo=cena%201/plano.mkv&n=5&largura=320&exibicao=bt1886")
+        self.assertEqual(r.status, 200)
+        self.assertEqual(json.loads(r.getheader("X-VanGogh-Quadro"))["exibicao"], "bt1886")
+        img = P.ler(corpo)
+        _, (q,) = V.quadros_rgb(self.pasta / "cena 1" / "plano.mkv", [5], largura=320)
+        dif = max(abs(o - min(255, max(0, int(c * 255 + 0.5)))) for k, rgb in enumerate(q["rgb"])
+                  for o, c in zip(img["amostras"][3 * k:3 * k + 3], rgb))
+        self.assertLessEqual(dif, 1)
+        r, _ = self.pedir("/api/quadro?arquivo=cena%201/plano.mkv&n=5&exibicao=pq")
+        self.assertEqual(r.status, 400)
 
     def test_quadro_fora_do_video(self):
         r, corpo = self.pedir("/api/quadro?arquivo=cena%201/plano.mkv&n=48")

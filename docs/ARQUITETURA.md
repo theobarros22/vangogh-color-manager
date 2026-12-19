@@ -119,6 +119,8 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D61 | O estúdio só lê arquivos dentro de `--pasta`, resolvidos depois de seguir links | Nenhum caminho vindo do navegador sai do filme | Aceitar caminho absoluto |
 | D62 | Quadro do estúdio: zscale para `gbrp16le`, Python decodifica pelo espaço do sinal e entrega PNG sRGB 8 bits | Mesma luz linear da LUT exportada; `rgb48le` faz o FFmpeg inserir o swscale (até 224 códigos de desvio, medido) | Decodificar no navegador; `rgb48le` |
 | D63 | Na resolução original o grafo do estúdio é o de `quadros_rgb`; reduzido, spline36 no zscale | Paridade exata no tamanho original; redução só para a prévia | Reduzir no Python |
+| D64 | Estúdio grava só por POST /api/lut com token da partida, Origin própria e JSON | Página externa não grava | Sem gravação; sem token |
+| D65 | LUT do estúdio numa pasta por hash da receita, sem sobrescrever (link atômico) | Reexportar não colide nem apaga | Nome só com id e revisão |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Ensaio do estúdio local no Chromium (Playwright): o painel servido por
 // `python -m vangogh estudio` lista os vídeos, abre um quadro com os mesmos pixels do PNG
-// da API, encontra os planos, abre um plano e só fala com o próprio servidor.
+// da API, encontra os planos, abre um plano, fixa a referência ao lado, exporta a LUT do
+// plano para a pasta do filme e só fala com o próprio servidor.
 // Uso: node tests/interface/estudio_e2e.js [saida.json] [captura.png]
 "use strict";
 const fs = require("node:fs");
@@ -67,6 +68,17 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     await page.click("#shots button:nth-child(2)");
     await page.waitForFunction(() => /quadro 35/.test(document.getElementById("scene").textContent), null, { timeout: 60000 });
     res.checks.plano_2_abre_quadro_do_meio = true;
+    res.checks.plano_marcado = await page.textContent("#exportLut");
+    await page.click("#pinRef");
+    res.checks.referencia_ao_lado = await page.isVisible("#refFig") &&
+      await page.$eval("#viewer", v => v.classList.contains("withRef"));
+    await page.click("#exportLut");
+    await page.waitForFunction(() => /LUT (gravada|recusada)/.test(document.getElementById("status").textContent), null, { timeout: 120000 });
+    res.checks.lut_status = await page.textContent("#status");
+    const lut = (await page.$$eval("#lutOut code", c => c.map(x => x.textContent)))[0] || "";
+    res.checks.lut_arquivo = lut;
+    res.checks.lut_gravada_no_plano = /^vangogh\/plano\/plano-000024-000047\/[0-9a-f]{12}\/.+\.cube$/.test(lut) &&
+      fs.existsSync(path.join(pasta, lut));
     await page.fill("#frameNo", "7"); await page.press("#frameNo", "Enter");
     await page.waitForFunction(() => /quadro 7$/.test(document.getElementById("scene").textContent), null, { timeout: 60000 });
     res.checks.quadro_por_teclado = true;
@@ -74,6 +86,7 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     res.checks.erros_console = errors;
     res.checks.requisicoes_fora_do_servidor = foreign;
     const ok = res.checks.secao_filme_visivel && res.checks.quadro_igual_api && res.checks.planos.length === 2 &&
+      res.checks.referencia_ao_lado && res.checks.lut_gravada_no_plano &&
       !errors.length && !foreign.length;
     res.resultado = ok ? "aprovado" : "reprovado";
   } finally {

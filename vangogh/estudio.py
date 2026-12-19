@@ -43,7 +43,9 @@ from . import receita as R
 from . import transferencia as T
 from . import video as V
 
-PAINEL = Path(__file__).resolve().parent.parent / "dashboard"
+# No executável (PyInstaller), o painel vai junto, em sys._MEIPASS/dashboard.
+PAINEL = (Path(getattr(sys, "_MEIPASS")) / "dashboard" if getattr(sys, "frozen", False)
+          else Path(__file__).resolve().parent.parent / "dashboard")
 EXTENSOES = {".mov", ".mp4", ".mxf", ".mkv", ".m4v", ".avi", ".mts", ".m2ts"}
 LARGURA_PADRAO = 1600
 LARGURA_MAX = 3840

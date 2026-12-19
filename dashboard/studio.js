@@ -573,7 +573,7 @@ async function api(path){
 const q=o=>Object.entries(o).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&");
 function filmBusy(b,msg){
   film.busy=b;
-  for(const id of ["media","signal","display","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll"])el(id).disabled=b;
+  for(const id of ["media","signal","display","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll","packResolve","packPremiere"])el(id).disabled=b;
   if(msg)el("status").textContent=msg;
 }
 async function chooseMedia(name){
@@ -712,6 +712,21 @@ el("exportAll").onclick=async()=>{
     filmBusy(false,luts.length+" LUTs gravadas na pasta do filme, uma por plano com receita.");
   }catch(e){filmBusy(false,"LUTs recusadas: "+e.message);}
 };
+async function editorPack(alvo){
+  filmBusy(true,"Gerando o pacote para o "+(alvo==="resolve"?"Resolve":"Premiere")+" com todos os planos que têm receita…");
+  try{
+    const r=await post("/api/editores",{alvo,tamanho:+el("lutSize").value,espaco:el("signal").value||undefined});
+    const box=el("lutOut");box.replaceChildren();
+    const d=document.createElement("div");d.append(r.planos+" LUTs em ");
+    const c=document.createElement("code");c.textContent=r.pasta;d.append(c);box.append(d);
+    if(r.script){const s=document.createElement("div");s.append("No Resolve: Workspace > Console > Py3, e cole ");
+      const k=document.createElement("code");k.textContent='exec(open(r"'+r.script+'", encoding="utf8").read())';s.append(k);box.append(s);}
+    for(const a of r.avisos.concat(r.recusados.map(x=>"Recusado "+x.video+": "+x.motivo))){const p=document.createElement("div");p.className="muted";p.textContent=a;box.append(p);}
+    filmBusy(false,"Pacote para o "+(alvo==="resolve"?"Resolve":"Premiere")+" gravado: "+r.planos+" planos"+(r.recusados.length?", "+r.recusados.length+" vídeos recusados":"")+".");
+  }catch(e){filmBusy(false,"Pacote recusado: "+e.message);}
+}
+el("packResolve").onclick=()=>editorPack("resolve");
+el("packPremiere").onclick=()=>editorPack("premiere");
 async function exportLut(){
   const recipe=currentRecipe(), p=film.plano;
   filmBusy(true,"Gerando a LUT "+el("lutSize").value+"³…");

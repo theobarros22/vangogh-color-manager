@@ -193,6 +193,34 @@ class Servidor(unittest.TestCase):
         st, j = self.post("/api/luts", {"arquivo": video})
         self.assertEqual(st, 400)
 
+    def test_pacote_para_editores(self):
+        video = "sem-etiqueta.mkv"
+        st, j = self.post("/api/projeto", {"arquivo": video, "receita": WHEAT, "planos": [{"primeiro": 0, "ultimo": 23}],
+                                           "espaco": "rec709-bt1886", "faixa": "limited", "matriz": "bt709"})
+        self.assertEqual(st, 200, j)
+        try:
+            st, j = self.post("/api/editores", {"alvo": "resolve", "tamanho": 33})
+            self.assertEqual(st, 400, j)  # único vídeo com receita não tem etiqueta: precisa declarar
+            self.assertIn("declare", j["erro"])
+            st, j = self.post("/api/editores", {"alvo": "resolve", "espaco": "rec709-bt1886", "faixa": "limited",
+                                                "matriz": "bt709"})
+            self.assertEqual(st, 200, j)
+            self.assertEqual(j["recusados"], [])
+            indice = json.loads((self.pasta / j["pasta"] / "pacote.json").read_text(encoding="utf8"))
+            plano = next(p for p in indice["planos"] if p["video"] == video)
+            self.assertEqual((plano["primeiro"], plano["ultimo"], plano["dominio"]), (0, 23, 1.1))
+            self.assertTrue(Path(j["script"]).exists())
+            st, j = self.post("/api/editores", {"alvo": "premiere", "espaco": "rec709-bt1886", "faixa": "limited",
+                                                "matriz": "bt709"})
+            self.assertEqual(st, 200, j)
+            self.assertIsNone(j["script"])
+            self.assertTrue((self.pasta / j["pasta"] / "LEIA-ME.txt").exists())
+            st, j = self.post("/api/editores", {"alvo": "kdenlive"})
+            self.assertEqual(st, 400)
+        finally:
+            self.post("/api/projeto", {"arquivo": video, "receita": None, "planos": [{"primeiro": 0, "ultimo": 23}],
+                                       "espaco": "rec709-bt1886", "faixa": "limited", "matriz": "bt709"})
+
     def test_projeto_recusa_invalidos(self):
         base = {"arquivo": "cena 1/plano.mkv", "receita": WHEAT, "planos": [{"primeiro": 0, "ultimo": 23}]}
         for extra in ({"planos": []}, {"planos": [{"primeiro": 5, "ultimo": 2}]}, {"planos": [{"primeiro": True, "ultimo": 3}]},

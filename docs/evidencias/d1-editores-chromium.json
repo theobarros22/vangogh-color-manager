@@ -1,0 +1,45 @@
+{
+ "url": "http://127.0.0.1:41605/",
+ "checks": {
+  "secao_filme_visivel": true,
+  "midias": [
+   "plano.mkv"
+  ],
+  "quadro_igual_api": true,
+  "exibicao_padrao_rec709": true,
+  "dif_max_codigos": 0,
+  "planos": [
+   "Plano 1 · 0–23",
+   "Plano 2 · 24–47"
+  ],
+  "plano_2_abre_quadro_do_meio": true,
+  "plano_marcado": "Exportar LUT do plano 2",
+  "referencia_ao_lado": true,
+  "lut_status": "LUT gravada na pasta do filme (rec709-bt1886 → rec709-bt1886, 33³; erro p99 0,88 códigos de 10 bits).",
+  "lut_arquivo": "vangogh/plano/plano-000024-000047/437618a39530/sol-de-trigo-r1-33-rec709-bt1886.cube",
+  "lut_gravada_no_plano": true,
+  "troca_para_srgb": true,
+  "cena_sintetica_volta_a_srgb": true,
+  "quadro_por_teclado": true,
+  "plano_1_sem_receita": true,
+  "receita_lembrada_por_plano": true,
+  "planos_marcados": [
+   "Plano 1 · 0–23 ✓",
+   "Plano 2 · 24–47 ✓"
+  ],
+  "luts_lote": [
+   "vangogh/plano/plano-000000-000023/c7bf1f123337/neutro-r1-33-rec709-bt1886.cube",
+   "vangogh/plano/plano-000024-000047/437618a39530/sol-de-trigo-r1-33-rec709-bt1886.cube"
+  ],
+  "projeto_gravado": true,
+  "pacote_resolve": [
+   "vangogh/editores/resolve/65eabae170dd",
+   "exec(open(r\"/tmp/vg-estudio-e2e-aIBRoL/filme/vangogh/editores/resolve/65eabae170dd/aplicar_no_resolve.py\", encoding=\"utf8\").read())"
+  ],
+  "pacote_resolve_ok": true,
+  "pacote_premiere_ok": true,
+  "erros_console": [],
+  "requisicoes_fora_do_servidor": []
+ },
+ "resultado": "aprovado"
+}

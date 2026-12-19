@@ -550,7 +550,8 @@ showHistory();
 split();
 // Filme (Fase B): com `python -m vangogh estudio --pasta ...`, o painel lê os vídeos da pasta
 // pelo servidor local. Aberto como arquivo (file://), esta parte fica escondida.
-const film={media:"",info:null,busy:false,token:"",planos:null,plano:null};
+const film={media:"",info:null,busy:false,token:"",planos:null,plano:null,saved:{}};
+const shotKey=p=>p.primeiro+"-"+p.ultimo;
 async function api(path){
   const r=await fetch(path,{cache:"no-store"});
   const t=r.headers.get("Content-Type")||"";
@@ -562,11 +563,11 @@ async function api(path){
 const q=o=>Object.entries(o).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&");
 function filmBusy(b,msg){
   film.busy=b;
-  for(const id of ["media","signal","frameNo","loadFrame","findShots","exportLut"])el(id).disabled=b;
+  for(const id of ["media","signal","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll"])el(id).disabled=b;
   if(msg)el("status").textContent=msg;
 }
 async function chooseMedia(name){
-  film.media=name;film.info=null;film.planos=null;film.plano=null;el("shots").replaceChildren();el("lutOut").replaceChildren();
+  film.media=name;film.info=null;film.planos=null;film.plano=null;film.saved={};el("shots").replaceChildren();el("lutOut").replaceChildren();
   if(!name){el("mediaInfo").textContent="Nenhum vídeo nesta pasta.";return;}
   filmBusy(true,"Lendo "+name+"…");
   try{
@@ -585,14 +586,34 @@ function showShot(){
   el("shotInfo").textContent=p?"Plano "+(p.i+1)+" · quadros "+p.primeiro+"–"+p.ultimo+": a LUT vale para este plano.":
     "Sem plano escolhido: a LUT vale para o vídeo inteiro. Use Planos para separar por cortes.";
   el("exportLut").textContent=p?"Exportar LUT do plano "+(p.i+1):"Exportar LUT do vídeo";
+  const has=!!film.planos;
+  el("saveShot").hidden=el("clearShot").hidden=!p;
+  el("applyRest").hidden=el("exportAll").hidden=!has;
+  if(p&&film.saved[shotKey(p)])el("shotInfo").textContent+=" Receita guardada: "+film.saved[shotKey(p)].receita.name+".";
+  renderShots();
+}
+function renderShots(){
+  const box=el("shots");box.replaceChildren();
+  if(!film.planos)return;
+  film.planos.forEach((p,i)=>{
+    const b=document.createElement("button");b.type="button";
+    const sv=film.saved[shotKey(p)];
+    b.textContent="Plano "+(i+1)+" · "+p.primeiro+"–"+p.ultimo+(sv?" ✓":"");
+    if(sv)b.title="Receita guardada: "+sv.receita.name;
+    b.setAttribute("aria-pressed",String(!!film.plano&&film.plano.i===i));
+    b.onclick=()=>loadFrame(Math.floor((p.primeiro+p.ultimo)/2));
+    box.append(b);
+  });
 }
 async function loadFrame(n){
   n=Math.max(0,Math.min(+el("frameNo").max||0,Math.round(+n||0)));
   el("frameNo").value=n;
+  let mudou=false;
   if(film.planos){
     const i=film.planos.findIndex(p=>p.primeiro<=n&&n<=p.ultimo), antes=film.plano&&film.plano.i;
     film.plano=i<0?null:{...film.planos[i],i};
-    if((film.plano&&film.plano.i)!==antes)el("lutOut").replaceChildren();
+    mudou=(film.plano&&film.plano.i)!==antes;
+    if(mudou)el("lutOut").replaceChildren();
   }
   showShot();
   filmBusy(true,"Abrindo o quadro "+n+"…");
@@ -610,6 +631,10 @@ async function loadFrame(n){
     filmBusy(false,"Quadro "+n+" de "+meta.arquivo+" ("+meta.sinal.espaco+")"+
       (meta.largura<meta.largura_original?" · reduzido de "+meta.largura_original+" × "+meta.altura_original+" para a prévia":"")+
       (fora?" · "+(100*fora/total).toFixed(1)+" % dos pixels fora de 0 a 100 % na luz linear, cortados na exibição":"")+".");
+    const sv=mudou&&film.plano&&film.saved[shotKey(film.plano)];
+    if(sv){const msg=el("status").textContent;openRecipe(JSON.stringify(sv.receita));
+      el("status").textContent=msg+" Receita do plano "+(film.plano.i+1)+" reaberta: "+sv.receita.name+".";}
+    else if(mudou&&film.plano)el("status").textContent+=" Plano "+(film.plano.i+1)+" sem receita guardada: o look atual continua até você guardar.";
   }catch(e){filmBusy(false,"Quadro recusado: "+e.message);}
 }
 async function findShots(){
@@ -617,14 +642,12 @@ async function findShots(){
   try{
     const {planos}=await api("/api/planos?"+q({arquivo:film.media}));
     film.planos=planos;
-    const box=el("shots");box.replaceChildren();
-    planos.forEach((p,i)=>{
-      const b=document.createElement("button");b.type="button";
-      b.textContent="Plano "+(i+1)+" · "+p.primeiro+"–"+p.ultimo;
-      b.onclick=()=>loadFrame(Math.floor((p.primeiro+p.ultimo)/2));
-      box.append(b);
-    });
-    filmBusy(false,planos.length+" planos por cortes secos. Clique num plano para abrir o quadro do meio.");
+    film.saved=(await api("/api/projeto?"+q({arquivo:film.media}))).planos;
+    const n=+el("frameNo").value, i=planos.findIndex(p=>p.primeiro<=n&&n<=p.ultimo);
+    film.plano=i<0?null:{...planos[i],i};
+    showShot();
+    const g=planos.filter(p=>film.saved[shotKey(p)]).length;
+    filmBusy(false,planos.length+" planos por cortes secos, "+g+" com receita guardada. Clique num plano para abrir o quadro do meio.");
   }catch(e){filmBusy(false,"Planos recusados: "+e.message);}
 }
 async function startFilm(){
@@ -647,6 +670,36 @@ async function startFilm(){
   for(const m of midias){const o=document.createElement("option");o.value=o.textContent=m.arquivo;el("media").append(o);}
   await chooseMedia(midias.length?midias[0].arquivo:"");
 }
+async function post(path,body){
+  const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-VanGogh-Token":film.token},body:JSON.stringify(body)});
+  const j=await r.json();
+  if(!r.ok)throw new Error(j.erro||("HTTP "+r.status));
+  return j;
+}
+async function storeShots(planos,receita,msg){
+  filmBusy(true,"Gravando o projeto…");
+  try{
+    film.saved=(await post("/api/projeto",{arquivo:film.media,receita,planos:planos.map(p=>({primeiro:p.primeiro,ultimo:p.ultimo}))})).planos;
+    filmBusy(false,msg);showShot();
+  }catch(e){filmBusy(false,"Projeto recusado: "+e.message);}
+}
+el("saveShot").onclick=()=>film.plano&&storeShots([film.plano],currentRecipe(),"Receita "+currentRecipe().name+" guardada no plano "+(film.plano.i+1)+".");
+el("clearShot").onclick=()=>film.plano&&storeShots([film.plano],null,"Receita tirada do plano "+(film.plano.i+1)+".");
+el("applyRest").onclick=()=>{
+  const sem=(film.planos||[]).filter(p=>!film.saved[shotKey(p)]);
+  if(!sem.length){el("status").textContent="Todos os planos já têm receita.";return;}
+  storeShots(sem,currentRecipe(),"Receita "+currentRecipe().name+" guardada em "+sem.length+" planos sem receita.");
+};
+el("exportAll").onclick=async()=>{
+  filmBusy(true,"Gerando as LUTs dos planos com receita…");
+  try{
+    const {luts}=await post("/api/luts",{arquivo:film.media,tamanho:+el("lutSize").value,superbrancos:el("lutSuper").checked,espaco:el("signal").value||undefined});
+    const box=el("lutOut");box.replaceChildren();
+    for(const l of luts){const d=document.createElement("div");d.append("Plano "+l.primeiro+"–"+l.ultimo+": ");
+      const c=document.createElement("code");c.textContent=l.lut;d.append(c);box.append(d);}
+    filmBusy(false,luts.length+" LUTs gravadas na pasta do filme, uma por plano com receita.");
+  }catch(e){filmBusy(false,"LUTs recusadas: "+e.message);}
+};
 async function exportLut(){
   const recipe=currentRecipe(), p=film.plano;
   filmBusy(true,"Gerando a LUT "+el("lutSize").value+"³…");

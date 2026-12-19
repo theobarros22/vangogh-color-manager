@@ -3,7 +3,7 @@
 
 `python -m vangogh estudio --pasta L:\\filme` serve o painel (dashboard/) e uma API de
 leitura sobre os vídeos daquela pasta. Nada sai da máquina; a única gravação é a LUT
-exportada, dentro de <pasta>/vangogh/.
+exportada e o projeto (receita por plano), dentro de <pasta>/vangogh/.
 
 Decisões (docs/ESTUDIO.md):
 - Escuta só em 127.0.0.1 e recusa pedidos cujo cabeçalho Host não seja o do próprio
@@ -15,9 +15,10 @@ Decisões (docs/ESTUDIO.md):
   passar pelo swscale), e o Python decodifica pelo espaço do sinal
   (BT.1886, sRGB ou log de câmera), converte as primárias e codifica em sRGB. Assim a
   receita vê a mesma luz linear que veria na LUT exportada, a menos da quantização.
-- Gravação só por POST /api/lut, com o token que o servidor sorteia ao iniciar (lido pelo
+- Gravação só por POST (/api/lut, /api/luts, /api/projeto), com o token que o servidor sorteia ao iniciar (lido pelo
   painel em /api/estudio; outra origem não o lê), Origin igual à do servidor e corpo JSON.
-  As LUTs vão para <pasta>/vangogh/ e nunca sobrescrevem um arquivo diferente.
+  As LUTs vão para <pasta>/vangogh/ e nunca sobrescrevem um arquivo diferente. A receita de
+  cada plano fica em <pasta>/vangogh/projeto.json (a versão anterior em projeto.anterior.json).
 - Valores fora de [0, 1] na luz linear (superbrancos, log acima do branco, cores fora do
   BT.709) são cortados na exibição e contados no cabeçalho X-VanGogh-Fora.
 """
@@ -159,6 +160,7 @@ def quadro_png(arquivo, indice, largura=LARGURA_PADRAO, declarado=None, info=Non
 TAMANHOS_LUT = (33, 65)
 SAIDA_TELA = "rec709-bt1886"
 CORPO_MAX = 1 << 20
+ESQUEMA_PROJETO = "vangogh.estudio-projeto/1"
 
 
 def _gravar_novo(destino, dados):
@@ -195,6 +197,86 @@ class Estudio:
         self.token = secrets.token_urlsafe(24)
         self._sondas, self._planos = {}, {}
         self._trava = threading.Lock()
+        self._trava_projeto = threading.Lock()
+
+    # --- Projeto do filme: receita por plano -------------------------------------------
+    @property
+    def arquivo_projeto(self):
+        return self.pasta / "vangogh" / "projeto.json"
+
+    def _ler_projeto(self):
+        if not self.arquivo_projeto.exists():
+            return {"schema": ESQUEMA_PROJETO, "videos": {}}
+        doc = json.loads(self.arquivo_projeto.read_text(encoding="utf8"))
+        if not isinstance(doc, dict) or doc.get("schema") != ESQUEMA_PROJETO or not isinstance(doc.get("videos"), dict):
+            raise EstudioInvalido(f"{self.arquivo_projeto.name} não é um projeto {ESQUEMA_PROJETO}")
+        return doc
+
+    def _gravar_projeto(self, doc):
+        """Grava o projeto atomicamente; a versão anterior fica em projeto.anterior.json."""
+        self.arquivo_projeto.parent.mkdir(parents=True, exist_ok=True)
+        dados = (json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=1, allow_nan=False) + "\n").encode("utf8")
+        tmp = self.arquivo_projeto.with_name(f".projeto.{secrets.token_hex(4)}.tmp")
+        tmp.write_bytes(dados)
+        if self.arquivo_projeto.exists():
+            os.replace(self.arquivo_projeto, self.arquivo_projeto.with_name("projeto.anterior.json"))
+        os.replace(tmp, self.arquivo_projeto)
+
+    def projeto(self, relativo):
+        """Receitas guardadas para os planos de um vídeo: {"a-b": {primeiro, ultimo, hash, receita}}."""
+        self.resolver(relativo)
+        with self._trava_projeto:
+            return self._ler_projeto()["videos"].get(relativo, {}).get("planos", {})
+
+    def guardar(self, pedido):
+        """Guarda (ou remove, com receita null) a mesma receita em um ou mais planos do vídeo."""
+        if not isinstance(pedido, dict) or not isinstance(pedido.get("arquivo"), str):
+            raise EstudioInvalido("informe o arquivo")
+        relativo = pedido["arquivo"]
+        info = self.sondar(relativo)
+        planos = pedido.get("planos")
+        if not isinstance(planos, list) or not 0 < len(planos) <= 10000:
+            raise EstudioInvalido("informe a lista de planos")
+        for plano in planos:
+            self._conferir_plano(plano, info)
+        rec = None if pedido.get("receita") is None else R.validar(pedido["receita"])
+        with self._trava_projeto:
+            doc = self._ler_projeto()
+            mapa = doc["videos"].setdefault(relativo, {"planos": {}})["planos"]
+            for plano in planos:
+                chave = f"{plano['primeiro']}-{plano['ultimo']}"
+                if rec is None:
+                    mapa.pop(chave, None)
+                else:
+                    mapa[chave] = {"primeiro": plano["primeiro"], "ultimo": plano["ultimo"],
+                                   "hash": R.hash_receita(rec), "receita": rec}
+            if not mapa:
+                doc["videos"].pop(relativo, None)
+            self._gravar_projeto(doc)
+            return doc["videos"].get(relativo, {}).get("planos", {})
+
+    def exportar_luts(self, pedido):
+        """LUT de cada plano do vídeo que tem receita guardada no projeto."""
+        if not isinstance(pedido, dict) or not isinstance(pedido.get("arquivo"), str):
+            raise EstudioInvalido("informe o arquivo")
+        guardados = self.projeto(pedido["arquivo"])
+        if not guardados:
+            raise EstudioInvalido("nenhum plano deste vídeo tem receita guardada")
+        base = {k: pedido[k] for k in ("arquivo", "tamanho", "superbrancos", "espaco", "faixa", "matriz") if k in pedido}
+        saida = []
+        for item in sorted(guardados.values(), key=lambda p: p["primeiro"]):
+            r = self.exportar_lut({**base, "receita": item["receita"],
+                                   "plano": {"primeiro": item["primeiro"], "ultimo": item["ultimo"]}})
+            saida.append({"primeiro": item["primeiro"], "ultimo": item["ultimo"], **r})
+        return {"luts": saida}
+
+    @staticmethod
+    def _conferir_plano(plano, info):
+        if (not isinstance(plano, dict) or not all(type(plano.get(k)) is int and plano[k] >= 0
+                                                   for k in ("primeiro", "ultimo"))
+                or plano["ultimo"] < plano["primeiro"]
+                or (info.get("quadros") and plano["ultimo"] >= info["quadros"])):
+            raise EstudioInvalido("plano deve ter primeiro <= último dentro do vídeo")
 
     def exportar_lut(self, pedido):
         """LUT da receita para o sinal do vídeo (ou do plano), gravada em <pasta>/vangogh/.
@@ -217,11 +299,7 @@ class Estudio:
             raise EstudioInvalido(f"tamanho deve ser {' ou '.join(map(str, TAMANHOS_LUT))}")
         plano = pedido.get("plano")
         if plano is not None:
-            if (not isinstance(plano, dict) or not all(isinstance(plano.get(k), int) and plano[k] >= 0
-                                                       for k in ("primeiro", "ultimo"))
-                    or plano["ultimo"] < plano["primeiro"]
-                    or (info.get("quadros") and plano["ultimo"] >= info["quadros"])):
-                raise EstudioInvalido("plano deve ter primeiro <= último dentro do vídeo")
+            self._conferir_plano(plano, info)
         rec = R.validar(pedido.get("receita"))
         entrada = sig["espaco"]
         log = entrada in E.LOG_CAMERA
@@ -361,6 +439,8 @@ def criar_handler(estudio, painel=PAINEL):
                 arquivo = q.get("arquivo", [""])[0]
                 if url.path == "/api/sondar":
                     return self._json(200, estudio.sondar(arquivo))
+                if url.path == "/api/projeto":
+                    return self._json(200, {"arquivo": arquivo, "planos": estudio.projeto(arquivo)})
                 if url.path == "/api/planos":
                     return self._json(200, {"arquivo": arquivo, "planos": estudio.planos(arquivo)})
                 if url.path == "/api/quadro":
@@ -407,8 +487,13 @@ def criar_handler(estudio, painel=PAINEL):
                 return self._json(413, {"erro": "corpo ausente ou maior que 1 MB"})
             try:
                 pedido = json.loads(self.rfile.read(n).decode("utf8"))
-                if urlsplit(self.path).path == "/api/lut":
+                rota = urlsplit(self.path).path
+                if rota == "/api/lut":
                     return self._json(200, estudio.exportar_lut(pedido))
+                if rota == "/api/luts":
+                    return self._json(200, estudio.exportar_luts(pedido))
+                if rota == "/api/projeto":
+                    return self._json(200, {"arquivo": pedido.get("arquivo"), "planos": estudio.guardar(pedido)})
                 return self._json(404, {"erro": "rota desconhecida"})
             except R.ReceitaInvalida as e:
                 return self._json(400, {"erro": "receita inválida: " + "; ".join(e.erros[:5])})

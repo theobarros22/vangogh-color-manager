@@ -2,7 +2,8 @@
 // Ensaio do estúdio local no Chromium (Playwright): o painel servido por
 // `python -m vangogh estudio` lista os vídeos, abre um quadro com os mesmos pixels do PNG
 // da API, encontra os planos, abre um plano, fixa a referência ao lado, exporta a LUT do
-// plano para a pasta do filme e só fala com o próprio servidor.
+// plano para a pasta do filme, guarda uma receita por plano, reabre a receita ao trocar de
+// plano, exporta as LUTs em lote e só fala com o próprio servidor.
 // Uso: node tests/interface/estudio_e2e.js [saida.json] [captura.png]
 "use strict";
 const fs = require("node:fs");
@@ -79,14 +80,29 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     res.checks.lut_arquivo = lut;
     res.checks.lut_gravada_no_plano = /^vangogh\/plano\/plano-000024-000047\/[0-9a-f]{12}\/.+\.cube$/.test(lut) &&
       fs.existsSync(path.join(pasta, lut));
+    const status = () => page.textContent("#status");
+    const esperar = re => page.waitForFunction(r => new RegExp(r).test(document.getElementById("status").textContent), re.source, { timeout: 120000 });
+    await page.click("#saveShot"); await esperar(/guardada no plano 2/);
     await page.fill("#frameNo", "7"); await page.press("#frameNo", "Enter");
     await page.waitForFunction(() => /quadro 7$/.test(document.getElementById("scene").textContent), null, { timeout: 60000 });
     res.checks.quadro_por_teclado = true;
+    res.checks.plano_1_sem_receita = /Plano 1 sem receita guardada/.test(await status());
+    await page.click("#presets button:nth-child(1)");
+    const lookPlano1 = await page.evaluate(() => lookName);
+    await page.click("#saveShot"); await esperar(/guardada no plano 1/);
+    await page.click("#shots button:nth-child(2)"); await esperar(/Receita do plano 2 reaberta: Sol de trigo/);
+    await page.click("#shots button:nth-child(1)"); await esperar(/Receita do plano 1 reaberta/);
+    res.checks.receita_lembrada_por_plano = (await status()).includes(lookPlano1);
+    res.checks.planos_marcados = await page.$$eval("#shots button", b => b.map(x => x.textContent));
+    await page.click("#exportAll"); await esperar(/LUTs (gravadas|recusadas)/);
+    res.checks.luts_lote = await page.$$eval("#lutOut code", c => c.map(x => x.textContent));
+    res.checks.projeto_gravado = fs.existsSync(path.join(pasta, "vangogh", "projeto.json"));
     if (shot) await page.screenshot({ path: shot, fullPage: false });
     res.checks.erros_console = errors;
     res.checks.requisicoes_fora_do_servidor = foreign;
     const ok = res.checks.secao_filme_visivel && res.checks.quadro_igual_api && res.checks.planos.length === 2 &&
-      res.checks.referencia_ao_lado && res.checks.lut_gravada_no_plano &&
+      res.checks.referencia_ao_lado && res.checks.lut_gravada_no_plano && res.checks.plano_1_sem_receita &&
+      res.checks.receita_lembrada_por_plano && res.checks.luts_lote.length === 2 && res.checks.projeto_gravado &&
       !errors.length && !foreign.length;
     res.resultado = ok ? "aprovado" : "reprovado";
   } finally {

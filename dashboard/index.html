@@ -86,7 +86,13 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
     <button id="refFile" type="button">Referência de arquivo</button><input type="file" id="refImg" accept="image/png,image/jpeg,image/webp" hidden>
     <label for="lutSize">LUT</label><select id="lutSize"></select>
     <label class="row" style="gap:4px"><input type="checkbox" id="lutSuper"> superbrancos</label>
-    <button id="exportLut" type="button" class="primary">Exportar LUT do plano</button>
+    <button id="exportLut" type="button">Exportar LUT do plano</button>
+   </div>
+   <div class="row" style="margin-top:8px">
+    <button id="saveShot" type="button" title="Guarda a receita atual neste plano, no projeto do filme">Guardar no plano</button>
+    <button id="applyRest" type="button" title="Guarda a receita atual em todos os planos que ainda não têm receita">Aplicar aos planos sem receita</button>
+    <button id="clearShot" type="button">Tirar receita do plano</button>
+    <button id="exportAll" type="button" class="primary">Exportar LUTs dos planos</button>
    </div>
    <p class="muted" id="shotInfo"></p>
    <div id="lutOut" aria-live="polite"></div>

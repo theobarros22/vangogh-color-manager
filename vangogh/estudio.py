@@ -29,8 +29,10 @@ import re
 import secrets
 import subprocess
 import sys
+import tempfile
 import threading
 from array import array
+from fractions import Fraction
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -43,7 +45,9 @@ from . import receita as R
 from . import transferencia as T
 from . import video as V
 
-PAINEL = Path(__file__).resolve().parent.parent / "dashboard"
+# No executável (PyInstaller), o painel vai junto, em sys._MEIPASS/dashboard.
+PAINEL = (Path(getattr(sys, "_MEIPASS")) / "dashboard" if getattr(sys, "frozen", False)
+          else Path(__file__).resolve().parent.parent / "dashboard")
 EXTENSOES = {".mov", ".mp4", ".mxf", ".mkv", ".m4v", ".avi", ".mts", ".m2ts"}
 LARGURA_PADRAO = 1600
 LARGURA_MAX = 3840
@@ -136,7 +140,7 @@ def dimensoes(largura, altura, maximo):
     return w, h
 
 
-def quadro_png(arquivo, indice, largura=LARGURA_PADRAO, declarado=None, info=None, exibicao="srgb"):
+def quadro_png(arquivo, indice, largura=LARGURA_PADRAO, declarado=None, info=None, exibicao="srgb", saltar=True):
     """Quadro `indice` como PNG de 8 bits na exibição pedida. Devolve (png, metadados)."""
     info = info or V.sondar(arquivo)
     sig = V.sinal(info, declarado)
@@ -149,25 +153,76 @@ def quadro_png(arquivo, indice, largura=LARGURA_PADRAO, declarado=None, info=Non
     # Reduzido, escala no próprio zscale (spline36), só para a prévia; a LUT exportada
     # continua valendo para a resolução cheia.
     tamanho = "" if (w, h) == (info["largura"], info["altura"]) else f"w={w}:h={h}:filter=spline36:"
-    grafo = (f"select='eq(n\\,{indice})',zscale={tamanho}primariesin=709:primaries=709:"
-             f"transferin={t}:transfer={t}:matrixin={V.MATRIZ_ZSCALE[sig['matriz']]}:"
-             f"rangein={sig['faixa']}:range=full,format=gbrp16le")
-    p = subprocess.run([V.ferramenta("ffmpeg"), "-v", "error", "-nostdin", "-i", str(arquivo), "-map", "0:v:0",
-                        "-vf", grafo, "-fps_mode", "passthrough", "-frames:v", "1", "-f", "rawvideo", "-"],
-                       capture_output=True, timeout=600)
-    if p.returncode:
-        raise V.VideoInvalido(f"ffmpeg falhou: {p.stderr.decode('utf8', 'replace')[-300:]}")
-    if len(p.stdout) != w * h * 6:
-        raise V.VideoInvalido(f"quadro {indice} não foi lido ({len(p.stdout)} bytes)")
+    conv = (f"zscale={tamanho}primariesin=709:primaries=709:"
+            f"transferin={t}:transfer={t}:matrixin={V.MATRIZ_ZSCALE[sig['matriz']]}:"
+            f"rangein={sig['faixa']}:range=full")
+    # Salto: com -ss antes de -i o FFmpeg decodifica a partir do quadro-chave anterior, em vez
+    # de decodificar o clipe inteiro até o quadro pedido (9,8 s para o fim de um clipe de 53 s
+    # da ZV-E10, medido). Pede meio quadro antes do alvo, para o arredondamento do tempo não
+    # pular o quadro; o primeiro quadro que sai é o pedido (D68). Sem cadência conhecida, ou
+    # no quadro 0, usa select pela contagem de quadros.
+    fps = Fraction(info.get("fps") or "0/1")
+    if saltar and indice > 0 and fps > 0:
+        entrada = ["-ss", f"{float((indice - Fraction(1, 2)) / fps):.6f}", "-i", str(arquivo)]
+        selecao = ""
+    else:
+        entrada = ["-i", str(arquivo)]
+        selecao = f"select='eq(n\\,{indice})',"
+    # Contagem de fora da faixa: em transferências de tela (sRGB, BT.1886) a luz linear sai de
+    # [0, 1] só quando o sinal sai, mas gbrp16le já chega cortado. Uma segunda saída em
+    # gbrpf32le (mesma decodificação, split) conta superbrancos e negativos antes do corte.
+    # Em log, o sinal cortado em [0, 1] já decodifica fora de [0, 1] e a tabela conta.
+    contar_float = sig["espaco"] not in E.LOG_CAMERA
+    tmp_float = None
+    if contar_float:
+        fd, tmp_float = tempfile.mkstemp(prefix="vangogh-quadro-", suffix=".f32")
+        os.close(fd)
+        # Um zscale por ramo: com um só, o FFmpeg negocia um formato inteiro e o ramo float
+        # chegaria cortado (medido). O vídeo é decodificado uma vez só.
+        grafo = (f"[0:v:0]{selecao}split=2[a][b];[a]{conv},format=gbrp16le[o16];"
+                 f"[b]{conv},format=gbrpf32le[o32]")
+        saidas = ["-filter_complex", grafo, "-map", "[o16]", "-fps_mode", "passthrough", "-frames:v", "1",
+                  "-f", "rawvideo", "-", "-map", "[o32]", "-fps_mode", "passthrough", "-frames:v", "1",
+                  "-f", "rawvideo", "-y", tmp_float]
+    else:
+        saidas = ["-map", "0:v:0", "-vf", f"{selecao}{conv},format=gbrp16le", "-fps_mode", "passthrough",
+                  "-frames:v", "1", "-f", "rawvideo", "-"]
+    try:
+        p = subprocess.run([V.ferramenta("ffmpeg"), "-v", "error", "-nostdin", *entrada, *saidas],
+                           capture_output=True, timeout=600)
+        if p.returncode:
+            raise V.VideoInvalido(f"ffmpeg falhou: {p.stderr.decode('utf8', 'replace')[-300:]}")
+        if len(p.stdout) != w * h * 6:
+            raise V.VideoInvalido(f"quadro {indice} não foi lido ({len(p.stdout)} bytes)")
+        n = w * h
+        fora_sinal = None
+        if contar_float:
+            f32 = array("f")
+            with open(tmp_float, "rb") as fh:
+                f32.frombytes(fh.read())
+            if len(f32) != 3 * n:
+                raise V.VideoInvalido(f"quadro {indice}: leitura em ponto flutuante incompleta")
+            if sys.byteorder == "big":
+                f32.byteswap()
+            fora_idx = set()
+            for k in range(3):
+                plano = f32[k * n:(k + 1) * n]
+                if min(plano) < 0.0 or max(plano) > 1.0:
+                    fora_idx.update(i for i, v in enumerate(plano) if v < 0.0 or v > 1.0)
+            fora_sinal = len(fora_idx)
+    finally:
+        if tmp_float and os.path.exists(tmp_float):
+            os.unlink(tmp_float)
     planos = array("H")
     planos.frombytes(p.stdout)
     if sys.byteorder == "big":
         planos.byteswap()
     # gbrp16le: planos na ordem G, B, R; o painel quer R, G, B intercalados.
-    n = w * h
     amostras = array("H", bytes(6 * n))
     amostras[0::3], amostras[1::3], amostras[2::3] = planos[2 * n:], planos[:n], planos[n:2 * n]
     rgb8, fora = sinal16_para_srgb8(amostras, sig["espaco"], exibicao)
+    if fora_sinal is not None:
+        fora = fora_sinal
     meta = {"arquivo": Path(arquivo).name, "quadro": indice, "largura": w, "altura": h, "exibicao": exibicao,
             "largura_original": info["largura"], "altura_original": info["altura"],
             "sinal": sig, "fora_da_faixa": fora}

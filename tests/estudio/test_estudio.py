@@ -280,6 +280,32 @@ class Servidor(unittest.TestCase):
         r, _ = self.pedir("/api/quadro?arquivo=cena%201/plano.mkv&n=5&exibicao=pq")
         self.assertEqual(r.status, 400)
 
+    def test_conta_superbrancos_antes_do_corte(self):
+        """B.5: o contador usa o sinal em ponto flutuante (gbrp16le já chega cortado)."""
+        contagens = {}
+        for n in (5, 30):
+            r, corpo = self.pedir(f"/api/quadro?arquivo=cena%201/plano.mkv&n={n}&largura=320")
+            fora = int(r.getheader("X-VanGogh-Fora"))
+            _, (q,) = V.quadros_rgb(self.pasta / "cena 1" / "plano.mkv", [n], largura=320)
+            esperado = sum(1 for rgb in q["rgb"] if any(c < 0.0 or c > 1.0 for c in rgb))
+            self.assertEqual(fora, esperado, n)
+            contagens[n] = fora
+        self.assertGreater(contagens[5], 0)  # testsrc2 tem cores fora da gama BT.709
+
+    def test_salto_igual_a_decodificar_desde_o_inicio(self):
+        """B.5 (D68): -ss antes de -i devolve o mesmo quadro que select pela contagem."""
+        clipe = self.tmp / "gop.mp4"
+        subprocess.run([V.ferramenta("ffmpeg"), "-v", "error", "-y", "-f", "lavfi", "-i",
+                        "testsrc2=s=320x180:r=24000/1001:d=5", "-vf",
+                        "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,format=yuv420p",
+                        "-c:v", "libx264", "-g", "12", "-bf", "3", "-x264-params", "open-gop=1", str(clipe)],
+                       check=True, timeout=300)
+        info = V.sondar(clipe)
+        for n in (1, 11, 12, 13, 59, 60, info["quadros"] - 1):
+            a, _ = ES.quadro_png(clipe, n, 320, info=info)
+            b, _ = ES.quadro_png(clipe, n, 320, info=info, saltar=False)
+            self.assertEqual(a, b, f"quadro {n}")
+
     def test_quadro_fora_do_video(self):
         r, corpo = self.pedir("/api/quadro?arquivo=cena%201/plano.mkv&n=48")
         self.assertEqual(r.status, 400)

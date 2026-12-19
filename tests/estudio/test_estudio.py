@@ -148,6 +148,50 @@ class Servidor(unittest.TestCase):
         self.assertIn("video-inteiro", j["lut"])
         self.assertTrue(any("ombro" in t for t in j["nao_levado"]))
 
+    def post(self, rota, pedido):
+        cab = {"Origin": f"http://127.0.0.1:{self.porta}", "Content-Type": "application/json",
+               "X-VanGogh-Token": self.srv.estudio.token}
+        r, corpo = self.pedir(rota, metodo="POST", corpo=json.dumps(pedido).encode(), cabecalhos=cab)
+        return r.status, json.loads(corpo)
+
+    def test_receita_por_plano_e_lote_de_luts(self):
+        video = "cena 1/plano.mkv"
+        outra = json.loads(json.dumps(WHEAT))
+        outra["id"], outra["operations"][-1]["amount"] = "frio", 0.6
+        st, j = self.post("/api/projeto", {"arquivo": video, "receita": WHEAT,
+                                           "planos": [{"primeiro": 0, "ultimo": 23}, {"primeiro": 24, "ultimo": 47}]})
+        self.assertEqual(st, 200, j)
+        st, j = self.post("/api/projeto", {"arquivo": video, "receita": outra, "planos": [{"primeiro": 24, "ultimo": 47}]})
+        self.assertEqual(sorted(j["planos"]), ["0-23", "24-47"])
+        st, g = self.json("/api/projeto?arquivo=cena%201/plano.mkv")
+        self.assertEqual(g["planos"]["24-47"]["hash"], R.hash_receita(R.validar(outra)))
+        self.assertEqual(g["planos"]["0-23"]["receita"], R.validar(WHEAT))
+        doc = json.loads((self.pasta / "vangogh" / "projeto.json").read_text(encoding="utf8"))
+        self.assertEqual(doc["schema"], "vangogh.estudio-projeto/1")
+        self.assertTrue((self.pasta / "vangogh" / "projeto.anterior.json").exists())
+        st, j = self.post("/api/luts", {"arquivo": video, "tamanho": 33})
+        self.assertEqual(st, 200, j)
+        self.assertEqual([(x["primeiro"], x["ultimo"]) for x in j["luts"]], [(0, 23), (24, 47)])
+        self.assertIn("/frio-r1-33-", j["luts"][1]["lut"])
+        for x in j["luts"]:
+            self.assertTrue((self.pasta / x["lut"]).exists())
+        # Remover a receita de todos os planos tira o vídeo do projeto e o lote passa a recusar.
+        st, j = self.post("/api/projeto", {"arquivo": video, "receita": None,
+                                           "planos": [{"primeiro": 0, "ultimo": 23}, {"primeiro": 24, "ultimo": 47}]})
+        self.assertEqual(j["planos"], {})
+        st, j = self.post("/api/luts", {"arquivo": video})
+        self.assertEqual(st, 400)
+
+    def test_projeto_recusa_invalidos(self):
+        base = {"arquivo": "cena 1/plano.mkv", "receita": WHEAT, "planos": [{"primeiro": 0, "ultimo": 23}]}
+        for extra in ({"planos": []}, {"planos": [{"primeiro": 5, "ultimo": 2}]}, {"planos": [{"primeiro": True, "ultimo": 3}]},
+                      {"receita": {"schema": "x"}}, {"arquivo": "../segredo.mkv"}):
+            st, j = self.post("/api/projeto", {**base, **extra})
+            self.assertEqual(st, 400, extra)
+        cab = {"Origin": f"http://127.0.0.1:{self.porta}", "Content-Type": "application/json", "X-VanGogh-Token": "x"}
+        r, _ = self.pedir("/api/projeto", metodo="POST", corpo=json.dumps(base).encode(), cabecalhos=cab)
+        self.assertEqual(r.status, 403)
+
     def test_recusa_pedidos_invalidos(self):
         base = {"arquivo": "cena 1/plano.mkv", "receita": WHEAT}
         for extra, trecho in (({"tamanho": 17}, "tamanho"), ({"plano": {"primeiro": 30, "ultimo": 10}}, "plano"),

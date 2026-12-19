@@ -121,6 +121,7 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D63 | Na resolução original o grafo do estúdio é o de `quadros_rgb`; reduzido, spline36 no zscale | Paridade exata no tamanho original; redução só para a prévia | Reduzir no Python |
 | D64 | Estúdio grava só por POST /api/lut com token da partida, Origin própria e JSON | Página externa não grava | Sem gravação; sem token |
 | D65 | LUT do estúdio numa pasta por hash da receita, sem sobrescrever (link atômico) | Reexportar não colide nem apaga | Nome só com id e revisão |
+| D66 | Projeto do filme em vangogh/projeto.json, atômico, versão anterior guardada, receita completa por plano | Legível e versionável, sem banco | Só no navegador; um arquivo por plano |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

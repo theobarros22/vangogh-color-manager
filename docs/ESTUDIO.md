@@ -62,6 +62,10 @@ A pasta `VanGogh-Estudio` (cerca de 27 MB, 30 arquivos) precisa ficar junta. O F
 - Chromium 158 ([estudio_e2e.js](../tests/interface/estudio_e2e.js), [resultado](evidencias/b1-estudio-chromium.json)): pixels do canvas iguais ao PNG da API (0 códigos), 2 planos encontrados, plano abre o quadro do meio, quadro por teclado, zero erros no console, zero requisições fora do servidor local.
 - Tempo por quadro no contêiner (Python puro, 4 núcleos): ProRes 1080p, 0,6 s reduzido a 1.600 px e 0,8 s em 1.920 px; S-Log3 (passa pela matriz de gamut) 0,65 s e 1,0 s.
 
+## Levar ao editor
+
+Os botões **Pacote para o Resolve** e **Pacote para o Premiere** gravam uma LUT por plano com receita, no dialeto de cada editor, mais o script do Resolve (POST /api/editores, com o mesmo token). Detalhes em [EDITORES.md](EDITORES.md).
+
 ## Limitações
 
 - **8 bits na exibição.** Rec.709 BT.1886 desde a B.4, mas o canvas é de 8 bits; os códigos de 10 bits da escala são a conversão da porcentagem, não uma leitura em 10 bits. O monitor do computador mostra o sinal sem gestão de cor (como um monitor Rec.709 sem calibração).

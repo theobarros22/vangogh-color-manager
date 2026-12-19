@@ -20,6 +20,8 @@ O [mapa da integração](kdenlive/README.md) liga Apply LUT ao filtro do MLT. H�
 
 ## DaVinci Resolve
 
+Estado em 19/12/2026: o pacote de LUTs por plano e o script do console estão em [EDITORES.md](EDITORES.md) (Fase D.1); falta medir no Resolve real.
+
 A [Blackmagic Design documenta scripting e plugins de integração de fluxo no Resolve Studio](https://www.blackmagicdesign.com/products/davinciresolve/studio). O [manual da Blackmagic sobre o uso de plugins OFX](https://documents.blackmagicdesign.com/UserManuals/BlackmagicCinemaCameraManual.pdf?_v=1694761213000#page=152) descreve o uso de efeitos de terceiros na página de cor.
 
 - **R1 · Intercâmbio.** Testar a mesma rampa e carta em um projeto SDR controlado. Registrar espaço do projeto, posição de um nó de teste e transformações de entrada e saída. Medir o resultado da LUT de identidade e do visual conhecido.
@@ -29,6 +31,8 @@ A [Blackmagic Design documenta scripting e plugins de integração de fluxo no R
 Registrar separadamente as edições gratuita e Studio, SO e versão. O suporte documentado para Studio não estabelece cobertura da edição gratuita. A janela de automação e o efeito de imagem têm responsabilidades distintas.
 
 ## Adobe Premiere Pro
+
+Estado em 19/12/2026: LUTs por plano no dialeto do Lumetri, aplicadas à mão ([EDITORES.md](EDITORES.md)).
 
 O [portal de desenvolvimento do Premiere](https://developer.adobe.com/premiere-pro/) apresenta UXP para Premiere 25.6 em diante e um SDK C++ para integrações nativas. A [documentação de UXP](https://developer.adobe.com/premiere-pro/uxp/) cobre painéis, comandos, acesso ao projeto e extensões híbridas.
 

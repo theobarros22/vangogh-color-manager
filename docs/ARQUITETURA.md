@@ -124,6 +124,9 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D66 | Projeto do filme em vangogh/projeto.json, atômico, versão anterior guardada, receita completa por plano | Legível e versionável, sem banco | Só no navegador; um arquivo por plano |
 | D67 | Exibição Rec.709 do estúdio como transferência trocável do painel, com vetor próprio | Scopes no sinal do arquivo; vetores sRGB intactos | Converter para sRGB no servidor |
 | D68 | Quadro do estúdio por salto -ss antes de -i, meio quadro antes do alvo | Tempo constante; mesmos bytes que decodificar desde o início | Decodificar desde o início |
+| D69 | LUT do editor = mesmas linhas de dados da LUT do motor, só o cabeçalho muda (Resolve: LUT_3D_INPUT_RANGE; Premiere: TITLE e LUT_3D_SIZE) | Um único cálculo; dialeto conferido por leitor independente (OCIO resolve_cube e iridas_cube) | Gerar uma grade por editor |
+| D70 | Superbrancos: Resolve com domínio 0..1,1; Premiere com 0..1 até medir o Lumetri | Resolve em ponto flutuante não deveria cortar acima de 1,0 (a medir); suporte a DOMAIN_MAX no Lumetri não está documentado | Mesmo domínio nos dois |
+| D71 | Script do Resolve casa clipe e plano por caminho (ou nome único) e maior sobreposição de quadros; grava numa versão local "VanGogh"; recusa RCM e ACES | Não destrói o grade existente; a LUT espera o sinal da câmera no nó 1 | Mexer na versão atual; aplicar em projeto gerenciado |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

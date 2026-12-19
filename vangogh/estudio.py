@@ -15,7 +15,7 @@ Decisões (docs/ESTUDIO.md):
   passar pelo swscale), e o Python decodifica pelo espaço do sinal
   (BT.1886, sRGB ou log de câmera), converte as primárias e codifica na exibição (sRGB ou BT.1886). Assim a
   receita vê a mesma luz linear que veria na LUT exportada, a menos da quantização.
-- Gravação só por POST (/api/lut, /api/luts, /api/projeto), com o token que o servidor sorteia ao iniciar (lido pelo
+- Gravação só por POST (/api/lut, /api/luts, /api/projeto, /api/editores), com o token que o servidor sorteia ao iniciar (lido pelo
   painel em /api/estudio; outra origem não o lê), Origin igual à do servidor e corpo JSON.
   As LUTs vão para <pasta>/vangogh/ e nunca sobrescrevem um arquivo diferente. A receita de
   cada plano fica em <pasta>/vangogh/projeto.json (a versão anterior em projeto.anterior.json).
@@ -342,6 +342,20 @@ class Estudio:
             saida.append({"primeiro": item["primeiro"], "ultimo": item["ultimo"], **r})
         return {"luts": saida}
 
+    def pacote_editor(self, pedido):
+        """Pacote de LUTs por plano para Resolve ou Premiere (Fase D.1, vangogh/editores.py)."""
+        from . import editores as ED
+        if not isinstance(pedido, dict):
+            raise EstudioInvalido("corpo deve ser um objeto JSON")
+        declarado = {k: pedido[k] for k in ("espaco", "faixa", "matriz") if pedido.get(k)}
+        _declarado({k: [v] for k, v in declarado.items()})
+        with self._trava_projeto:
+            destino, indice = ED.pacote(self.pasta, pedido.get("alvo"), pedido.get("tamanho", 33),
+                                        declarado or None, sondar=self.sondar)
+        return {"pasta": destino.relative_to(self.pasta).as_posix(), "planos": len(indice["planos"]),
+                "recusados": indice["recusados"], "avisos": indice["avisos"],
+                "script": (destino / "aplicar_no_resolve.py").as_posix() if indice["alvo"] == "resolve" else None}
+
     @staticmethod
     def _conferir_plano(plano, info):
         if (not isinstance(plano, dict) or not all(type(plano.get(k)) is int and plano[k] >= 0
@@ -570,6 +584,8 @@ def criar_handler(estudio, painel=PAINEL):
                     return self._json(200, estudio.exportar_luts(pedido))
                 if rota == "/api/projeto":
                     return self._json(200, {"arquivo": pedido.get("arquivo"), "planos": estudio.guardar(pedido)})
+                if rota == "/api/editores":
+                    return self._json(200, estudio.pacote_editor(pedido))
                 return self._json(404, {"erro": "rota desconhecida"})
             except R.ReceitaInvalida as e:
                 return self._json(400, {"erro": "receita inválida: " + "; ".join(e.erros[:5])})

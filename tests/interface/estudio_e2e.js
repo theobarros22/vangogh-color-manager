@@ -3,7 +3,8 @@
 // `python -m vangogh estudio` lista os vídeos, abre um quadro com os mesmos pixels do PNG
 // da API, encontra os planos, abre um plano, fixa a referência ao lado, exporta a LUT do
 // plano para a pasta do filme, guarda uma receita por plano, reabre a receita ao trocar de
-// plano, exporta as LUTs em lote e só fala com o próprio servidor.
+// plano, exporta as LUTs em lote, grava os pacotes do Resolve e do Premiere (D.1) e só
+// fala com o próprio servidor.
 // Uso: node tests/interface/estudio_e2e.js [saida.json] [captura.png]
 "use strict";
 const fs = require("node:fs");
@@ -109,6 +110,14 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     await page.click("#exportAll"); await esperar(/LUTs (gravadas|recusadas)/);
     res.checks.luts_lote = await page.$$eval("#lutOut code", c => c.map(x => x.textContent));
     res.checks.projeto_gravado = fs.existsSync(path.join(pasta, "vangogh", "projeto.json"));
+    await page.click("#packResolve"); await esperar(/Pacote (para o Resolve gravado|recusado)/);
+    const pr = await page.$$eval("#lutOut code", c => c.map(x => x.textContent));
+    res.checks.pacote_resolve = pr;
+    res.checks.pacote_resolve_ok = /2 planos/.test(await status()) && pr.length === 2 &&
+      fs.existsSync(path.join(pasta, pr[0], "pacote.json")) && fs.existsSync(path.join(pasta, pr[0], "aplicar_no_resolve.py"));
+    await page.click("#packPremiere"); await esperar(/Pacote (para o Premiere gravado|recusado)/);
+    const pp = await page.$$eval("#lutOut code", c => c.map(x => x.textContent));
+    res.checks.pacote_premiere_ok = pp.length === 1 && fs.existsSync(path.join(pasta, pp[0], "LEIA-ME.txt"));
     if (shot) await page.screenshot({ path: shot, fullPage: false });
     res.checks.erros_console = errors;
     res.checks.requisicoes_fora_do_servidor = foreign;
@@ -116,6 +125,7 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
       res.checks.referencia_ao_lado && res.checks.exibicao_padrao_rec709 && res.checks.troca_para_srgb &&
       res.checks.cena_sintetica_volta_a_srgb && res.checks.lut_gravada_no_plano && res.checks.plano_1_sem_receita &&
       res.checks.receita_lembrada_por_plano && res.checks.luts_lote.length === 2 && res.checks.projeto_gravado &&
+      res.checks.pacote_resolve_ok && res.checks.pacote_premiere_ok &&
       !errors.length && !foreign.length;
     res.resultado = ok ? "aprovado" : "reprovado";
   } finally {

@@ -305,7 +305,8 @@ def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica",
             "domain_max": dominio,
             "note": ("CUBE com DOMAIN_MAX 1,1: códigos acima do branco legal (Y 236-255 em 8 bits, "
                      "941-1019 em 10 bits) entram na LUT em vez de serem cortados em 1"),
-            "consumer": "o consumidor precisa respeitar DOMAIN_MAX (FFmpeg lut3d, MLT avfilter e Resolve respeitam)"}}
+            "consumer": ("o consumidor precisa respeitar DOMAIN_MAX (FFmpeg lut3d e MLT avfilter respeitam); "
+                         "para o Resolve use `vangogh editores`, que escreve LUT_3D_INPUT_RANGE")}}
            if superbrancos else {}),
         "artifact": {"file": nome, "format": "cube", "size": n, "order": "r-fastest",
                      "decimals": CASAS, "bytes": len(dados), "hash": sha256(dados)},

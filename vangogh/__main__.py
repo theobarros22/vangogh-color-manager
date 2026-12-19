@@ -85,6 +85,13 @@ def main(argv=None):
     es.add_argument("--pasta", required=True, help="pasta com os vídeos do filme; nada fora dela é lido")
     es.add_argument("--porta", type=int, default=8765, help="porta local (0 escolhe uma livre)")
     es.add_argument("--sem-navegador", action="store_true", help="não abre o navegador")
+    ed = sub.add_parser("editores", help="pacote de LUTs por plano para DaVinci Resolve ou Premiere Pro")
+    ed.add_argument("--pasta", required=True, help="pasta do estúdio (com vangogh/projeto.json)")
+    ed.add_argument("--alvo", required=True, choices=["resolve", "premiere"])
+    ed.add_argument("-n", "--tamanho", type=int, default=33, choices=[33, 65])
+    ed.add_argument("--espaco", help="declara o espaço dos vídeos sem etiqueta (ex.: rec709-bt1886)")
+    ed.add_argument("--faixa", choices=["limited", "full"])
+    ed.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE))
     vp = sub.add_parser("video-planos", help="lista os planos de um vídeo por cortes secos")
     vp.add_argument("video")
     va = sub.add_parser("video-aplicar", help="aplica uma LUT do VanGogh (com manifesto) a um vídeo, sem sobrescrever")
@@ -152,6 +159,8 @@ def main(argv=None):
             return _lote(args)
         if args.cmd == "estudio":
             return _estudio(args)
+        if args.cmd == "editores":
+            return _editores(args)
         if args.cmd.startswith("video-"):
             return _video(args)
         if args.cmd in ("migrar-v2", "migrar-v3", "migrar-v4", "migrar-v5"):
@@ -349,6 +358,18 @@ def _casar(args, ap):
         print(f"{r['veredito']}: ganhos R G B {', '.join(f'{g:.3f}' for g in r['ganhos'])} ({r['nota']})")
     print(f"gravados {pasta / nome} e {manifesto}")
     return 0 if r["veredito"] != "parcial" else 2
+
+
+def _editores(args):
+    from . import editores as ED
+    declarado = {k: getattr(args, k) for k in ("espaco", "faixa", "matriz") if getattr(args, k)}
+    destino, indice = ED.pacote(args.pasta, args.alvo, args.tamanho, declarado or None)
+    print(f"{len(indice['planos'])} planos -> {destino}")
+    for r in indice["recusados"]:
+        print(f"recusado {r['video']}: {r['motivo']}", file=sys.stderr)
+    for a in indice["avisos"]:
+        print(f"- {a}")
+    return 0
 
 
 def _estudio(args):

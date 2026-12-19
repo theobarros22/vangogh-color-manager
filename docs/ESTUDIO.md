@@ -11,6 +11,18 @@ python -m vangogh estudio --pasta ./filme --porta 0 --sem-navegador
 
 Requer FFmpeg com `zscale` e `scdet` (o mesmo do F1). Nenhum pacote Python adicional.
 
+## Executável para Windows (B.5)
+
+```bat
+python -m venv L:\vangogh-lab\venv-pyinstaller
+L:\vangogh-lab\venv-pyinstaller\Scripts\pip install pyinstaller
+pyinstaller --noconfirm empacotar\vangogh-estudio.spec
+dist\VanGogh-Estudio\VanGogh-Estudio.exe              &:: pede a pasta do filme numa janela
+dist\VanGogh-Estudio\VanGogh-Estudio.exe --pasta L:\filme --porta 8765
+```
+
+A pasta `VanGogh-Estudio` (cerca de 27 MB, 30 arquivos) precisa ficar junta. O FFmpeg não vai no executável, porque os builds comuns com x264/x265 são GPL: o estúdio usa o do PATH, `VANGOGH_FFMPEG`/`VANGOGH_FFPROBE`, ou `ffmpeg.exe` e `ffprobe.exe` copiados ao lado do `.exe`. Medido no Windows 11 com PyInstaller 6.22.3 e o FFmpeg 8.1.1 do Kdenlive ([evidência](evidencias/b5-executavel-windows.json)): build em 13 s, executável de 2,5 MB, 34 MB de memória; quadro 1080p ProRes em BT.1886 reduzido a 1.600 px em 0,6 a 0,76 s. Ainda não medido em clipes reais das câmeras.
+
 ## O que o painel ganha
 
 - **Seção Filme**, visível só quando o painel vem do estúdio (aberto como arquivo, nada muda).

@@ -81,6 +81,10 @@ def main(argv=None):
     lr.add_argument("--confirmar", action="store_true")
     vs = sub.add_parser("video-sondar", help="mostra codec, bits, faixa, primárias, transferência e matriz de um vídeo")
     vs.add_argument("video")
+    es = sub.add_parser("estudio", help="abre o painel com os vídeos de uma pasta (servidor só desta máquina)")
+    es.add_argument("--pasta", required=True, help="pasta com os vídeos do filme; nada fora dela é lido")
+    es.add_argument("--porta", type=int, default=8765, help="porta local (0 escolhe uma livre)")
+    es.add_argument("--sem-navegador", action="store_true", help="não abre o navegador")
     vp = sub.add_parser("video-planos", help="lista os planos de um vídeo por cortes secos")
     vp.add_argument("video")
     va = sub.add_parser("video-aplicar", help="aplica uma LUT do VanGogh (com manifesto) a um vídeo, sem sobrescrever")
@@ -146,6 +150,8 @@ def main(argv=None):
             return _casar(args, ap)
         if args.cmd.startswith("lote-"):
             return _lote(args)
+        if args.cmd == "estudio":
+            return _estudio(args)
         if args.cmd.startswith("video-"):
             return _video(args)
         if args.cmd in ("migrar-v2", "migrar-v3", "migrar-v4", "migrar-v5"):
@@ -343,6 +349,23 @@ def _casar(args, ap):
         print(f"{r['veredito']}: ganhos R G B {', '.join(f'{g:.3f}' for g in r['ganhos'])} ({r['nota']})")
     print(f"gravados {pasta / nome} e {manifesto}")
     return 0 if r["veredito"] != "parcial" else 2
+
+
+def _estudio(args):
+    from . import estudio as ES
+    srv = ES.servidor(args.pasta, args.porta)
+    url = ES.endereco(srv)
+    print(f"estúdio em {url} · pasta {srv.estudio.pasta} · Ctrl+C encerra", flush=True)
+    if not args.sem_navegador:
+        import webbrowser
+        webbrowser.open(url)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+    return 0
 
 
 def _video(args):

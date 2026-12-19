@@ -111,3 +111,7 @@ Custo medido no Chromium 158, quadro 960 × 540, mediana de 12 execuções (4 n�
 Conferência ([teste Node](../dashboard/scopes.test.js), [evidência](evidencias/f4-painel-scopes-chromium.json), Chromium 35 de 35): rampa de cinza vira a diagonal exata nos quatro traços; os 256 cinzas caem no centro do vectorscope; vermelho puro fica a 103° com Cr = 0,5; os alvos de 75 % ficam a 3/4 do raio de 100 %; os scopes do painel são idênticos aos do núcleo aplicados aos pixels exibidos.
 
 Limitações: 8 bits (o painel exibe 8 bits; níveis acima de 100 % e abaixo de 0 % não aparecem, ficam no aviso "fora da faixa" do histograma); faixa completa, sem marcas de 16 a 235; sem zoom nem escolha de região.
+
+## Estúdio local (19/12/2026)
+
+Servido por `python -m vangogh estudio --pasta`, o painel ganha a seção Filme: vídeos da pasta, quadro com a conversão do motor e lista de planos. Detalhes, decisões D60 a D63 e medições em [ESTUDIO.md](ESTUDIO.md).

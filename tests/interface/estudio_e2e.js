@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: Apache-2.0
+// Ensaio do estúdio local no Chromium (Playwright): o painel servido por
+// `python -m vangogh estudio` lista os vídeos, abre um quadro com os mesmos pixels do PNG
+// da API, encontra os planos, abre um plano e só fala com o próprio servidor.
+// Uso: node tests/interface/estudio_e2e.js [saida.json] [captura.png]
+"use strict";
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const zlib = require("node:zlib");
+const { spawn, execFileSync } = require("node:child_process");
+const { chromium } = require("playwright");
+
+const ROOT = path.resolve(__dirname, "..", "..");
+const PY = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+
+function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
+  let i = 8, w, h; const idat = [];
+  while (i < buf.length) {
+    const n = buf.readUInt32BE(i), t = buf.toString("latin1", i + 4, i + 8), d = buf.subarray(i + 8, i + 8 + n);
+    if (t === "IHDR") { w = d.readUInt32BE(0); h = d.readUInt32BE(4); }
+    if (t === "IDAT") idat.push(d);
+    i += 12 + n;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat)), out = Buffer.alloc(w * h * 3);
+  for (let y = 0; y < h; y++) raw.copy(out, y * w * 3, y * (w * 3 + 1) + 1, (y + 1) * (w * 3 + 1));
+  return { w, h, rgb: out };
+}
+
+(async () => {
+  const out = process.argv[2], shot = process.argv[3];
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vg-estudio-e2e-"));
+  const pasta = path.join(tmp, "filme"); fs.mkdirSync(pasta);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=480x270:r=24:d=1", "-f", "lavfi",
+    "-i", "color=c=0x3060a0:s=480x270:r=24:d=1", "-filter_complex",
+    "[0][1]concat=n=2:v=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,format=yuv422p10le",
+    "-c:v", "ffv1", "-level", "3", path.join(pasta, "plano.mkv")]);
+  const srv = spawn(PY, ["-m", "vangogh", "estudio", "--pasta", pasta, "--porta", "0", "--sem-navegador"],
+    { cwd: ROOT, env: { ...process.env, PYTHONIOENCODING: "utf-8" } });
+  const url = await new Promise((ok, fail) => {
+    let txt = ""; srv.stdout.on("data", d => { txt += d; const m = txt.match(/http:\/\/127\.0\.0\.1:\d+\//); if (m) ok(m[0]); });
+    srv.on("exit", c => fail(new Error("servidor saiu com " + c)));
+  });
+  const res = { url, checks: {} };
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1360, height: 1000 }, deviceScaleFactor: shot ? 2 : 1 });
+    const errors = [], foreign = [];
+    page.on("pageerror", e => errors.push(String(e)));
+    page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+    page.on("request", r => { if (!r.url().startsWith(url)) foreign.push(r.url()); });
+    await page.goto(url);
+    await page.waitForFunction(() => /quadro 0/.test(document.getElementById("scene").textContent), null, { timeout: 60000 });
+    res.checks.secao_filme_visivel = await page.isVisible("#film");
+    res.checks.midias = await page.$$eval("#media option", o => o.map(x => x.value));
+    const api = decodePng(Buffer.from(await (await fetch(url + "api/quadro?arquivo=plano.mkv&n=0&largura=1600")).arrayBuffer()));
+    const canvas = await page.evaluate(() => { const c = document.getElementById("source");
+      return { w: c.width, h: c.height, d: Array.from(c.getContext("2d").getImageData(0, 0, c.width, c.height).data) }; });
+    let dif = 0;
+    for (let i = 0, j = 0; i < api.rgb.length; i += 3, j += 4)
+      for (let k = 0; k < 3; k++) dif = Math.max(dif, Math.abs(api.rgb[i + k] - canvas.d[j + k]));
+    res.checks.quadro_igual_api = canvas.w === api.w && canvas.h === api.h && dif === 0;
+    res.checks.dif_max_codigos = dif;
+    await page.click("#findShots");
+    await page.waitForFunction(() => document.querySelectorAll("#shots button").length > 0, null, { timeout: 60000 });
+    res.checks.planos = await page.$$eval("#shots button", b => b.map(x => x.textContent));
+    await page.click("#shots button:nth-child(2)");
+    await page.waitForFunction(() => /quadro 35/.test(document.getElementById("scene").textContent), null, { timeout: 60000 });
+    res.checks.plano_2_abre_quadro_do_meio = true;
+    await page.fill("#frameNo", "7"); await page.press("#frameNo", "Enter");
+    await page.waitForFunction(() => /quadro 7$/.test(document.getElementById("scene").textContent), null, { timeout: 60000 });
+    res.checks.quadro_por_teclado = true;
+    if (shot) await page.screenshot({ path: shot, fullPage: false });
+    res.checks.erros_console = errors;
+    res.checks.requisicoes_fora_do_servidor = foreign;
+    const ok = res.checks.secao_filme_visivel && res.checks.quadro_igual_api && res.checks.planos.length === 2 &&
+      !errors.length && !foreign.length;
+    res.resultado = ok ? "aprovado" : "reprovado";
+  } finally {
+    await browser.close(); srv.kill(); fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  const txt = JSON.stringify(res, null, 1);
+  if (out) fs.writeFileSync(out, txt + "\n"); else console.log(txt);
+  process.exit(res.resultado === "aprovado" ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

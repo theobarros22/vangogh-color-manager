@@ -115,6 +115,10 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D57 | Neutro dos controles = D65 exato, com o locus deslocado pela diferença em 6.504 K; controle em mired | 6.504 K e tint 0 não alteram a imagem; mired distribui a percepção ao longo do controle | Locus sem deslocamento (o neutro teria tint ≈ −3,2) |
 | D58 | Scopes leem o sinal exibido (sRGB 8 bits) como Y'CbCr BT.709 de faixa completa, num módulo sem interface | O colorista julga o que vê; o mesmo núcleo serve aos plugins, onde o host entrega o sinal do monitor | Scopes em luz linear; fórmulas dentro da interface |
 | D59 | Durante a prévia GPU os scopes amostram 1/4 dos pixels; no exato, todos | Mantém a prévia interativa (12 ms contra 24 ms) sem esconder o resultado final | Scopes só no exato; sempre todos os pixels |
+| D60 | Estúdio local: servidor da biblioteca padrão só em 127.0.0.1, só leitura, recusa Host diferente do próprio | Sem dependências; uma página externa não lê a API nem por DNS rebinding | Servidor em 0.0.0.0; framework web |
+| D61 | O estúdio só lê arquivos dentro de `--pasta`, resolvidos depois de seguir links | Nenhum caminho vindo do navegador sai do filme | Aceitar caminho absoluto |
+| D62 | Quadro do estúdio: zscale para `gbrp16le`, Python decodifica pelo espaço do sinal e entrega PNG sRGB 8 bits | Mesma luz linear da LUT exportada; `rgb48le` faz o FFmpeg inserir o swscale (até 224 códigos de desvio, medido) | Decodificar no navegador; `rgb48le` |
+| D63 | Na resolução original o grafo do estúdio é o de `quadros_rgb`; reduzido, spline36 no zscale | Paridade exata no tamanho original; redução só para a prévia | Reduzir no Python |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

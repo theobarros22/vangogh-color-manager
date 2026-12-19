@@ -30,13 +30,15 @@ A prévia é local e usa uma cena sintética. O código JavaScript calcula as co
 Python 3.10 ou mais recente, sem pacotes adicionais. `piloto.py` também requer FFmpeg com o filtro `lut3d` no PATH. Os testes do painel usam Node 18 ou mais recente.
 
 ```sh
-python -m unittest -v          # 173 testes (vídeo requer FFmpeg com zscale, lut3d e scdet); o de paridade com OpenColorIO é pulado sem `pip install opencolorio`
+python -m unittest -v          # 226 testes (vídeo requer FFmpeg com zscale, lut3d e scdet); o de paridade com OpenColorIO é pulado sem `pip install opencolorio`
 node --test dashboard/receita.test.js dashboard/painel.test.js   # paridade do painel com o Python
 node tests/interface/painel_e2e.js   # painel no Chromium; requer Playwright
+node tests/interface/estudio_e2e.js  # estúdio local no Chromium; requer Playwright e FFmpeg
 python setores.py
 python piloto.py
 python -B research/benchmarks/precisao.py     # linha de base de precisão; NumPy opcional
 
+python -m vangogh estudio --pasta ./filme   # painel com os vídeos da pasta (servidor só desta máquina)
 python -m vangogh validar examples/wheat.json
 python -m vangogh aplicar examples/wheat.json 0.18 0.18 0.18 1 0 0
 python -m vangogh migrar vangogh-preview.json --id meu-visual --nome "Meu visual" -o meu-visual.json

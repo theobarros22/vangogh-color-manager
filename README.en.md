@@ -39,6 +39,14 @@
 
 ![VanGogh Color Manager — From Camera Log to Final Delivery](docs/assets/showcase/en/workflow-en.jpg)
 
+### 🗺️ Interactive Architecture Diagram (Archify)
+
+> Click below to explore the **live interactive architecture diagram** in your browser (zoom & pan, node search, click any module for its *Semantic Passport*, light/dark theme, and `.svg` / `.excalidraw` export):
+>
+> [![Explore Interactive Architecture](https://img.shields.io/badge/🗺️_Explore_Interactive_Architecture-Archify_Live-F3D478?style=for-the-badge)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
+
+[![VanGogh Color Manager Interactive Architecture (Archify)](docs/interactive/architecture.svg)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
+
 1. **Camera Log Ingest:** Media probing (`ffprobe`), explicit camera Log / color-space declaration, and multi-camera color chart matching.
 2. **VanGogh Studio:** Interactive per-shot grading in a local browser with WebGL2 33³ GPU preview, Bradford white-balance eyedropper, split reference comparison, and real-time scopes.
 3. **3D LUT + Manifest:** `float32`/`float64` math with SHA-256 verification, measured LUT fidelity error, optional superwhite domain (`0..1.1`), and double-grading guardrails.

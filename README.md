@@ -39,6 +39,14 @@
 
 ![VanGogh Color Manager — Do Log da Câmera à Entrega Final](docs/assets/showcase/pt/workflow-pt.jpg)
 
+### 🗺️ Arquitetura Interativa (Archify)
+
+> Clique no botão abaixo para abrir o **diagrama interativo completo** no navegador (zoom, busca de módulos, clique em cada nó para ler o *Semantic Passport*, modo claro/escuro e exportação `.svg` / `.excalidraw`):
+>
+> [![Explorar Arquitetura Interativa](https://img.shields.io/badge/🗺️_Explorar_Arquitetura_Interativa-Archify_Live-F3D478?style=for-the-badge)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
+
+[![Arquitetura Interativa do VanGogh Color Manager (Archify)](docs/interactive/architecture.svg)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
+
 1. **Câmeras & Log:** Sondagem de mídia (`ffprobe`), declaração de espaços de cor/Log de câmera e casamento de sensores via carta de cores.
 2. **Estúdio VanGogh:** Grading interativo por plano no navegador local com prévia WebGL2 33³, conta-gotas de branco (Bradford), referência lado a lado e scopes em tempo real.
 3. **LUT 3D + Manifesto:** Cálculo em `float32`/`float64` com validação por hash SHA-256, erro medido (`fidelity`), superbrancos opcionais e bloqueio contra aplicação dupla.

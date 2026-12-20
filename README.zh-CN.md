@@ -39,6 +39,14 @@
 
 ![VanGogh Color Manager — 从电影机 Log 到成片交付](docs/assets/showcase/zh/workflow-zh.jpg)
 
+### 🗺️ 交互式系统架构图（Archify）
+
+> 点击下方按钮在浏览器中体验 **在线交互式架构图**（自由缩放、模块搜索、点击任意节点查看详情卡片、亮暗主题切换及 `.svg` / `.excalidraw` 导出）：
+>
+> [![体验交互式架构图](https://img.shields.io/badge/🗺️_体验交互式架构图-Archify_Live-F3D478?style=for-the-badge)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
+
+[![VanGogh Color Manager 交互式架构图 (Archify)](docs/interactive/architecture.svg)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
+
 1. **电影机 Log 导入：** 自动探测媒体编码与色彩标签（`ffprobe`），声明摄影机 Log 色彩空间，并通过色卡完成多机位色彩匹配。
 2. **VanGogh 本地工作室：** 在浏览器中逐镜头交互式调色，内置 WebGL2 33³ 实时预览、Bradford 白平衡吸管、参考画面分屏对比与专业示波器。
 3. **3D LUT + 校验清单：** `float32`/`float64` 精度计算、SHA-256 哈希校验、实测 LUT 误差声明（`fidelity`）、可选超白域（`0..1.1`）与防重复套用保护。

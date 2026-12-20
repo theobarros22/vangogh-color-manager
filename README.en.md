@@ -1,16 +1,20 @@
-<div align="center">
+﻿<div align="center">
 
-<img src="docs/assets/branding/vangogh-logo.jpg" alt="VanGogh Color Manager — Official Logo" width="180" />
+<img src="docs/assets/branding/vangogh-logo.jpg" alt="VanGogh Color Manager â€” Official Logo" width="180" />
 
 # VanGogh Color Manager
 
-[🇧🇷 Português](README.md) · **🇺🇸 English** · [🇨🇳 简体中文](README.zh-CN.md)
+[ðŸ‡§ðŸ‡· PortuguÃªs](README.md) Â· **ðŸ‡ºðŸ‡¸ English** Â· [ðŸ‡¨ðŸ‡³ ç®€ä½“ä¸­æ–‡](README.zh-CN.md)
 
-[![Color Tests](https://github.com/theobarros22/vangogh-color-manager/actions/workflows/testes.yml/badge.svg)](https://github.com/theobarros22/vangogh-color-manager/actions/workflows/testes.yml) · [Apache 2.0](LICENSE) · [Contributing](CONTRIBUTING.md)
+[![Color Tests](https://github.com/theobarros22/vangogh-color-manager/actions/workflows/testes.yml/badge.svg)](https://github.com/theobarros22/vangogh-color-manager/actions/workflows/testes.yml) Â· [Apache 2.0](LICENSE) Â· [Contributing](CONTRIBUTING.md)
 
 </div>
 
-![VanGogh Color Manager — Cinema Color. Open Precision.](docs/assets/showcase/en/hero-en.jpg)
+![VanGogh Color Manager â€” Cinema Color. Open Precision.](docs/assets/showcase/en/hero-en.jpg)
+
+### ðŸŽ¬ Animated Project Tour
+
+![Animated Tour â€” VanGogh Color Manager](docs/assets/showcase/vangogh-presentation.gif)
 
 ---
 
@@ -22,33 +26,33 @@
 
 ## Core capabilities
 
-![VanGogh Color Manager — Core Capabilities](docs/assets/showcase/en/features-en.jpg)
+![VanGogh Color Manager â€” Core Capabilities](docs/assets/showcase/en/features-en.jpg)
 
 | Pillar | What it does | Docs (PT) |
 |---|---|---|
 | **Clone Looks** | Estimates editable color recipes from before/after graded reference footage (with disjoint validation and `--balanco` white balance estimation) and reports when a look exceeds recipe v1 controls. | [CLONAR.md](docs/CLONAR.md) |
-| **Editable Recipes (v1–v5)** | Strict schema, canonical SHA-256 hashing, and bit-exact parity between Python and JavaScript: **v1** (exposure, contrast, saturation), **v2** (white balance + ASC CDL), **v3** (tone & hue curves), **v4** (HSL/luma secondaries up to 8 layers), and **v5** (Bradford chromatic adaptation temperature & tint). | [v1](docs/receita-v1.md) · [v2](docs/receita-v2.md) · [v3](docs/receita-v3.md) · [v4](docs/receita-v4.md) · [v5](docs/receita-v5.md) |
-| **Camera Log & Matching** | Native input transforms for **ARRI LogC3/4, Sony S-Log2/3, Panasonic V-Log, RED Log3G10, DaVinci Intermediate, and DJI D-Log** straight to Rec.709 in a single LUT; multi-camera matching via color charts (linear 3×3 matrix). | [LOG.md](docs/LOG.md) · [CASAR-CAMERAS.md](docs/CASAR-CAMERAS.md) · [ESPACOS-DE-COR.md](docs/ESPACOS-DE-COR.md) |
-| **10-bit Video & Cadence** | 10-bit FFmpeg pipeline (`zscale` + `lut3d` in `gbrpf32le`), hard-cut shot detection, Sony superwhite preservation (`--superbrancos`, Y 236–255), and 29.97p / 59.94p → 23.976p cadence conversion (lossless conform, drop, or interpolate). | [VIDEO.md](docs/VIDEO.md) · [CADENCIA.md](docs/CADENCIA.md) · [LOTE.md](docs/LOTE.md) |
-| **Local Studio & GPU Scopes** | Local browser studio that opens a film folder, stores a recipe per shot, renders real-time WebGL2 33³ tetrahedral 3D LUT previews with **Waveform, RGB Parade, and Vectorscope**, and packages as a standalone Windows executable. | [ESTUDIO.md](docs/ESTUDIO.md) · [DASHBOARD.md](docs/DASHBOARD.md) |
-| **3D LUTs & Editor Packages** | `.cube` export (33³ or 65³) with fidelity manifests and double-application protection; dedicated per-shot LUT packages for **DaVinci Resolve** (including an automated timeline script) and **Adobe Premiere Pro**. | [EDITORES.md](docs/EDITORES.md) · [LUT.md](docs/benchmarks/LUT.md) · [INTEGRACOES.md](docs/INTEGRACOES.md) |
+| **Editable Recipes (v1â€“v5)** | Strict schema, canonical SHA-256 hashing, and bit-exact parity between Python and JavaScript: **v1** (exposure, contrast, saturation), **v2** (white balance + ASC CDL), **v3** (tone & hue curves), **v4** (HSL/luma secondaries up to 8 layers), and **v5** (Bradford chromatic adaptation temperature & tint). | [v1](docs/receita-v1.md) Â· [v2](docs/receita-v2.md) Â· [v3](docs/receita-v3.md) Â· [v4](docs/receita-v4.md) Â· [v5](docs/receita-v5.md) |
+| **Camera Log & Matching** | Native input transforms for **ARRI LogC3/4, Sony S-Log2/3, Panasonic V-Log, RED Log3G10, DaVinci Intermediate, and DJI D-Log** straight to Rec.709 in a single LUT; multi-camera matching via color charts (linear 3Ã—3 matrix). | [LOG.md](docs/LOG.md) Â· [CASAR-CAMERAS.md](docs/CASAR-CAMERAS.md) Â· [ESPACOS-DE-COR.md](docs/ESPACOS-DE-COR.md) |
+| **10-bit Video & Cadence** | 10-bit FFmpeg pipeline (`zscale` + `lut3d` in `gbrpf32le`), hard-cut shot detection, Sony superwhite preservation (`--superbrancos`, Y 236â€“255), and 29.97p / 59.94p â†’ 23.976p cadence conversion (lossless conform, drop, or interpolate). | [VIDEO.md](docs/VIDEO.md) Â· [CADENCIA.md](docs/CADENCIA.md) Â· [LOTE.md](docs/LOTE.md) |
+| **Local Studio & GPU Scopes** | Local browser studio that opens a film folder, stores a recipe per shot, renders real-time WebGL2 33Â³ tetrahedral 3D LUT previews with **Waveform, RGB Parade, and Vectorscope**, and packages as a standalone Windows executable. | [ESTUDIO.md](docs/ESTUDIO.md) Â· [DASHBOARD.md](docs/DASHBOARD.md) |
+| **3D LUTs & Editor Packages** | `.cube` export (33Â³ or 65Â³) with fidelity manifests and double-application protection; dedicated per-shot LUT packages for **DaVinci Resolve** (including an automated timeline script) and **Adobe Premiere Pro**. | [EDITORES.md](docs/EDITORES.md) Â· [LUT.md](docs/benchmarks/LUT.md) Â· [INTEGRACOES.md](docs/INTEGRACOES.md) |
 
 ---
 
 ## End-to-end cinema workflow
 
-![VanGogh Color Manager — From Camera Log to Final Delivery](docs/assets/showcase/en/workflow-en.jpg)
+![VanGogh Color Manager â€” From Camera Log to Final Delivery](docs/assets/showcase/en/workflow-en.jpg)
 
-### 🗺️ Interactive Architecture Diagram (Archify)
+### ðŸ—ºï¸ Interactive Architecture Diagram (Archify)
 
 > Click below to explore the **live interactive architecture diagram** in your browser (zoom & pan, node search, click any module for its *Semantic Passport*, light/dark theme, and `.svg` / `.excalidraw` export):
 >
-> [![Explore Interactive Architecture](https://img.shields.io/badge/🗺️_Explore_Interactive_Architecture-Archify_Live-F3D478?style=for-the-badge)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
+> [![Explore Interactive Architecture](https://img.shields.io/badge/ðŸ—ºï¸_Explore_Interactive_Architecture-Archify_Live-F3D478?style=for-the-badge)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
 
-[![VanGogh Color Manager Interactive Architecture (Archify)](docs/interactive/architecture.svg)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
+[![VanGogh Color Manager Interactive Architecture (Archify)](docs/interactive/story.svg)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
 
 1. **Camera Log Ingest:** Media probing (`ffprobe`), explicit camera Log / color-space declaration, and multi-camera color chart matching.
-2. **VanGogh Studio:** Interactive per-shot grading in a local browser with WebGL2 33³ GPU preview, Bradford white-balance eyedropper, split reference comparison, and real-time scopes.
+2. **VanGogh Studio:** Interactive per-shot grading in a local browser with WebGL2 33Â³ GPU preview, Bradford white-balance eyedropper, split reference comparison, and real-time scopes.
 3. **3D LUT + Manifest:** `float32`/`float64` math with SHA-256 verification, measured LUT fidelity error, optional superwhite domain (`0..1.1`), and double-grading guardrails.
 4. **Editors & Render:** Ready-to-use packages for **DaVinci Resolve** (Python script applies each shot's LUT to a clean local "VanGogh" version without touching your existing grade), **Adobe Premiere Pro**, or direct 10-bit FFmpeg ProRes / batch rendering.
 
@@ -126,10 +130,10 @@ python -m vangogh editores --pasta ./film --alvo resolve           # or --alvo p
 
 ## Product direction
 
-We are building an independent, verifiable color engine with dependable bridges into photography, video editing, **DaVinci Resolve**, and **Adobe Premiere Pro**. Our primary goal is proving—with measured evidence—that an approved look survives intact as it moves from one environment to another.
+We are building an independent, verifiable color engine with dependable bridges into photography, video editing, **DaVinci Resolve**, and **Adobe Premiere Pro**. Our primary goal is provingâ€”with measured evidenceâ€”that an approved look survives intact as it moves from one environment to another.
 
 <div align="center">
 
-[Discussions](https://github.com/theobarros22/vangogh-color-manager/discussions) · [Report an Issue](https://github.com/theobarros22/vangogh-color-manager/issues/new/choose) · [Pull Requests](https://github.com/theobarros22/vangogh-color-manager/pulls)
+[Discussions](https://github.com/theobarros22/vangogh-color-manager/discussions) Â· [Report an Issue](https://github.com/theobarros22/vangogh-color-manager/issues/new/choose) Â· [Pull Requests](https://github.com/theobarros22/vangogh-color-manager/pulls)
 
 </div>

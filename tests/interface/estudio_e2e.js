@@ -110,6 +110,15 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     await page.click("#exportAll"); await esperar(/LUTs (gravadas|recusadas)/);
     res.checks.luts_lote = await page.$$eval("#lutOut code", c => c.map(x => x.textContent));
     res.checks.projeto_gravado = fs.existsSync(path.join(pasta, "vangogh", "projeto.json"));
+    const refs = ["0x806040", "0x304058"].map((c, i) => {
+      const f = path.join(tmp, "ref" + i + ".png");
+      execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "gradients=s=320x180:c0=black:c1=" + c + ":x0=0:y0=0:x1=319:y1=179:d=1", "-frames:v", "1", f]);
+      return f;
+    });
+    await page.setInputFiles("#cloneImgs", refs); await esperar(/Look estimado|Clonagem recusada/);
+    res.checks.clonar_status = await status();
+    res.checks.clonar_abre_receita_com_curvas = /Look estimado: 2 imagens de referência, 2 quadros/.test(res.checks.clonar_status) &&
+      await page.evaluate(() => { const r = currentRecipe(); return r.schema === "vangogh.recipe/3" && r.operations.some(o => o.op === "curves"); });
     await page.click("#packResolve"); await esperar(/Pacote (para o Resolve gravado|recusado)/);
     const pr = await page.$$eval("#lutOut code", c => c.map(x => x.textContent));
     res.checks.pacote_resolve = pr;
@@ -121,7 +130,7 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     if (shot) await page.screenshot({ path: shot, fullPage: false });
     res.checks.erros_console = errors;
     res.checks.requisicoes_fora_do_servidor = foreign;
-    const ok = res.checks.secao_filme_visivel && res.checks.quadro_igual_api && res.checks.planos.length === 2 &&
+    const ok = res.checks.clonar_abre_receita_com_curvas && res.checks.secao_filme_visivel && res.checks.quadro_igual_api && res.checks.planos.length === 2 &&
       res.checks.referencia_ao_lado && res.checks.exibicao_padrao_rec709 && res.checks.troca_para_srgb &&
       res.checks.cena_sintetica_volta_a_srgb && res.checks.lut_gravada_no_plano && res.checks.plano_1_sem_receita &&
       res.checks.receita_lembrada_por_plano && res.checks.luts_lote.length === 2 && res.checks.projeto_gravado &&

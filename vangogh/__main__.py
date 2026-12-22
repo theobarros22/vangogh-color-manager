@@ -138,9 +138,13 @@ def main(argv=None):
     modo.add_argument("--antes", help="vídeo original (modo pares: com --depois, o mesmo material graduado)")
     modo.add_argument("--origem", help="vídeo a graduar (modo só referência: com --referencia)")
     cl.add_argument("--depois")
-    cl.add_argument("--referencia", help="vídeo com o look desejado, sem correspondência com a origem")
+    cl.add_argument("--referencia", nargs="+",
+                    help="material com o look desejado, sem correspondência com a origem: um vídeo ou, com --curvas, "
+                         "vários vídeos e imagens paradas (JPEG, PNG)")
     cl.add_argument("--balanco", action="store_true",
                     help="modo pares: se a v1 não bastar, tenta a receita v2 com balanço de branco")
+    cl.add_argument("--curvas", action="store_true",
+                    help="estima também curvas por canal e de matiz (receita v3)")
     cl.add_argument("--quadros", help="índices separados por vírgula (padrão: 4 espalhados pelo vídeo)")
     cl.add_argument("--quadros-referencia", help="índices na referência (modo só referência)")
     cl.add_argument("--id", default="look-clonado")
@@ -148,7 +152,7 @@ def main(argv=None):
     cl.add_argument("--espaco", help="declara o espaço quando o arquivo não tem etiqueta (ex.: rec709-bt1886)")
     cl.add_argument("--faixa", choices=["limited", "full"])
     cl.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE))
-    cl.add_argument("-o", "--saida", required=True, help="receita v1 (.json); o relatório vai em <saida>.relatorio.json")
+    cl.add_argument("-o", "--saida", required=True, help="receita (.json); o relatório vai em <saida>.relatorio.json")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "clonar":
@@ -251,17 +255,39 @@ def _clonar(args, ap):
         if sig2["espaco"] != sig["espaco"]:
             raise ValueError(f"antes é {sig['espaco']} e depois é {sig2['espaco']}")
         r = C.clonar_pares(C.preparar_pares(antes, depois, sig["espaco"]), sig["espaco"], id_=args.id, nome=args.nome,
-                           balanco=args.balanco)
+                           balanco=args.balanco, curvas=args.curvas)
         r["quadros"] = q
     else:
         if not args.referencia:
             ap.error("--origem exige --referencia")
+        imagens = [a for a in args.referencia if Path(a).suffix.lower() in V.IMAGENS]
+        if args.curvas or imagens or len(args.referencia) > 1:
+            if not args.curvas:
+                ap.error("imagens paradas ou mais de uma referência exigem --curvas")
+            return _gravar_clone(_clonar_curvas(args, declarado), saida)
+        args.referencia = args.referencia[0]
         sig, origem = V.quadros_rgb(args.origem, _indices(args.quadros, args.origem), largura=240, declarado=declarado)
         sig2, ref = V.quadros_rgb(args.referencia, _indices(args.quadros_referencia, args.referencia), largura=240,
                                   declarado=declarado)
         r = C.clonar_referencia(origem, ref, sig["espaco"], id_=args.id, nome=args.nome)
         if sig2["espaco"] != sig["espaco"]:
             r["motivo"] += f"; a referência é {sig2['espaco']}, comparada como sinal {sig['espaco']}"
+    return _gravar_clone(r, saida)
+
+
+def _clonar_curvas(args, declarado):
+    from . import clonar_curvas as CC
+    lista = [int(x) for x in args.quadros.split(",")] if args.quadros else None
+    sig, origem = V.amostras_reduzidas(args.origem, lista, declarado=declarado)
+    ref = []
+    for arq in args.referencia:
+        lista = [int(x) for x in args.quadros_referencia.split(",")] if args.quadros_referencia else None
+        ref += V.amostras_reduzidas(arq, lista, quantos=12)[1]
+    r = CC.de_referencia([V.sem_tarjas(q) for q in origem], [V.sem_tarjas(q) for q in ref], args.id, args.nome)
+    return {**r, "espaco_sinal": sig["espaco"], "quadros": [q["indice"] for q in origem]}
+
+
+def _gravar_clone(r, saida):
     relatorio = {k: v for k, v in r.items() if k not in ("receita", "candidata")}
     relatorio["receita_hash"] = R.hash_receita(r["receita"]) if r.get("receita") else None
     Path(str(saida) + ".relatorio.json").write_text(json.dumps(relatorio, indent=1, ensure_ascii=False) + "\n", "utf-8")

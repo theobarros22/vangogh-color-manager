@@ -352,3 +352,88 @@ def quadros_rgb(arquivo, indices, largura=480, declarado=None, bloco=1):
                                         for j in range(yy * w0 + x, yy * w0 + x + bloco)])
         quadros.append(q)
     return sig, quadros
+
+
+IMAGENS = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
+
+
+def _reduzidas(arquivo, entrada, filtro, w, h):
+    """Um quadro reduzido a w×h, como lista de R'G'B' em [0, 1]."""
+    from array import array
+    p = subprocess.run([ferramenta("ffmpeg"), "-v", "error", "-nostdin", *entrada, "-map", "0:v:0", "-vf", filtro,
+                        "-frames:v", "1", "-f", "rawvideo", "-"], capture_output=True, timeout=600)
+    if p.returncode:
+        raise VideoInvalido(f"ffmpeg falhou: {p.stderr.decode('utf8', 'replace')[-300:]}")
+    n = w * h
+    v = array("f")
+    if len(p.stdout) != 3 * n * v.itemsize:
+        raise VideoInvalido(f"{Path(arquivo).name}: quadro não foi lido")
+    v.frombytes(p.stdout)
+    if sys.byteorder == "big":
+        v.byteswap()
+    return [tuple(min(1.0, max(0.0, c)) for c in t) for t in zip(v[2 * n:], v[:n], v[n:2 * n])]
+
+
+def amostras_reduzidas(arquivo, indices=None, largura=128, declarado=None, quantos=8):
+    """Quadros reduzidos para estatística de cor (clonar só com referência).
+
+    Devolve (sinal, [{"indice", "largura", "altura", "rgb"}]) com R'G'B' em BT.1886/BT.709, o
+    sinal das curvas da receita. Salta direto para cada quadro (D68), então serve para um filme
+    inteiro. Imagem parada (JPEG, PNG...) vira um quadro só, com os códigos lidos como sinal de
+    vídeo Rec.709: é o que um still tirado de um filme guarda.
+    """
+    info = sondar(arquivo)
+    w = max(16, min(largura, info["largura"]))
+    h = max(16, round(info["altura"] * w / info["largura"]))
+    if Path(arquivo).suffix.lower() in IMAGENS:
+        rgb = _reduzidas(arquivo, ["-i", str(arquivo)], f"scale={w}:{h}:flags=area,format=rgb48,format=gbrpf32le", w, h)
+        return None, [{"indice": 0, "largura": w, "altura": h, "rgb": rgb}]
+    sig = sinal(info, declarado)
+    total = info.get("quadros") or 1
+    if indices is None:
+        indices = [int((i + 0.5) * total / quantos) for i in range(quantos)]
+    indices = sorted(set(int(i) for i in indices))
+    if not indices or indices[0] < 0 or indices[-1] >= total:
+        raise VideoInvalido(f"quadros devem ficar entre 0 e {total - 1}")
+    t = TRC[sig["espaco"]][0]
+    fps = Fraction(info.get("fps") or "0/1")
+    conv = E.Conversor(sig["espaco"], E.TRABALHO_V1)
+    quadros = []
+    for i in indices:
+        entrada, sel = ["-i", str(arquivo)], f"select='eq(n\\,{i})',"
+        if i > 0 and fps > 0:
+            entrada, sel = ["-ss", f"{float((i - Fraction(1, 2)) / fps):.6f}", *entrada], ""
+        rgb = _reduzidas(arquivo, entrada, f"{sel}zscale=w={w}:h={h}:filter=bilinear:primariesin=709:primaries=709:"
+                         f"transferin={t}:transfer={t}:matrixin={MATRIZ_ZSCALE[sig['matriz']]}:"
+                         f"rangein={sig['faixa']}:range=full,format=gbrpf32le", w, h)
+        if sig["espaco"] != "rec709-bt1886":
+            rgb = [tuple(min(1.0, max(0.0, c)) ** (1 / 2.4) for c in conv(p)) for p in rgb]
+        quadros.append({"indice": i, "largura": w, "altura": h, "rgb": rgb})
+    return sig, quadros
+
+
+def sem_tarjas(quadro, escuro=0.05, variacao=0.02):
+    """Tira as tarjas pretas (letterbox e pillarbox) e devolve só as cores da imagem.
+
+    Tarja é uma sequência de linhas (ou colunas) escuras e uniformes nos dois lados opostos, com
+    até 40 % de cada lado. Sem isso, o preto das tarjas puxaria a curva do look.
+    """
+    w, h, rgb = quadro["largura"], quadro["altura"], quadro["rgb"]
+
+    def tarja(linha):
+        v = [c for p in linha for c in p]
+        return max(v) <= escuro and max(v) - min(v) <= variacao
+
+    def bordas(linhas):
+        n = len(linhas)
+        a = b = 0
+        while a < n and tarja(linhas[a]):
+            a += 1
+        while b < n and tarja(linhas[n - 1 - b]):
+            b += 1
+        if not a or not b or max(a, b) > 0.4 * n:
+            return 0, n
+        return min(a + 1, n), max(0, n - b - 1)  # a linha vizinha mistura tarja e imagem na redução
+    y0, y1 = bordas([rgb[y * w:(y + 1) * w] for y in range(h)])
+    x0, x1 = bordas([[rgb[y * w + x] for y in range(y0, y1)] for x in range(w)])
+    return [rgb[y * w + x] for y in range(y0, y1) for x in range(x0, x1)]

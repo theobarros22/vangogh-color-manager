@@ -1,4 +1,4 @@
-# Clonar um look (F2)
+# Clonar um look (F2 e Fase C)
 
 [Plano](PLANO.md) · [Vídeo](VIDEO.md) · [Receita v1](receita-v1.md) · [Arquitetura](ARQUITETURA.md)
 
@@ -8,6 +8,35 @@ O VanGogh estima uma receita v1 (exposição, contraste, saturação) a partir d
 |---|---|---|---|
 | **Pares** | O mesmo material antes e depois do grading (por exemplo, um plano de referência que o colorista já graduou) | Recupera a receita com erro ≤ 0,003 em todos os parâmetros, em 4:2:2, com e sem grão, em FFV1, ProRes, DNxHR e H.264. Recusa looks que a v1 não representa | `aceito` ou `recusado` |
 | **Só referência** | Quadros do filme a graduar e quadros de outro material com o look desejado | Exato quando o conteúdo é o mesmo. Com conteúdo diferente, a diferença de conteúdo entra no resultado e não há como separá-la | `estimado` ou `parcial`, nunca `aceito` |
+
+## Com curvas (Fase C, 22/12/2026)
+
+A receita v1 não separa sombras, médios e altas, que é o que define o look de um filme. Com `--curvas` a clonagem entrega uma receita v3: curvas de vermelho, verde e azul mais croma.
+
+```sh
+# O filme a graduar e imagens (ou vídeos) do filme de referência
+python -m vangogh clonar --origem curta.mov --referencia still1.jpg still2.png trailer.mov --curvas -o look.json
+
+# O mesmo plano antes e depois do grading
+python -m vangogh clonar --antes plano.mov --depois plano-graduado.mov --curvas -o look.json
+```
+
+No estúdio: **Clonar look de imagens** aceita até 15 imagens do filme de referência e abre a receita estimada nos controles. Nada é gravado até "Guardar no plano". Com os planos separados, a origem é o quadro do meio de até 12 planos.
+
+**Só referência.** Casa a curva de luma por quantis, mede a tonalidade de cada faixa de luma nas cores quase neutras e iguala a croma. Forma fechada, 0,5 s para 12 + 15 quadros (sem contar a leitura), sem NumPy. Tudo é puxado para a identidade, e quanto menos quadros, mais puxado (D72). Tarjas pretas são descartadas. Imagem parada é lida como sinal Rec.709.
+
+Medição em 48 fotos que não participaram da escolha do método ([resultado](../research/findings/clonar-curvas.json), `research/experiments/clonar_curvas.py --parte 2`). Cinco looks conhecidos, 60 ensaios por linha, fotos de assuntos sem relação entre si. Erro médio por pixel em códigos de 10 bits, mediana:
+
+| Quadros do filme / de referência | Sem grading | v1 (antes) | Com curvas | Ficou mais perto do look que sem grading | Pior caso |
+|---|---|---|---|---|---|
+| 1 / 1 | 53,8 | 171,4 | 51,8 | 63 % | +18 |
+| 4 / 1 | 61,8 | 132,2 | 53,9 | 82 % | +16 |
+| 4 / 6 | 57,9 | 100,3 | 53,3 | 83 % | +20 |
+| 8 / 12 | 62,9 | 78,2 | 49,5 | 90 % | +17 |
+
+Leitura: acerta a direção do look, não o valor. Mesmo com 12 imagens sobra cerca de 80 % do erro. A v1 só com referência piora o filme em relação a não fazer nada. **O resultado é um ponto de partida para ajustar à mão, não uma cópia.** Fotos sem relação são um teste duro; cenas parecidas com as do curta podem ajudar, mas isso não foi medido em filme real.
+
+**Pares.** Só entra se v1 e v2 falham. Mínimos quadrados sobre 7 nós por canal, saturação e curvas de matiz, com a mesma validação disjunta e o mesmo limite de 4 códigos. Em fotos reais com look sintético, 3 de 3 looks com curvas aceitos, p95 de 1,7 a 3,6 códigos, de 9 a 18 s. Falta medir em vídeo de câmera comprimido.
 
 ## Comandos
 

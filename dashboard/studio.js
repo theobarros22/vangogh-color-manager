@@ -573,7 +573,7 @@ async function api(path){
 const q=o=>Object.entries(o).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&");
 function filmBusy(b,msg){
   film.busy=b;
-  for(const id of ["media","signal","display","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll","packResolve","packPremiere"])el(id).disabled=b;
+  for(const id of ["media","signal","display","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll","packResolve","packPremiere","cloneRefs"])el(id).disabled=b;
   if(msg)el("status").textContent=msg;
 }
 async function chooseMedia(name){
@@ -769,6 +769,35 @@ el("refImg").onchange=async()=>{
     const t=document.createElement("canvas");t.width=w;t.height=h;t.getContext("2d").drawImage(bmp,0,0,w,h);bmp.close&&bmp.close();
     showRef(t.getContext("2d").getImageData(0,0,w,h).data,w,h,f.name);
   }catch(e){el("status").textContent="Referência recusada: "+e.message;}
+};
+// Clonar (Fase C): as imagens são reduzidas aqui e o servidor local estima a receita com curvas.
+const CLONE_SIDE=128, CLONE_MAX=15;
+async function shrink(file){
+  const bmp=await createImageBitmap(file,{colorSpaceConversion:"none"});
+  const s=Math.min(1,CLONE_SIDE/Math.max(bmp.width,bmp.height));
+  const w=Math.max(1,Math.round(bmp.width*s)),h=Math.max(1,Math.round(bmp.height*s));
+  const t=document.createElement("canvas");t.width=w;t.height=h;
+  const c=t.getContext("2d");c.imageSmoothingQuality="high";c.drawImage(bmp,0,0,w,h);bmp.close&&bmp.close();
+  const d=c.getImageData(0,0,w,h).data;let bin="";
+  for(let i=0;i<d.length;i+=4)bin+=String.fromCharCode(d[i],d[i+1],d[i+2]);
+  return {largura:w,altura:h,rgb:btoa(bin)};
+}
+el("cloneRefs").onclick=()=>el("cloneImgs").click();
+el("cloneImgs").onchange=async()=>{
+  const files=[...el("cloneImgs").files];el("cloneImgs").value="";
+  if(!files.length||!film.media)return;
+  if(files.length>CLONE_MAX){el("status").textContent="Escolha até "+CLONE_MAX+" imagens de referência.";return;}
+  filmBusy(true,"Estimando o look de "+files.length+(files.length>1?" imagens…":" imagem…"));
+  try{
+    const referencias=[];for(const f of files)referencias.push(await shrink(f));
+    // Com planos separados, o look nasce do filme inteiro (um quadro por plano), não só do plano aberto.
+    const r=await post("/api/clonar",{arquivo:film.media,referencias,
+      planos:film.planos?film.planos.map(p=>({primeiro:p.primeiro,ultimo:p.ultimo})):undefined,espaco:el("signal").value||undefined});
+    openRecipe(JSON.stringify(r.receita));
+    filmBusy(false,"Look estimado: "+r.quadros_referencia+(r.quadros_referencia>1?" imagens":" imagem")+" de referência, "+r.quadros_origem+
+      " quadros do vídeo. É um ponto de partida: ajuste e confira a pele antes de guardar nos planos."+
+      (r.avisos.length?" Atenção: "+r.avisos.join("; ")+".":""));
+  }catch(e){filmBusy(false,"Clonagem recusada: "+e.message);}
 };
 el("refClear").onclick=()=>{el("refFig").hidden=true;el("viewer").classList.remove("withRef");el("status").textContent="Referência removida.";};
 startFilm();

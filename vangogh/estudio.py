@@ -15,6 +15,7 @@ Decisões (docs/ESTUDIO.md):
   passar pelo swscale), e o Python decodifica pelo espaço do sinal
   (BT.1886, sRGB ou log de câmera), converte as primárias e codifica na exibição (sRGB ou BT.1886). Assim a
   receita vê a mesma luz linear que veria na LUT exportada, a menos da quantização.
+- POST /api/clonar estima uma receita das imagens de referência e só a devolve (não grava).
 - Gravação só por POST (/api/lut, /api/luts, /api/projeto, /api/editores), com o token que o servidor sorteia ao iniciar (lido pelo
   painel em /api/estudio; outra origem não o lê), Origin igual à do servidor e corpo JSON.
   As LUTs vão para <pasta>/vangogh/ e nunca sobrescrevem um arquivo diferente. A receita de
@@ -22,6 +23,7 @@ Decisões (docs/ESTUDIO.md):
 - Valores fora de [0, 1] na luz linear (superbrancos, log acima do branco, cores fora do
   BT.709) são cortados na exibição e contados no cabeçalho X-VanGogh-Fora.
 """
+import base64
 import json
 import mimetypes
 import os
@@ -232,6 +234,7 @@ def quadro_png(arquivo, indice, largura=LARGURA_PADRAO, declarado=None, info=Non
 TAMANHOS_LUT = (33, 65)
 SAIDA_TELA = "rec709-bt1886"
 CORPO_MAX = 1 << 20
+MAX_REFERENCIAS = 15  # 128 px de lado em base64: cabem no corpo máximo
 ESQUEMA_PROJETO = "vangogh.estudio-projeto/1"
 
 
@@ -355,6 +358,48 @@ class Estudio:
         return {"pasta": destino.relative_to(self.pasta).as_posix(), "planos": len(indice["planos"]),
                 "recusados": indice["recusados"], "avisos": indice["avisos"],
                 "script": (destino / "aplicar_no_resolve.py").as_posix() if indice["alvo"] == "resolve" else None}
+
+    def clonar(self, pedido):
+        """Receita v3 estimada das referências enviadas pelo painel (imagens reduzidas).
+
+        `referencias`: [{"largura", "altura", "rgb": base64 de R, G, B em 8 bits}]. A origem são
+        os `planos` informados (o quadro do meio de cada um, até 12) ou 8 quadros espalhados pelo
+        vídeo. Não grava nada: a receita volta para o painel.
+        """
+        from . import clonar_curvas as CC
+        if not isinstance(pedido, dict) or not isinstance(pedido.get("arquivo"), str):
+            raise EstudioInvalido("informe o arquivo")
+        refs = pedido.get("referencias")
+        if not isinstance(refs, list) or not 1 <= len(refs) <= MAX_REFERENCIAS:
+            raise EstudioInvalido(f"envie de 1 a {MAX_REFERENCIAS} imagens de referência")
+        quadros_ref = []
+        for i, ref in enumerate(refs):
+            w, h = (ref.get("largura"), ref.get("altura")) if isinstance(ref, dict) else (None, None)
+            if not all(type(v) is int and 1 <= v <= 256 for v in (w, h)) or not isinstance(ref.get("rgb"), str):
+                raise EstudioInvalido(f"referência {i + 1} inválida")
+            try:
+                dados = base64.b64decode(ref["rgb"], validate=True)
+            except ValueError:
+                raise EstudioInvalido(f"referência {i + 1}: base64 inválido") from None
+            if len(dados) != 3 * w * h:
+                raise EstudioInvalido(f"referência {i + 1}: esperados {3 * w * h} bytes, vieram {len(dados)}")
+            v = [b / 255 for b in dados]
+            quadros_ref.append(V.sem_tarjas({"largura": w, "altura": h, "rgb": list(zip(v[::3], v[1::3], v[2::3]))}))
+        info = self.sondar(pedido["arquivo"])
+        declarado = {k: pedido[k] for k in ("espaco", "faixa", "matriz") if pedido.get(k)}
+        _declarado({k: [v] for k, v in declarado.items()})
+        planos, indices = pedido.get("planos"), None
+        if planos:
+            if not isinstance(planos, list):
+                raise EstudioInvalido("planos deve ser uma lista")
+            for p in planos:
+                self._conferir_plano(p, info)
+            passo = max(1.0, len(planos) / 12)
+            escolhidos = [planos[int(i * passo)] for i in range(int(len(planos) / passo))]
+            indices = [(p["primeiro"] + p["ultimo"]) // 2 for p in escolhidos]
+        _, origem = V.amostras_reduzidas(self.resolver(pedido["arquivo"]), indices, declarado=declarado or None)
+        r = CC.de_referencia([V.sem_tarjas(q) for q in origem], quadros_ref)
+        return {k: r[k] for k in ("receita", "veredito", "motivo", "avisos", "quadros_origem", "quadros_referencia")}
 
     @staticmethod
     def _conferir_plano(plano, info):
@@ -584,6 +629,8 @@ def criar_handler(estudio, painel=PAINEL):
                     return self._json(200, estudio.exportar_luts(pedido))
                 if rota == "/api/projeto":
                     return self._json(200, {"arquivo": pedido.get("arquivo"), "planos": estudio.guardar(pedido)})
+                if rota == "/api/clonar":
+                    return self._json(200, estudio.clonar(pedido))
                 if rota == "/api/editores":
                     return self._json(200, estudio.pacote_editor(pedido))
                 return self._json(404, {"erro": "rota desconhecida"})

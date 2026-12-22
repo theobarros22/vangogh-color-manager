@@ -127,6 +127,8 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D69 | LUT do editor = mesmas linhas de dados da LUT do motor, só o cabeçalho muda (Resolve: LUT_3D_INPUT_RANGE; Premiere: TITLE e LUT_3D_SIZE) | Um único cálculo; dialeto conferido por leitor independente (OCIO resolve_cube e iridas_cube) | Gerar uma grade por editor |
 | D70 | Superbrancos: Resolve com domínio 0..1,1; Premiere com 0..1 até medir o Lumetri | Resolve em ponto flutuante não deveria cortar acima de 1,0 (a medir); suporte a DOMAIN_MAX no Lumetri não está documentado | Mesmo domínio nos dois |
 | D71 | Script do Resolve casa clipe e plano por caminho (ou nome único) e maior sobreposição de quadros; grava numa versão local "VanGogh"; recusa RCM e ACES | Não destrói o grade existente; a LUT espera o sinal da câmera no nó 1 | Mexer na versão atual; aplicar em projeto gerenciado |
+| D72 | Clonar só com referência: quantis de luma + tonalidade das cores quase neutras + croma, encolhidos para a identidade conforme faltam quadros | Em fotos fora da escolha, 1 imagem sem o encolhimento piorava o filme em 67 % dos ensaios; com ele, 37 %. Com 12 imagens melhora em 90 % ([CLONAR.md](CLONAR.md)) | Casar cada canal por histograma (copia o conteúdo); prior bayesiano (sem ganho medido) |
+| D73 | Imagem parada de referência lida como sinal Rec.709, sem conversão | Um still tirado de um filme guarda os códigos do vídeo | Tratar como sRGB e converter |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

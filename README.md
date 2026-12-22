@@ -51,6 +51,12 @@
 
 [![Arquitetura Interativa do VanGogh Color Manager (Archify)](docs/interactive/story.svg)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
 
+### 📊 Benchmarks & Precisão Animados (affectUI)
+
+> [![Abrir Telemetria Interativa](https://img.shields.io/badge/📊_Abrir_Telemetria_Interativa-affectUI_Live-F3D478?style=for-the-badge)](https://theobarros22.github.io/vangogh-color-manager/interactive/telemetry.html)
+
+[![Benchmarks Medidos — VanGogh Color Manager](docs/assets/showcase/vangogh-telemetry.gif)](https://theobarros22.github.io/vangogh-color-manager/interactive/telemetry.html)
+
 1. **CÃ¢meras & Log:** Sondagem de mÃ­dia (`ffprobe`), declaraÃ§Ã£o de espaÃ§os de cor/Log de cÃ¢mera e casamento de sensores via carta de cores.
 2. **EstÃºdio VanGogh:** Grading interativo por plano no navegador local com prÃ©via WebGL2 33Â³, conta-gotas de branco (Bradford), referÃªncia lado a lado e scopes em tempo real.
 3. **LUT 3D + Manifesto:** CÃ¡lculo em `float32`/`float64` com validaÃ§Ã£o por hash SHA-256, erro medido (`fidelity`), superbrancos opcionais e bloqueio contra aplicaÃ§Ã£o dupla.

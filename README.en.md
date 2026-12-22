@@ -51,6 +51,12 @@
 
 [![VanGogh Color Manager Interactive Architecture (Archify)](docs/interactive/story.svg)](https://theobarros22.github.io/vangogh-color-manager/interactive/architecture.html)
 
+### 📊 Animated Color-Science Benchmarks (affectUI)
+
+> [![Open Interactive Telemetry](https://img.shields.io/badge/📊_Open_Interactive_Telemetry-affectUI_Live-F3D478?style=for-the-badge)](https://theobarros22.github.io/vangogh-color-manager/interactive/telemetry.html)
+
+[![Measured Color-Science Benchmarks — VanGogh Color Manager](docs/assets/showcase/vangogh-telemetry.gif)](https://theobarros22.github.io/vangogh-color-manager/interactive/telemetry.html)
+
 1. **Camera Log Ingest:** Media probing (`ffprobe`), explicit camera Log / color-space declaration, and multi-camera color chart matching.
 2. **VanGogh Studio:** Interactive per-shot grading in a local browser with WebGL2 33Â³ GPU preview, Bradford white-balance eyedropper, split reference comparison, and real-time scopes.
 3. **3D LUT + Manifest:** `float32`/`float64` math with SHA-256 verification, measured LUT fidelity error, optional superwhite domain (`0..1.1`), and double-grading guardrails.

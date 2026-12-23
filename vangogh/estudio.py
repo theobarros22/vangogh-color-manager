@@ -232,9 +232,6 @@ def quadro_png(arquivo, indice, largura=LARGURA_PADRAO, declarado=None, info=Non
 TAMANHOS_LUT = (33, 65)
 SAIDA_TELA = "rec709-bt1886"
 CORPO_MAX = 1 << 20
-# O painel só carrega o que o próprio estúdio serve, não fala com a rede e não abre em iframe.
-CSP = ("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; "
-       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 ESQUEMA_PROJETO = "vangogh.estudio-projeto/1"
 
 
@@ -493,6 +490,11 @@ def _declarado(q):
                 raise EstudioInvalido(f"{chave} {v!r} inválido; aceitos: {', '.join(valores)}")
             d[chave] = v
     return d or None
+
+
+# O painel só carrega o que o próprio estúdio serve, não fala com a rede e não abre em iframe.
+CSP = ("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 
 def criar_handler(estudio, painel=PAINEL):

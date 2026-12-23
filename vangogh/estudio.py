@@ -15,7 +15,7 @@ Decisões (docs/ESTUDIO.md):
   passar pelo swscale), e o Python decodifica pelo espaço do sinal
   (BT.1886, sRGB ou log de câmera), converte as primárias e codifica na exibição (sRGB ou BT.1886). Assim a
   receita vê a mesma luz linear que veria na LUT exportada, a menos da quantização.
-- POST /api/clonar estima uma receita das imagens de referência e só a devolve (não grava).
+- POST /api/clonar e POST /api/pontos calculam uma receita e só a devolvem (não gravam).
 - Gravação só por POST (/api/lut, /api/luts, /api/projeto, /api/igualar, /api/editores), com o token que o servidor sorteia ao iniciar (lido pelo
   painel em /api/estudio; outra origem não o lê), Origin igual à do servidor e corpo JSON.
   As LUTs vão para <pasta>/vangogh/ e nunca sobrescrevem um arquivo diferente. A receita de
@@ -487,6 +487,22 @@ class Estudio:
         return {"arquivo": alvo["arquivo"], "resultados": resultados, "planos": self.projeto(ref["arquivo"])}
 
     @staticmethod
+    def igualar_pontos(pedido):
+        """Look com a correção que iguala as superfícies apontadas. Não grava: a receita volta para o painel.
+
+        `pares`: [[cor na referência, cor no plano]], em luz linear BT.709 do material original.
+        """
+        from . import igualar as G
+        pares = pedido.get("pares") if isinstance(pedido, dict) else None
+        if not isinstance(pares, list) or not all(
+                isinstance(par, list) and len(par) == 2 and all(
+                    isinstance(cor, list) and len(cor) == 3 and all(type(c) in (int, float) and 0 <= c <= 1 for c in cor)
+                    for cor in par) for par in pares):
+            raise EstudioInvalido("pares deve ser uma lista de [[R, G, B], [R, G, B]] entre 0 e 1")
+        c = G.de_pontos(pares)
+        return {**c, "receita": G.compor(c, R.validar(pedido.get("receita")))}
+
+    @staticmethod
     def _feito_a_mao(guardado):
         return guardado is not None and "igualado" not in guardado
 
@@ -720,6 +736,8 @@ def criar_handler(estudio, painel=PAINEL):
                     return self._json(200, {"arquivo": pedido.get("arquivo"), "planos": estudio.guardar(pedido)})
                 if rota == "/api/igualar":
                     return self._json(200, estudio.igualar(pedido))
+                if rota == "/api/pontos":
+                    return self._json(200, estudio.igualar_pontos(pedido))
                 if rota == "/api/clonar":
                     return self._json(200, estudio.clonar(pedido))
                 if rota == "/api/editores":

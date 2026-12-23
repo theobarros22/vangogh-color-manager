@@ -1,5 +1,5 @@
 {
- "url": "http://127.0.0.1:44217/",
+ "url": "http://127.0.0.1:44127/",
  "checks": {
   "secao_filme_visivel": true,
   "midias": [
@@ -36,8 +36,8 @@
   "clonar_status": "Look estimado: 2 imagens de referência, 2 quadros do vídeo. É um ponto de partida: ajuste e confira a pele antes de guardar nos planos. Atenção: 2 quadros do filme; com 8 ou mais, de cenas variadas, o erro cai; 2 quadros de referência; com 12 ou mais, de cenas variadas, o erro cai.",
   "clonar_abre_receita_com_curvas": true,
   "pacote_resolve": [
-   "vangogh/editores/resolve/2223f9c22dd2",
-   "exec(open(r\"<tmp>/filme/vangogh/editores/resolve/2223f9c22dd2/aplicar_no_resolve.py\", encoding=\"utf8\").read())"
+   "vangogh/editores/resolve/1e267c847805",
+   "exec(open(r\"<tmp>/filme/vangogh/editores/resolve/1e267c847805/aplicar_no_resolve.py\", encoding=\"utf8\").read())"
   ],
   "pacote_resolve_ok": true,
   "pacote_premiere_ok": true,
@@ -48,6 +48,10 @@
   ],
   "igualar_lista": "Plano 2: +0,56 stop, R 1,00, B 1,00",
   "igualar_ok": true,
+  "ponto_1": "Igualado por 1 ponto: +0,74 stop, R 1,00, B 1,00. Confira o resto do quadro e clique em Guardar no plano, ou em Igualar por ponto para somar outra superfície.",
+  "ponto_2": "Igualado por 2 pontos: +0,74 stop, R 1,00, B 1,00. Confira o resto do quadro e clique em Guardar no plano, ou em Igualar por ponto para somar outra superfície.",
+  "ponto_ok": true,
+  "ponto_guardado": true,
   "erros_console": [],
   "requisicoes_fora_do_servidor": []
  },

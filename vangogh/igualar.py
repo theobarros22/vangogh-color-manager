@@ -30,6 +30,8 @@ ALCANCE = (2.0, 0.88, 0.88)      # correção máxima procurada
 SOBREPOSICAO_BOA = 1.8           # abaixo disso o plano sai marcado para revisão
 PESOS_NIVEL = (0.25, 0.6, 0.15)
 SOMBRA, LUZ = 0.004, 0.92        # fora disso o pixel é ruído ou recorte
+LUZ_PONTO = 0.98                 # num ponto escolhido à mão, só o recorte impede a conta
+MAX_PONTOS = 8
 MIN_AMOSTRAS = 500
 MAX_AMOSTRAS = 6000
 GANHOS_RECEITA = R.OPERACOES_V2["white_balance"]["gains"]
@@ -139,6 +141,26 @@ def estimar(alvo, referencia):
     sob = _sobreposicao(alvo, referencia, melhor)
     return {"ev": round(ev, 4), "ganhos": [round(2.0 ** rg, 4), 1.0, round(2.0 ** bg, 4)],
             "sobreposicao": round(sob, 3), "confianca": "boa" if sob >= SOBREPOSICAO_BOA else "baixa"}
+
+
+def de_pontos(pares):
+    """Correção que iguala as superfícies apontadas: [(cor na referência, cor no plano)], luz linear.
+
+    Com um par, a superfície fica exatamente igual. Com vários, vale a média em stops.
+    """
+    if not 1 <= len(pares) <= MAX_PONTOS:
+        raise IgualarInvalido(f"aponte de 1 a {MAX_PONTOS} superfícies")
+    soma = [0.0, 0.0, 0.0]
+    for par in pares:
+        for cor in par:
+            if min(cor) < SOMBRA * 0.15 or luma(cor) < SOMBRA:
+                raise IgualarInvalido("superfície escura demais para medir a cor; escolha outra")
+            if max(cor) >= LUZ_PONTO:
+                raise IgualarInvalido("superfície estourada: a cor original se perdeu; escolha outra")
+        for k in range(3):
+            soma[k] += log2(par[0][k] / par[1][k]) / len(pares)
+    return {"ev": round(soma[1], 4),
+            "ganhos": [round(2.0 ** (soma[0] - soma[1]), 4), 1.0, round(2.0 ** (soma[2] - soma[1]), 4)]}
 
 
 def compor(correcao, look):

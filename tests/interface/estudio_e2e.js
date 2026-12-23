@@ -3,7 +3,7 @@
 // `python -m vangogh estudio` lista os vídeos, abre um quadro com os mesmos pixels do PNG
 // da API, encontra os planos, abre um plano, fixa a referência ao lado, exporta a LUT do
 // plano para a pasta do filme, guarda uma receita por plano, reabre a receita ao trocar de
-// plano, exporta as LUTs em lote, iguala a cena a um plano, grava os pacotes do Resolve e do Premiere (D.1) e só
+// plano, exporta as LUTs em lote, iguala a cena a um plano e um plano por ponto, grava os pacotes do Resolve e do Premiere (D.1) e só
 // fala com o próprio servidor.
 // Uso: node tests/interface/estudio_e2e.js [saida.json] [captura.png]
 "use strict";
@@ -151,14 +151,29 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     res.checks.igualar_ok = /✓$/.test(res.checks.igualar_planos[0]) && /≈/.test(res.checks.igualar_planos[1]) &&
       /Plano 2: \+0,[4-9]/.test(res.checks.igualar_lista) &&
       /Igualado: /.test(await page.textContent("#shotInfo")) && await page.evaluate(() => opened === null);
+    // Por ponto: o plano 2 tem 60 % da luz do 1; o mesmo ponto nos dois pede 1/0,6 = +0,74 stop.
+    const centro = async sel => { const b = await page.locator(sel).boundingBox(); return { x: b.width / 2, y: b.height / 2 }; };
+    const ponto = async () => {
+      await page.click("#matchPoint"); await esperar(/clique nela na imagem de referência/);
+      await page.click("#ref", { position: await centro("#ref") }); await esperar(/Agora clique/);
+      await page.click("#frame", { position: await centro("#frame") }); await esperar(/Igualado por|Ponto recusado/);
+      return status();
+    };
+    res.checks.ponto_1 = await ponto();
     if (shot) await page.screenshot({ path: shot, fullPage: false });
+    res.checks.ponto_2 = await ponto();
+    res.checks.ponto_ok = /Igualado por 1 ponto: \+0,7[2-6] stop, R (1,0[01]|0,99), B (1,0[01]|0,99)/.test(res.checks.ponto_1) &&
+      /Igualado por 2 pontos: \+0,7[2-6] stop/.test(res.checks.ponto_2) && await page.evaluate(() => opened === null);
+    await page.click("#saveShot"); await esperar(/guardada no plano 2/);
+    res.checks.ponto_guardado = /✓$/.test((await page.$$eval("#shots button", b => b.map(x => x.textContent)))[1]);
+    await page.click("#refClear"); await page.click("#matchPoint"); await esperar(/Primeiro abra o plano de referência/);
     res.checks.erros_console = errors;
     res.checks.requisicoes_fora_do_servidor = foreign;
     const ok = res.checks.clonar_abre_receita_com_curvas && res.checks.secao_filme_visivel && res.checks.quadro_igual_api && res.checks.planos.length === 2 &&
       res.checks.referencia_ao_lado && res.checks.exibicao_padrao_rec709 && res.checks.troca_para_srgb &&
       res.checks.cena_sintetica_volta_a_srgb && res.checks.lut_gravada_no_plano && res.checks.plano_1_sem_receita &&
       res.checks.receita_lembrada_por_plano && res.checks.luts_lote.length === 2 && res.checks.projeto_gravado &&
-      res.checks.igualar_ok && res.checks.pacote_resolve_ok && res.checks.pacote_premiere_ok &&
+      res.checks.igualar_ok && res.checks.ponto_ok && res.checks.ponto_guardado && res.checks.pacote_resolve_ok && res.checks.pacote_premiere_ok &&
       !errors.length && !foreign.length;
     res.resultado = ok ? "aprovado" : "reprovado";
   } finally {

@@ -18,6 +18,19 @@ python -m vangogh igualar --pasta ./filme --referencia C0012.MP4 --videos C0013.
 - Repetir não acumula: a conta parte sempre do material original.
 - O resultado fica em `vangogh/projeto.json` e sai nas LUTs e nos pacotes para editores como qualquer receita.
 
+## Igualar por ponto
+
+Para o plano que o automático não acertou. Abra a referência com o look pronto, clique em **Fixar como referência**, abra o outro plano, clique em **Igualar por ponto** e aponte a mesma superfície na referência e no plano. Repetir soma outra superfície (até 8) e usa a média. Nada é gravado até **Guardar no plano**. A cor sai de uma média de 11×11 pixels do material original; superfície estourada ou escura demais é recusada.
+
+**Aponte o que o olho vai comparar**: a pele, a roupa ou a parede junto do personagem. A superfície apontada fica igual, mas o resto só acompanha se receber a mesma luz. Medido nas mesmas 15 superfícies da Pocket 4 descritas abaixo:
+
+| Diferença mediana, códigos de 10 bits | Sem corrigir | Automático | Por um ponto |
+|---|---|---|---|
+| Camisa medida pela parede ao lado dela, e vice-versa (6 casos) | 60 | 38 | **18** |
+| Todas as combinações: aponta uma superfície, mede as outras do quadro | 55 | **45** | 64 |
+
+Com uma superfície distante ou em outra luz (a cortina, a calça), o resto do quadro piorou. A primeira linha foi separada depois de ver os resultados: é um indício, não uma prova.
+
 ## Como funciona
 
 1. Lê três quadros de cada plano (a 20, 50 e 80 % da duração), reduzidos, em luz linear BT.709.

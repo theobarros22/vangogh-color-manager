@@ -573,12 +573,12 @@ async function api(path){
 const q=o=>Object.entries(o).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&");
 function filmBusy(b,msg){
   film.busy=b;
-  for(const id of ["media","signal","display","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll","packResolve","packPremiere","cloneRefs","sceneFrom","sceneTo","sceneFiles","sceneRedo","matchScene"])el(id).disabled=b;
+  for(const id of ["media","signal","display","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll","packResolve","packPremiere","cloneRefs","sceneFrom","sceneTo","sceneFiles","sceneRedo","matchScene","matchPoint"])el(id).disabled=b;
   if(msg)el("status").textContent=msg;
 }
 async function chooseMedia(name){
   for(const o of el("sceneFiles").options){o.hidden=o.disabled=o.value===name;o.selected=false;}
-  el("sceneFrom").value=el("sceneTo").value="";
+  el("sceneFrom").value=el("sceneTo").value="";stopPoints();
   film.media=name;film.info=null;film.planos=null;film.plano=null;film.saved={};el("shots").replaceChildren();el("lutOut").replaceChildren();
   if(!name){el("mediaInfo").textContent="Nenhum vídeo nesta pasta.";return;}
   filmBusy(true,"Lendo "+name+"…");
@@ -631,7 +631,7 @@ async function loadFrame(n){
     const i=film.planos.findIndex(p=>p.primeiro<=n&&n<=p.ultimo), antes=film.plano&&film.plano.i;
     film.plano=i<0?null:{...film.planos[i],i};
     mudou=(film.plano&&film.plano.i)!==antes;
-    if(mudou)el("lutOut").replaceChildren();
+    if(mudou){el("lutOut").replaceChildren();stopPoints();}
   }
   showShot();
   filmBusy(true,"Abrindo o quadro "+n+"…");
@@ -790,7 +790,10 @@ async function exportLut(){
   }catch(e){filmBusy(false,"LUT recusada: "+e.message);}
 }
 // Referência: um quadro graduado (ou imagem de arquivo) fixo ao lado, para casar os planos seguintes.
-function showRef(data,w,h,label){
+// refRaw: o quadro fixado antes do look e a receita dele; sem isso não há como igualar por ponto.
+let refRaw=null;
+function showRef(data,w,h,label,raw=null){
+  refRaw=raw; stopPoints();
   const c=el("ref");c.width=w;c.height=h;
   c.getContext("2d").putImageData(new ImageData(data,w,h),0,0);
   el("refLabel").textContent="Referência: "+label;
@@ -800,7 +803,7 @@ function showRef(data,w,h,label){
 el("pinRef").onclick=()=>{
   const out=new Uint8ClampedArray(input.length);
   VanGoghCor.render(input,out,currentRecipe(),{});
-  showRef(out,W,H,el("scene").textContent+" com "+lookName);
+  showRef(out,W,H,el("scene").textContent+" com "+lookName,film.info?{px:input,w:W,h:H,transfer:VanGoghCor.transfer(),recipe:currentRecipe()}:null);
   el("status").textContent="Resultado atual fixado como referência.";
 };
 el("refFile").onclick=()=>el("refImg").click();
@@ -843,5 +846,50 @@ el("cloneImgs").onchange=async()=>{
       (r.avisos.length?" Atenção: "+r.avisos.join("; ")+".":""));
   }catch(e){filmBusy(false,"Clonagem recusada: "+e.message);}
 };
-el("refClear").onclick=()=>{el("refFig").hidden=true;el("viewer").classList.remove("withRef");el("status").textContent="Referência removida.";};
+// Igualar por ponto: a mesma superfície na referência e no plano aberto. Cada par novo entra na
+// média; trocar de plano ou de referência recomeça. A receita só é guardada em "Guardar no plano".
+const points={on:false,ref:null,pairs:[]};
+function stopPoints(clear=true){
+  points.on=false;points.ref=null;if(clear)points.pairs=[];
+  el("matchPoint").setAttribute("aria-pressed","false");
+  el("ref").classList.remove("picking");el("frame").classList.remove("picking");
+}
+// Média 11×11 do material original, em luz linear.
+function samplePoint(px,w,h,transfer,e,canvas){
+  const r=canvas.getBoundingClientRect(), x=Math.floor((e.clientX-r.left)/r.width*w), y=Math.floor((e.clientY-r.top)/r.height*h);
+  const before=VanGoghCor.transfer(), sum=[0,0,0]; let n=0;
+  VanGoghCor.setTransfer(transfer);
+  for(let j=Math.max(0,y-5);j<=Math.min(h-1,y+5);j++)for(let i=Math.max(0,x-5);i<=Math.min(w-1,x+5);i++){
+    const o=4*(j*w+i);for(let k=0;k<3;k++)sum[k]+=VanGoghCor.decode(px[o+k]/255);n++;
+  }
+  VanGoghCor.setTransfer(before);
+  return sum.map(v=>Math.min(1,Math.max(0,v/n)));
+}
+el("matchPoint").onclick=()=>{
+  if(points.on){stopPoints(false);el("status").textContent="Igualar por ponto cancelado.";return;}
+  if(!refRaw||el("refFig").hidden){el("status").textContent="Primeiro abra o plano de referência, com o look pronto, e clique em Fixar como referência.";return;}
+  pickingWhite=false;picking=-1;el("whitePick").setAttribute("aria-pressed","false");renderLayers();
+  points.on=true;points.ref=null;
+  el("matchPoint").setAttribute("aria-pressed","true");el("ref").classList.add("picking");
+  el("status").textContent=(points.pairs.length?"Mais uma superfície: ":"")+"clique nela na imagem de referência, à direita. Prefira a pele, a roupa ou a parede junto do personagem.";
+};
+el("ref").onclick=e=>{
+  if(!points.on)return;
+  points.ref=samplePoint(refRaw.px,refRaw.w,refRaw.h,refRaw.transfer,e,el("ref"));
+  el("ref").classList.remove("picking");el("frame").classList.add("picking");
+  el("status").textContent="Agora clique na mesma superfície no plano aberto, à esquerda.";
+};
+el("frame").addEventListener("click",async e=>{
+  if(!points.on||!points.ref)return;
+  const pairs=[...points.pairs,[points.ref,samplePoint(input,W,H,VanGoghCor.transfer(),e,el("source"))]], px=input;
+  stopPoints(false);
+  filmBusy(true,"Igualando pelo ponto…");
+  try{
+    const r=await post("/api/pontos",{pares:pairs,receita:refRaw.recipe});
+    if(px!==input){filmBusy(false,"O quadro mudou durante a conta; nada foi alterado.");return;}
+    openRecipe(JSON.stringify(r.receita)); points.pairs=pairs;
+    filmBusy(false,"Igualado por "+pairs.length+(pairs.length>1?" pontos: ":" ponto: ")+describeMatch(r)+". Confira o resto do quadro e clique em Guardar no plano, ou em Igualar por ponto para somar outra superfície.");
+  }catch(err){filmBusy(false,"Ponto recusado: "+err.message);}
+});
+el("refClear").onclick=()=>{refRaw=null;stopPoints();el("refFig").hidden=true;el("viewer").classList.remove("withRef");el("status").textContent="Referência removida.";};
 startFilm();

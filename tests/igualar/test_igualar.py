@@ -63,6 +63,27 @@ class Estimar(unittest.TestCase):
             G.Nuvem([(0.0, 0.0, 0.0)] * 5000)
 
 
+class Pontos(unittest.TestCase):
+    def test_um_ponto_fica_igual_e_varios_fazem_media(self):
+        ref, plano = (.30, .20, .12), (.12, .10, .08)
+        c = G.de_pontos([(ref, plano)])
+        for a, b, g in zip(ref, plano, c["ganhos"]):
+            self.assertAlmostEqual(b * g * 2 ** c["ev"], a, delta=2e-4)
+        c = G.de_pontos([((.2, .2, .2), (.1, .1, .1)), ((.2, .2, .2), (.2, .2, .2))])
+        self.assertEqual(c, {"ev": .5, "ganhos": [1.0, 1.0, 1.0]})
+
+    def test_recusas(self):
+        cinza = (.2, .2, .2)
+        for ruim in ([], [(cinza, cinza)] * 9, [(cinza, (0, 0, 0))], [((1, 1, 1), cinza)]):
+            with self.assertRaises(G.IgualarInvalido):
+                G.de_pontos(ruim)
+        for ruim in (None, [[1]], [[[.1, .1], [.1, .1, .1]]], [[[.1, .1, 2], [.1, .1, .1]]], [[[.1, .1, True], [.1, .1, .1]]]):
+            with self.assertRaises(ES.EstudioInvalido):
+                ES.Estudio.igualar_pontos({"pares": ruim, "receita": WHEAT})
+        r = ES.Estudio.igualar_pontos({"pares": [[[.2, .2, .2], [.1, .1, .1]]], "receita": WHEAT})
+        self.assertEqual(R.validar(r["receita"])["name"], WHEAT["name"])
+
+
 class Compor(unittest.TestCase):
     C = {"ev": .5, "ganhos": [1.2, 1.0, .9]}
 

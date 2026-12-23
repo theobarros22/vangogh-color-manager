@@ -18,6 +18,7 @@ controle da receita.
 """
 from math import ceil, log2, sqrt
 
+from . import clonar_curvas as CC
 from . import espacos as E
 from . import receita as R
 from .motor import PESOS_BT709, PIVO_PADRAO, luma
@@ -308,8 +309,10 @@ def preparar_pares(antes, depois, espaco):
 
 
 def clonar_pares(quadros_pares, espaco="rec709-bt1886", limite_p95=LIMITE_P95_CODIGOS, max_ajuste=6000,
-                 id_="look-clonado", nome="Look clonado", balanco=False):
+                 id_="look-clonado", nome="Look clonado", balanco=False, curvas=False):
     """Estima a receita v1 que leva `antes` a `depois`, com validação disjunta.
+
+    Se a v1 não basta, `balanco` tenta a v2 e `curvas` tenta a v2 e depois a v3.
 
     `quadros_pares` vem de `preparar_pares`. Com dois quadros ou mais, ajusta nos quadros
     de ordem par e valida nos de ordem ímpar; com um quadro, ajusta na metade esquerda e
@@ -354,7 +357,7 @@ def clonar_pares(quadros_pares, espaco="rec709-bt1886", limite_p95=LIMITE_P95_CO
     v1 = {**base, "veredito": "aceito" if aceito else "recusado", "receita": rec if aceito else None,
           "candidata": rec, "parametros": {"ev": ev, "contraste": pot, "saturacao": sat},
           "motivo": motivo, "ajuste": m_aj, "validacao": m_va}
-    if aceito or not balanco:
+    if aceito or not (balanco or curvas):
         return v1
     # Receita v2: balanço de branco antes do contraste. Começa da v1 com ganhos que igualam as
     # médias de R/G e B/G entre origem e destino.
@@ -368,18 +371,73 @@ def clonar_pares(quadros_pares, espaco="rec709-bt1886", limite_p95=LIMITE_P95_CO
     try:
         rec2 = documento_v2(*p2, id_, nome)
     except R.ReceitaInvalida as e:
-        return {**v1, "v2": {"veredito": "recusado", "motivo": f"parâmetros fora do contrato v2: {e}"}}
+        v1["v2"] = {"veredito": "recusado", "motivo": f"parâmetros fora do contrato v2: {e}"}
+        return _com_curvas(v1, rec, ajuste, valid, espaco, limite_p95, id_, nome) if curvas else v1
     m_aj2, m_va2 = _erro_blocos(ajuste, rec2, espaco), _erro_blocos(valid, rec2, espaco)
     aceito2 = m_va2["p95"] <= limite_p95
     par2 = {"ev": p2[0], "contraste": p2[1], "saturacao": p2[2], "ganho_r": p2[3], "ganho_b": p2[4]}
     if not aceito2:
-        return {**v1, "v2": {"veredito": "recusado", "candidata": rec2, "parametros": par2, "validacao": m_va2,
-                             "motivo": f"com balanço de branco, p95 {m_va2['p95']:.2f} > {limite_p95}: curvas ou "
-                                       "secundárias, ou quadros desalinhados"}}
+        v1["v2"] = {"veredito": "recusado", "candidata": rec2, "parametros": par2, "validacao": m_va2,
+                    "motivo": f"com balanço de branco, p95 {m_va2['p95']:.2f} > {limite_p95}: curvas ou "
+                              "secundárias, ou quadros desalinhados"}
+        return _com_curvas(v1, rec2, ajuste, valid, espaco, limite_p95, id_, nome) if curvas else v1
     return {**base, "veredito": "aceito", "receita": rec2, "candidata": rec2, "parametros": par2,
             "motivo": f"receita v2 (balanço de branco): p95 da validação {m_va2['p95']:.2f} códigos ≤ {limite_p95}; "
                       f"a v1 sozinha ficava em {m_va['p95']:.2f}",
             "ajuste": m_aj2, "validacao": m_va2, "v1": {"parametros": v1["parametros"], "validacao": m_va}}
+
+
+AMOSTRAS_CURVAS = 1500
+
+
+def _pares_lisos(ajuste, base, espaco):
+    """Pares (sinal depois de `base`, sinal alvo) para o ajuste das curvas.
+
+    Usa a média de cada bloco como um pixel. Isso só vale em blocos lisos (aí a curva da média é
+    a média da curva), então ficam os de menor variação em cada faixa de luminância. A validação
+    continua em todos os blocos, pixel a pixel.
+    """
+    def sinal(x):
+        return _codificar(x, "rec709-bt1886")
+    faixas = [[] for _ in range(16)]
+    for xs, s, _ in ajuste:
+        ys = [sinal(x) for x in (xs if len(xs) <= 4 else xs[::5])]
+        variacao = max(max(y[k] for y in ys) - min(y[k] for y in ys) for k in range(3))
+        medio = tuple(sum(x[k] for x in xs) / len(xs) for k in range(3))
+        faixas[min(15, int(16 * luma(sinal(medio))))].append((variacao, medio, s))
+    pares = []
+    for f in faixas:
+        if len(ajuste[0][0]) > 1:
+            f = sorted(f, key=lambda t: t[0])[:max(1, len(f) // 2)]
+        pares += [(sinal(R.aplicar(m, base)) if base else sinal(m), sinal(E.para_linear(s, espaco)))
+                  for _, m, s in _subamostrar(f, AMOSTRAS_CURVAS // 8)]
+    return _subamostrar(pares, AMOSTRAS_CURVAS)
+
+
+def _com_curvas(anterior, base, ajuste, valid, espaco, limite_p95, id_, nome):
+    """Receita v3: curvas por canal e de matiz, sozinhas ou depois de `base` (v1 ou v2 ajustada).
+
+    As duas formas são ajustadas e fica a de menor erro no próprio ajuste; a validação não
+    participa da escolha.
+    """
+    melhor = None
+    for b in (None, base):
+        canais, matizes, sat = CC.ajustar_pares(_pares_lisos(ajuste, b, espaco), saturar=b is None)
+        cand = CC.documento(canais, matizes, b["operations"] if b else (), id_, nome, sat)
+        m = _erro_blocos(ajuste, cand, espaco)
+        if melhor is None or m["p95"] < melhor[1]["p95"]:
+            melhor = cand, m
+    rec, m_aj = melhor
+    m_va = _erro_blocos(valid, rec, espaco)
+    if m_va["p95"] > limite_p95:
+        return {**anterior, "v3": {"veredito": "recusado", "candidata": rec, "ajuste": m_aj, "validacao": m_va,
+                                   "motivo": f"com curvas, p95 {m_va['p95']:.2f} > {limite_p95}: secundárias, "
+                                             "máscaras, ou quadros desalinhados"}}
+    antes = (anterior["v2"].get("validacao") or anterior["validacao"])["p95"]
+    return {**anterior, "veredito": "aceito", "receita": rec, "candidata": rec, "ajuste": m_aj, "validacao": m_va,
+            "motivo": f"receita v3 (curvas): p95 da validação {m_va['p95']:.2f} códigos ≤ {limite_p95}; "
+                      f"sem curvas ficava em {antes:.2f}",
+            "v1": {"parametros": anterior["parametros"], "validacao": anterior["validacao"]}}
 
 
 # --- Modo só referência -------------------------------------------------------------

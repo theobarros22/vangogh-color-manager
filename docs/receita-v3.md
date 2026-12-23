@@ -79,7 +79,7 @@ Decisão: o motor não muda. O modo só referência continua um protótipo, como
 ## Limitações
 
 - O painel não lê v2 nem v3. Falta a paridade Python/JavaScript das curvas.
-- O clonar ainda não estima curvas.
+- O clonar estima curvas desde a Fase C (`--curvas`, [CLONAR.md](CLONAR.md)).
 - `sat_vs_sat` do FilmCraft ficou de fora. Ele precisa de uma saturação normalizada de 0 a 1, que o Y'CbCr não tem sem uma escala arbitrária.
 - A posição do matiz é a do Y'CbCr, não a do HSL. Um giro de 1/3 de volta não leva exatamente o vermelho ao verde.
 - O sinal das curvas é fixo (potência 2,4). Curvas em log ficam para quando houver pedido concreto.

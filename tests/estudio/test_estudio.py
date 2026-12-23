@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Estúdio local (Fase B, parte 1): API de leitura, segurança e paridade do quadro com o motor."""
+import base64
 import http.client
 import json
 import os
@@ -192,6 +193,24 @@ class Servidor(unittest.TestCase):
         self.assertEqual(j["planos"], {})
         st, j = self.post("/api/luts", {"arquivo": video})
         self.assertEqual(st, 400)
+
+    def test_clonar_de_imagens_devolve_receita_sem_gravar(self):
+        w, h = 64, 36
+        img = {"largura": w, "altura": h, "rgb": base64.b64encode(
+            bytes(min(255, c) for y in range(h) for x in range(w) for c in (x * 4, x * 3 + 20, 60 + y))).decode()}
+        antes = sorted(self.pasta.rglob("*"))
+        pedido = {"arquivo": "cena 1/plano.mkv", "referencias": [img, img],
+                  "planos": [{"primeiro": 0, "ultimo": 23}, {"primeiro": 24, "ultimo": 47}]}
+        st, j = self.post("/api/clonar", pedido)
+        self.assertEqual(st, 200, j)
+        self.assertEqual((j["quadros_origem"], j["quadros_referencia"], j["veredito"]), (2, 2, "estimado"))
+        self.assertEqual(R.validar(j["receita"])["schema"], R.ESQUEMA_V3)
+        self.assertEqual(sorted(self.pasta.rglob("*")), antes)
+        for ruim in ({"referencias": []}, {"referencias": [img] * 16}, {"referencias": [{**img, "largura": 65}]},
+                     {"referencias": [{**img, "rgb": "não é base64"}]}, {"referencias": [7]},
+                     {"planos": [{"primeiro": 40, "ultimo": 99}]}, {"planos": 3}, {"arquivo": "../fora.mkv"}):
+            st, j = self.post("/api/clonar", {**pedido, **ruim})
+            self.assertEqual(st, 400, (ruim, j))
 
     def test_pacote_para_editores(self):
         video = "sem-etiqueta.mkv"

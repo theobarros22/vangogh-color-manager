@@ -40,6 +40,7 @@ A pasta `VanGogh-Estudio` (cerca de 27 MB, 30 arquivos) precisa ficar junta. O F
 - **Igualar por ponto**: um clique na mesma superfície na referência fixada e no plano aberto; abre a receita corrigida, que só é gravada em "Guardar no plano" ([IGUALAR.md](IGUALAR.md#igualar-por-ponto)).
 - **Exportar LUT do plano** (B.2): grava em `<pasta>/vangogh/<vídeo>/plano-<primeiro>-<último>/<hash da receita>/` a LUT .cube (33³ ou 65³), o manifesto (com vídeo, sinal e quadros do plano em `source`) e a receita. Sem plano escolhido, a pasta é `video-inteiro`. Entrada e saída são o sinal do vídeo; com log de câmera, a saída é Rec.709 BT.1886 com altas luzes suaves. Superbrancos opcionais (domínio 0..1,1, D36).
 - **Receita por plano** (B.3): "Guardar no plano" grava a receita atual no projeto do filme, `<pasta>/vangogh/projeto.json` (esquema `vangogh.estudio-projeto/1`, receita completa e hash por plano; a versão anterior fica em `projeto.anterior.json`). Ao abrir um quadro de outro plano, a receita guardada dele é reaberta; um plano sem receita mantém o look atual, para levá-lo adiante. "Aplicar aos planos sem receita" espalha o look da cena; "Tirar receita do plano" remove. Os planos com receita aparecem com ✓.
+- **Renderizar o filme**: um arquivo só, com a receita guardada de cada plano e o áudio original, em `<pasta>/vangogh/filmes/`. Roda em segundo plano, com andamento e cancelamento ([FILME.md](FILME.md)).
 - **Exportar LUTs dos planos** (B.3): uma LUT por plano com receita, nas mesmas pastas da exportação individual.
 
 ## Decisões

@@ -67,7 +67,7 @@ O dono escolheu o cenário moderado, em quatro fases com portão:
 |---|---|---|
 | A · Medir em material real | Carta de cor gravada nas quatro câmeras; casar-cameras, D-Log e clonar sobre ela e sobre 10 planos do curta; tempo atual por plano | ΔE2000 médio ≤ 3 (10 bits) e ≤ 5 (8 bits); D-Log da Pocket 4 confirmado ou corrigido |
 | B · Filme no painel, executável | Estúdio local, lista de planos, referência ao lado, receita por plano, LUT por plano, empacotamento Windows | Colorir 10 planos do curta e exportar as LUTs sem sair do VanGogh |
-| C · Clonar com o motor inteiro (**curvas feitas em 22/12, igualar planos em 23/12**, falta par de câmera real) | Pares estimando curvas e CDL; só referência restrito ao recuperável; casamento entre planos; NumPy opcional | p95 ≤ 4 códigos (10 bits) em looks com curvas, em pares reais |
+| C · Clonar com o motor inteiro (**curvas feitas em 22/12, igualar planos e render do filme em 23/12**, falta par de câmera real) | Pares estimando curvas e CDL; só referência restrito ao recuperável; casamento entre planos; NumPy opcional | p95 ≤ 4 códigos (10 bits) em looks com curvas, em pares reais |
 | D · Editores | Resolve: DCTL (Studio) e .cube (gratuito), script por plano; Premiere: .cube no Lumetri; Kdenlive como está | Render do editor ≤ 2 códigos da referência em 10 bits |
 
 Parar de adicionar controles de cor até A e B fecharem.

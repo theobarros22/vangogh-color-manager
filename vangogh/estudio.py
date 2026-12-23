@@ -16,13 +16,14 @@ Decisões (docs/ESTUDIO.md):
   (BT.1886, sRGB ou log de câmera), converte as primárias e codifica na exibição (sRGB ou BT.1886). Assim a
   receita vê a mesma luz linear que veria na LUT exportada, a menos da quantização.
 - POST /api/clonar e POST /api/pontos calculam uma receita e só a devolvem (não gravam).
-- Gravação só por POST (/api/lut, /api/luts, /api/projeto, /api/igualar, /api/editores), com o token que o servidor sorteia ao iniciar (lido pelo
+- Gravação só por POST (/api/lut, /api/luts, /api/projeto, /api/igualar, /api/editores, /api/filme), com o token que o servidor sorteia ao iniciar (lido pelo
   painel em /api/estudio; outra origem não o lê), Origin igual à do servidor e corpo JSON.
   As LUTs vão para <pasta>/vangogh/ e nunca sobrescrevem um arquivo diferente. A receita de
   cada plano fica em <pasta>/vangogh/projeto.json (a versão anterior em projeto.anterior.json).
 - Valores fora de [0, 1] na luz linear (superbrancos, log acima do branco, cores fora do
   BT.709) são cortados na exibição e contados no cabeçalho X-VanGogh-Fora.
 """
+import atexit
 import base64
 import json
 import mimetypes
@@ -41,6 +42,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import __version__
 from . import espacos as E
+from . import filme as F
 from . import lut as L
 from . import png as P
 from . import receita as R
@@ -274,6 +276,7 @@ class Estudio:
         self._sondas, self._planos, self._nuvens = {}, {}, {}
         self._trava = threading.Lock()
         self._trava_projeto = threading.Lock()
+        self._filme, self._parar_filme = {"estado": "nenhum"}, threading.Event()
 
     def pasta_saida(self, *partes):
         """<pasta>/vangogh/...; recusa se um link ou junção levar a gravação para fora da pasta."""
@@ -352,6 +355,78 @@ class Estudio:
                                    "plano": {"primeiro": item["primeiro"], "ultimo": item["ultimo"]}})
             saida.append({"primeiro": item["primeiro"], "ultimo": item["ultimo"], **r})
         return {"luts": saida}
+
+    # --- Render do filme: um por vez, em segundo plano ------------------------------------
+    def filme(self):
+        """Andamento do último render pedido."""
+        with self._trava:
+            return dict(self._filme)
+
+    def _marcar_filme(self, **campos):
+        with self._trava:
+            self._filme.update(campos)
+
+    def renderizar(self, pedido, esperar=False):
+        """Começa o render do vídeo inteiro com a receita guardada de cada plano.
+
+        Grava em <pasta>/vangogh/filmes/. As receitas são as do projeto neste instante: mexer
+        nelas durante o render só vale para o próximo. `esperar` roda na própria thread (CLI).
+        """
+        if not isinstance(pedido, dict) or not isinstance(pedido.get("arquivo"), str):
+            raise EstudioInvalido("informe o arquivo")
+        relativo, codec, tamanho = pedido["arquivo"], pedido.get("codec", "prores"), pedido.get("tamanho", 33)
+        if not isinstance(codec, str) or codec not in V.CODECS:
+            raise EstudioInvalido(f"codec deve ser um de {', '.join(V.CODECS)}")
+        if type(tamanho) is not int or tamanho not in TAMANHOS_LUT:
+            raise EstudioInvalido(f"tamanho deve ser {' ou '.join(map(str, TAMANHOS_LUT))}")
+        alvo = self.resolver(relativo)
+        info = F.sondar(alvo)
+        declarado = {k: pedido[k] for k in ("espaco", "faixa", "matriz") if pedido.get(k)}
+        _declarado({k: [v] for k, v in declarado.items()})
+        sig = V.sinal(info, declarado or None)
+        log = sig["espaco"] in E.LOG_CAMERA
+        superbrancos = bool(pedido.get("superbrancos")) and not log
+        planos = list(self.projeto(relativo).values())
+        trechos, vazios = F.planejar(info, planos, log)
+        marca = F.identificador(trechos, tamanho, superbrancos, sig).split(":")[1][:12]
+        pasta = self.pasta_saida("filmes")
+        saida = pasta / f"{_segmento(Path(relativo).stem)}-{marca}-{codec}{V.CODECS[codec]['ext'][0]}"
+        rel = saida.relative_to(self.pasta).as_posix()
+        if saida.exists():
+            raise EstudioInvalido(f"este filme já foi renderizado com estas receitas: {rel}")
+        with self._trava:
+            if self._filme["estado"] == "rodando":
+                raise EstudioInvalido(f"já há um render em andamento ({self._filme['arquivo']})")
+            self._parar_filme.clear()
+            self._filme = {"estado": "rodando", "arquivo": relativo, "saida": rel, "etapa": "luts", "feito": 0, "total": 0,
+                           "planos": len(planos), "sem_receita": [{"primeiro": a, "ultimo": b} for a, b in vazios]}
+
+        def rodar():
+            try:
+                pasta.mkdir(parents=True, exist_ok=True)
+                man = F.renderizar(alvo, saida, planos, codec, declarado or None, None, tamanho, superbrancos,
+                                   lambda e, f, t: self._marcar_filme(etapa=e, feito=f, total=t), self._parar_filme.is_set)
+                self._marcar_filme(estado="pronto", tempo_s=man["tempo_s"], bytes=man["saida"]["bytes"],
+                                   quadros=man["saida"]["quadros"], sem_receita=man["sem_receita"])
+            except F.FilmeCancelado as e:
+                self._marcar_filme(estado="cancelado", erro=str(e))
+            except (EstudioInvalido, V.VideoInvalido, L.LutInvalida, E.EspacoInvalido) as e:
+                self._marcar_filme(estado="falhou", erro=str(e))
+            except Exception as e:  # noqa: BLE001 - o painel precisa saber que o render parou
+                self._marcar_filme(estado="falhou", erro=f"{type(e).__name__}: {e}")
+        if esperar:
+            rodar()
+        else:
+            self._thread_filme = threading.Thread(target=rodar, name="vangogh-filme", daemon=True)
+            self._thread_filme.start()
+            atexit.register(self.cancelar_filme, True)  # fechar o estúdio não deixa o FFmpeg órfão
+        return self.filme()
+
+    def cancelar_filme(self, esperar=False):
+        self._parar_filme.set()
+        if esperar:
+            self._thread_filme.join(10)
+        return self.filme()
 
     def pacote_editor(self, pedido):
         """Pacote de LUTs por plano para Resolve ou Premiere (Fase D.1, vangogh/editores.py)."""
@@ -695,7 +770,9 @@ def criar_handler(estudio, painel=PAINEL):
                     return self._json(200, {"versao": __version__, "pasta": estudio.pasta.name,
                                             "espacos": list(ESPACOS_ENTRADA), "token": estudio.token,
                                             "tamanhos_lut": list(TAMANHOS_LUT),
-                                            "exibicoes": list(EXIBICOES)})
+                                            "exibicoes": list(EXIBICOES), "codecs": list(V.CODECS)})
+                if url.path == "/api/filme":
+                    return self._json(200, estudio.filme())
                 if url.path == "/api/midias":
                     return self._json(200, {"midias": estudio.midias()})
                 arquivo = q.get("arquivo", [""])[0]
@@ -766,6 +843,10 @@ def criar_handler(estudio, painel=PAINEL):
                     return self._json(200, estudio.igualar_pontos(pedido))
                 if rota == "/api/clonar":
                     return self._json(200, estudio.clonar(pedido))
+                if rota == "/api/filme":
+                    return self._json(200, estudio.renderizar(pedido))
+                if rota == "/api/filme/cancelar":
+                    return self._json(200, estudio.cancelar_filme())
                 if rota == "/api/editores":
                     return self._json(200, estudio.pacote_editor(pedido))
                 return self._json(404, {"erro": "rota desconhecida"})

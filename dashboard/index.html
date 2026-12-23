@@ -106,6 +106,13 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
     <button id="matchScene" type="button" title="Leva o look deste plano aos outros da cena, corrigindo a exposição e o balanço de cada um">Igualar a este plano</button>
     <button id="matchPoint" type="button" aria-pressed="false" title="Clique na mesma superfície na referência fixada e neste plano">Igualar por ponto</button>
    </div>
+   <div class="row" id="filmRow" style="margin-top:8px" hidden role="group" aria-label="Renderizar o filme">
+    <label for="codec">Filme em</label><select id="codec"></select>
+    <button id="renderFilm" type="button" class="primary" title="Um arquivo só, com a receita guardada de cada plano e o áudio original">Renderizar o filme</button>
+    <progress id="filmProgress" max="1" value="0" aria-label="Andamento do render" hidden></progress>
+    <span class="muted" id="filmState" role="status"></span>
+    <button id="stopFilm" type="button" hidden>Cancelar o render</button>
+   </div>
    <p class="muted" id="shotInfo"></p>
    <div id="lutOut" aria-live="polite"></div>
    <p class="muted" id="mediaInfo"></p>

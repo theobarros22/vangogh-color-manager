@@ -573,8 +573,9 @@ async function api(path){
 const q=o=>Object.entries(o).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&");
 function filmBusy(b,msg){
   film.busy=b;
-  for(const id of ["media","signal","display","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll","packResolve","packPremiere","cloneRefs","sceneFrom","sceneTo","sceneFiles","sceneRedo","matchScene","matchPoint"])el(id).disabled=b;
+  for(const id of ["media","signal","display","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll","packResolve","packPremiere","codec","renderFilm","cloneRefs","sceneFrom","sceneTo","sceneFiles","sceneRedo","matchScene","matchPoint"])el(id).disabled=b;
   if(msg)el("status").textContent=msg;
+  if(film.rendering)el("renderFilm").disabled=true;
 }
 async function chooseMedia(name){
   for(const o of el("sceneFiles").options){o.hidden=o.disabled=o.value===name;o.selected=false;}
@@ -600,7 +601,8 @@ function showShot(){
   el("exportLut").textContent=p?"Exportar LUT do plano "+(p.i+1):"Exportar LUT do vídeo";
   const has=!!film.planos;
   el("saveShot").hidden=el("clearShot").hidden=el("sceneRow").hidden=!p;
-  el("applyRest").hidden=el("exportAll").hidden=!has;
+  el("applyRest").hidden=el("exportAll").hidden=el("filmRow").hidden=!has;
+  if(film.rendering)el("filmRow").hidden=false;
   if(p&&film.saved[shotKey(p)])el("shotInfo").textContent+=" Receita guardada: "+film.saved[shotKey(p)].receita.name+".";
   const eq=p&&film.saved[shotKey(p)]&&film.saved[shotKey(p)].igualado;
   if(eq)el("shotInfo").textContent+=" Igualado: "+describeMatch(eq)+".";
@@ -686,6 +688,9 @@ async function startFilm(){
   film.token=st.token;
   for(const n of st.tamanhos_lut||[33]){const o=document.createElement("option");o.value=n;o.textContent=n+"³";el("lutSize").append(o);}
   el("exportLut").onclick=exportLut;
+  for(const c of st.codecs||[]){const o=document.createElement("option");o.value=c;o.textContent=CODEC_NAMES[c]||c;el("codec").append(o);}
+  el("codec").value="prores";
+  api("/api/filme").then(r=>{if(r.estado==="rodando")watchFilm();},()=>{});  // página reaberta durante um render
   const {midias}=await api("/api/midias");
   for(const m of midias){const o=document.createElement("option");o.value=o.textContent=m.arquivo;el("media").append(o);}
   for(const m of midias){const o=document.createElement("option");o.value=o.textContent=m.arquivo;el("sceneFiles").append(o);}
@@ -769,6 +774,60 @@ async function editorPack(alvo){
     filmBusy(false,"Pacote para o "+(alvo==="resolve"?"Resolve":"Premiere")+" gravado: "+r.planos+" planos"+(r.recusados.length?", "+r.recusados.length+" vídeos recusados":"")+".");
   }catch(e){filmBusy(false,"Pacote recusado: "+e.message);}
 }
+// Render do filme: roda no servidor; o painel só acompanha e continua livre para editar.
+const CODEC_NAMES={prores:"ProRes 422 HQ (.mov)",dnxhr:"DNxHR HQX (.mov)","h264-10":"H.264 10 bits (.mp4)",ffv1:"FFV1 sem perda (.mkv)"};
+const FILM_STEPS={luts:"gerando as LUTs",render:"renderizando",conferir:"conferindo o arquivo"};
+const seconds=s=>s<90?Math.round(s)+" s":Math.round(s/60)+" min";
+function gaps(r){
+  const n=(r.sem_receita||[]).reduce((t,s)=>t+s.ultimo-s.primeiro+1,0);
+  return n?" Atenção: "+n+" quadros sem receita saem sem look ("+r.sem_receita.slice(0,4).map(s=>s.primeiro+"–"+s.ultimo).join(", ")+(r.sem_receita.length>4?"…":"")+").":"";
+}
+function filmRendering(on){
+  film.rendering=on;
+  el("filmProgress").hidden=el("stopFilm").hidden=!on; el("stopFilm").disabled=false;
+  el("renderFilm").disabled=on||film.busy;
+  if(on)el("filmRow").hidden=false;
+}
+async function watchFilm(){
+  filmRendering(true);
+  let since=null, first=0, r;
+  for(;;){
+    try{r=await api("/api/filme");}catch(e){r={estado:"falhou",erro:e.message};}
+    if(r.estado!=="rodando")break;
+    const p=el("filmProgress");
+    if(r.etapa==="render"&&r.total){
+      if(since===null){since=performance.now();first=r.feito;}
+      const rate=(r.feito-first)/((performance.now()-since)/1000);
+      p.value=r.feito/r.total;
+      el("filmState").textContent=r.arquivo+": quadro "+r.feito+" de "+r.total+(rate>0?" · faltam "+seconds((r.total-r.feito)/rate):"");
+    }else{
+      if(r.etapa==="conferir")p.removeAttribute("value"); else p.value=0;
+      el("filmState").textContent=r.arquivo+": "+FILM_STEPS[r.etapa]+(r.etapa==="luts"&&r.total?" "+(r.feito+1)+" de "+r.total:"")+"…";
+    }
+    await new Promise(ok=>setTimeout(ok,500));
+  }
+  filmRendering(false);
+  el("filmState").textContent="";
+  if(r.estado==="pronto"){
+    const box=el("lutOut"), d=document.createElement("div"), c=document.createElement("code");
+    box.replaceChildren(); c.textContent=r.saida; d.append("Filme: ",c); box.append(d);
+    el("status").textContent="Filme renderizado em "+seconds(r.tempo_s)+": "+r.quadros+" quadros, "+(r.bytes/1e6).toFixed(r.bytes<1e7?1:0).replace(".",",")+" MB, na pasta do filme."+gaps(r);
+  }else if(r.estado==="cancelado")el("status").textContent="Render cancelado; nada foi gravado.";
+  else if(r.estado==="falhou")el("status").textContent="Render recusado: "+r.erro;
+}
+el("renderFilm").onclick=async()=>{
+  filmRendering(true); el("stopFilm").disabled=true;  // só há o que cancelar depois que o servidor começa
+  try{
+    const r=await post("/api/filme",{arquivo:film.media,codec:el("codec").value,tamanho:+el("lutSize").value,
+      superbrancos:el("lutSuper").checked,espaco:el("signal").value||undefined});
+    el("status").textContent="Render começado: "+r.planos+(r.planos===1?" plano":" planos")+" com receita. Você pode continuar editando; as mudanças valem para o próximo render."+gaps(r);
+    watchFilm();
+  }catch(e){filmRendering(false);el("status").textContent="Render recusado: "+e.message;}
+};
+el("stopFilm").onclick=async()=>{
+  el("stopFilm").disabled=true;
+  try{await post("/api/filme/cancelar",{});}catch(e){el("status").textContent="Não deu para cancelar: "+e.message;el("stopFilm").disabled=false;}
+};
 el("packResolve").onclick=()=>editorPack("resolve");
 el("packPremiere").onclick=()=>editorPack("premiere");
 async function exportLut(){

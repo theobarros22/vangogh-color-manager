@@ -573,10 +573,12 @@ async function api(path){
 const q=o=>Object.entries(o).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&");
 function filmBusy(b,msg){
   film.busy=b;
-  for(const id of ["media","signal","display","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll","packResolve","packPremiere","cloneRefs"])el(id).disabled=b;
+  for(const id of ["media","signal","display","frameNo","loadFrame","findShots","exportLut","saveShot","applyRest","clearShot","exportAll","packResolve","packPremiere","cloneRefs","sceneFrom","sceneTo","sceneFiles","sceneRedo","matchScene","matchPoint"])el(id).disabled=b;
   if(msg)el("status").textContent=msg;
 }
 async function chooseMedia(name){
+  for(const o of el("sceneFiles").options){o.hidden=o.disabled=o.value===name;o.selected=false;}
+  el("sceneFrom").value=el("sceneTo").value="";stopPoints();
   film.media=name;film.info=null;film.planos=null;film.plano=null;film.saved={};el("shots").replaceChildren();el("lutOut").replaceChildren();
   if(!name){el("mediaInfo").textContent="Nenhum vídeo nesta pasta.";return;}
   filmBusy(true,"Lendo "+name+"…");
@@ -597,10 +599,16 @@ function showShot(){
     "Sem plano escolhido: a LUT vale para o vídeo inteiro. Use Planos para separar por cortes.";
   el("exportLut").textContent=p?"Exportar LUT do plano "+(p.i+1):"Exportar LUT do vídeo";
   const has=!!film.planos;
-  el("saveShot").hidden=el("clearShot").hidden=!p;
+  el("saveShot").hidden=el("clearShot").hidden=el("sceneRow").hidden=!p;
   el("applyRest").hidden=el("exportAll").hidden=!has;
   if(p&&film.saved[shotKey(p)])el("shotInfo").textContent+=" Receita guardada: "+film.saved[shotKey(p)].receita.name+".";
+  const eq=p&&film.saved[shotKey(p)]&&film.saved[shotKey(p)].igualado;
+  if(eq)el("shotInfo").textContent+=" Igualado: "+describeMatch(eq)+".";
   renderShots();
+}
+function describeMatch(m){
+  const n=v=>v.toFixed(2).replace(".",",");
+  return (m.ev>=0?"+":"")+n(m.ev)+" stop, R "+n(m.ganhos[0])+", B "+n(m.ganhos[2])+(m.confianca==="baixa"?"; revisar, pouca cor em comum com a referência":"");
 }
 function renderShots(){
   const box=el("shots");box.replaceChildren();
@@ -608,8 +616,8 @@ function renderShots(){
   film.planos.forEach((p,i)=>{
     const b=document.createElement("button");b.type="button";
     const sv=film.saved[shotKey(p)];
-    b.textContent="Plano "+(i+1)+" · "+p.primeiro+"–"+p.ultimo+(sv?" ✓":"");
-    if(sv)b.title="Receita guardada: "+sv.receita.name;
+    b.textContent="Plano "+(i+1)+" · "+p.primeiro+"–"+p.ultimo+(sv?(sv.igualado?(sv.igualado.confianca==="baixa"?" ≈ revisar":" ≈"):" ✓"):"");
+    if(sv)b.title="Receita guardada: "+sv.receita.name+(sv.igualado?" · igualado: "+describeMatch(sv.igualado):"");
     b.setAttribute("aria-pressed",String(!!film.plano&&film.plano.i===i));
     b.onclick=()=>loadFrame(Math.floor((p.primeiro+p.ultimo)/2));
     box.append(b);
@@ -623,7 +631,7 @@ async function loadFrame(n){
     const i=film.planos.findIndex(p=>p.primeiro<=n&&n<=p.ultimo), antes=film.plano&&film.plano.i;
     film.plano=i<0?null:{...film.planos[i],i};
     mudou=(film.plano&&film.plano.i)!==antes;
-    if(mudou)el("lutOut").replaceChildren();
+    if(mudou){el("lutOut").replaceChildren();stopPoints();}
   }
   showShot();
   filmBusy(true,"Abrindo o quadro "+n+"…");
@@ -680,6 +688,7 @@ async function startFilm(){
   el("exportLut").onclick=exportLut;
   const {midias}=await api("/api/midias");
   for(const m of midias){const o=document.createElement("option");o.value=o.textContent=m.arquivo;el("media").append(o);}
+  for(const m of midias){const o=document.createElement("option");o.value=o.textContent=m.arquivo;el("sceneFiles").append(o);}
   await chooseMedia(midias.length?midias[0].arquivo:"");
 }
 async function post(path,body){
@@ -711,6 +720,41 @@ el("exportAll").onclick=async()=>{
       const c=document.createElement("code");c.textContent=l.lut;d.append(c);box.append(d);}
     filmBusy(false,luts.length+" LUTs gravadas na pasta do filme, uma por plano com receita.");
   }catch(e){filmBusy(false,"LUTs recusadas: "+e.message);}
+};
+// Igualar a cena: um pedido por vídeo, para o status andar. A correção de cada plano sai do material
+// original; o look é o da tela. O plano aberto é a referência.
+el("matchScene").onclick=async()=>{
+  const p=film.plano; if(!p)return;
+  const a=el("sceneFrom").value, b=el("sceneTo").value, files=[...el("sceneFiles").selectedOptions].map(o=>o.value);
+  const alvos=files.map(arquivo=>({arquivo}));
+  if(a||b){
+    const i=+(a||b), j=+(b||a);
+    if(!(Number.isInteger(i)&&Number.isInteger(j)&&i>=1&&i<=j&&j<=film.planos.length)){el("status").textContent="A cena vai de um plano a outro, entre 1 e "+film.planos.length+".";return;}
+    const planos=film.planos.slice(i-1,j).filter(q=>q.primeiro!==p.primeiro).map(q=>({primeiro:q.primeiro,ultimo:q.ultimo}));
+    if(planos.length)alvos.unshift({arquivo:film.media,planos});
+  }
+  if(!alvos.length){el("status").textContent="Diga de que plano a que plano vai a cena, ou escolha outros vídeos dela.";return;}
+  const receita=currentRecipe(), all=[], errors=[];
+  for(const [k,alvo] of alvos.entries()){
+    filmBusy(true,"Igualando "+alvo.arquivo+" ao plano "+(p.i+1)+" ("+(k+1)+" de "+alvos.length+")…");
+    try{
+      const r=await post("/api/igualar",{referencia:{arquivo:film.media,primeiro:p.primeiro,ultimo:p.ultimo},receita,alvo,
+        substituir:el("sceneRedo").checked,espaco:el("signal").value||undefined});
+      film.saved=r.planos; for(const x of r.resultados)all.push({...x,arquivo:r.arquivo});
+    }catch(e){errors.push(alvo.arquivo+": "+e.message);}
+  }
+  const box=el("lutOut");box.replaceChildren();
+  for(const x of all){
+    const d=document.createElement("div"), n=x.arquivo===film.media?film.planos.findIndex(q=>q.primeiro===x.primeiro)+1:0;
+    d.textContent=(n?"Plano "+n:x.arquivo+" "+x.primeiro+"–"+x.ultimo)+": "+(x.estado==="igualado"?describeMatch(x):x.estado+", "+x.motivo);
+    box.append(d);
+  }
+  for(const e of errors){const d=document.createElement("div");d.textContent="Recusado "+e;box.append(d);}
+  const count=s=>all.filter(x=>x.estado===s).length, low=all.filter(x=>x.confianca==="baixa").length;
+  filmBusy(false,count("igualado")+(count("igualado")===1?" plano igualado":" planos igualados")+" ao plano "+(p.i+1)+(low?", "+low+" para revisar":"")+
+    (count("mantido")?", "+count("mantido")+(count("mantido")===1?" mantido":" mantidos")+" como você guardou":"")+(count("recusado")+errors.length?", "+(count("recusado")+errors.length)+(count("recusado")+errors.length===1?" recusado":" recusados"):"")+
+    ". É uma estimativa: fixe a referência e confira cada um.");
+  showShot();
 };
 async function editorPack(alvo){
   filmBusy(true,"Gerando o pacote para o "+(alvo==="resolve"?"Resolve":"Premiere")+" com todos os planos que têm receita…");
@@ -746,7 +790,10 @@ async function exportLut(){
   }catch(e){filmBusy(false,"LUT recusada: "+e.message);}
 }
 // Referência: um quadro graduado (ou imagem de arquivo) fixo ao lado, para casar os planos seguintes.
-function showRef(data,w,h,label){
+// refRaw: o quadro fixado antes do look e a receita dele; sem isso não há como igualar por ponto.
+let refRaw=null;
+function showRef(data,w,h,label,raw=null){
+  refRaw=raw; stopPoints();
   const c=el("ref");c.width=w;c.height=h;
   c.getContext("2d").putImageData(new ImageData(data,w,h),0,0);
   el("refLabel").textContent="Referência: "+label;
@@ -756,7 +803,7 @@ function showRef(data,w,h,label){
 el("pinRef").onclick=()=>{
   const out=new Uint8ClampedArray(input.length);
   VanGoghCor.render(input,out,currentRecipe(),{});
-  showRef(out,W,H,el("scene").textContent+" com "+lookName);
+  showRef(out,W,H,el("scene").textContent+" com "+lookName,film.info?{px:input,w:W,h:H,transfer:VanGoghCor.transfer(),recipe:currentRecipe()}:null);
   el("status").textContent="Resultado atual fixado como referência.";
 };
 el("refFile").onclick=()=>el("refImg").click();
@@ -799,5 +846,50 @@ el("cloneImgs").onchange=async()=>{
       (r.avisos.length?" Atenção: "+r.avisos.join("; ")+".":""));
   }catch(e){filmBusy(false,"Clonagem recusada: "+e.message);}
 };
-el("refClear").onclick=()=>{el("refFig").hidden=true;el("viewer").classList.remove("withRef");el("status").textContent="Referência removida.";};
+// Igualar por ponto: a mesma superfície na referência e no plano aberto. Cada par novo entra na
+// média; trocar de plano ou de referência recomeça. A receita só é guardada em "Guardar no plano".
+const points={on:false,ref:null,pairs:[]};
+function stopPoints(clear=true){
+  points.on=false;points.ref=null;if(clear)points.pairs=[];
+  el("matchPoint").setAttribute("aria-pressed","false");
+  el("ref").classList.remove("picking");el("frame").classList.remove("picking");
+}
+// Média 11×11 do material original, em luz linear.
+function samplePoint(px,w,h,transfer,e,canvas){
+  const r=canvas.getBoundingClientRect(), x=Math.floor((e.clientX-r.left)/r.width*w), y=Math.floor((e.clientY-r.top)/r.height*h);
+  const before=VanGoghCor.transfer(), sum=[0,0,0]; let n=0;
+  VanGoghCor.setTransfer(transfer);
+  for(let j=Math.max(0,y-5);j<=Math.min(h-1,y+5);j++)for(let i=Math.max(0,x-5);i<=Math.min(w-1,x+5);i++){
+    const o=4*(j*w+i);for(let k=0;k<3;k++)sum[k]+=VanGoghCor.decode(px[o+k]/255);n++;
+  }
+  VanGoghCor.setTransfer(before);
+  return sum.map(v=>Math.min(1,Math.max(0,v/n)));
+}
+el("matchPoint").onclick=()=>{
+  if(points.on){stopPoints(false);el("status").textContent="Igualar por ponto cancelado.";return;}
+  if(!refRaw||el("refFig").hidden){el("status").textContent="Primeiro abra o plano de referência, com o look pronto, e clique em Fixar como referência.";return;}
+  pickingWhite=false;picking=-1;el("whitePick").setAttribute("aria-pressed","false");renderLayers();
+  points.on=true;points.ref=null;
+  el("matchPoint").setAttribute("aria-pressed","true");el("ref").classList.add("picking");
+  el("status").textContent=(points.pairs.length?"Mais uma superfície: ":"")+"clique nela na imagem de referência, à direita. Prefira a pele, a roupa ou a parede junto do personagem.";
+};
+el("ref").onclick=e=>{
+  if(!points.on)return;
+  points.ref=samplePoint(refRaw.px,refRaw.w,refRaw.h,refRaw.transfer,e,el("ref"));
+  el("ref").classList.remove("picking");el("frame").classList.add("picking");
+  el("status").textContent="Agora clique na mesma superfície no plano aberto, à esquerda.";
+};
+el("frame").addEventListener("click",async e=>{
+  if(!points.on||!points.ref)return;
+  const pairs=[...points.pairs,[points.ref,samplePoint(input,W,H,VanGoghCor.transfer(),e,el("source"))]], px=input;
+  stopPoints(false);
+  filmBusy(true,"Igualando pelo ponto…");
+  try{
+    const r=await post("/api/pontos",{pares:pairs,receita:refRaw.recipe});
+    if(px!==input){filmBusy(false,"O quadro mudou durante a conta; nada foi alterado.");return;}
+    openRecipe(JSON.stringify(r.receita)); points.pairs=pairs;
+    filmBusy(false,"Igualado por "+pairs.length+(pairs.length>1?" pontos: ":" ponto: ")+describeMatch(r)+". Confira o resto do quadro e clique em Guardar no plano, ou em Igualar por ponto para somar outra superfície.");
+  }catch(err){filmBusy(false,"Ponto recusado: "+err.message);}
+});
+el("refClear").onclick=()=>{refRaw=null;stopPoints();el("refFig").hidden=true;el("viewer").classList.remove("withRef");el("status").textContent="Referência removida.";};
 startFilm();

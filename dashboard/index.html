@@ -59,7 +59,7 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
 #film input[type=number]{width:7.5em}
 #viewer{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 #viewer.withRef{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
-#refFig{margin:18px 0 8px}#refFig canvas{border-radius:9px}#refFig figcaption{font-size:13px;color:var(--muted);margin-top:6px}
+#refFig{margin:18px 0 8px}#refFig canvas{border-radius:9px}.picking{cursor:crosshair}#refFig figcaption{font-size:13px;color:var(--muted);margin-top:6px}
 #lutOut{margin-top:8px;font-size:13px}#lutOut code{font-size:12px;word-break:break-all}
 #shots{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#shots button{padding:4px 9px;font-size:13px}
 @media(max-width:1100px){#editors .cols,#scopes .cols{grid-template-columns:minmax(0,1fr)}}
@@ -97,6 +97,14 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
     <button id="exportAll" type="button" class="primary">Exportar LUTs dos planos</button>
     <button id="packResolve" type="button" title="LUTs de todos os planos com receita, no formato do Resolve, e o script que as aplica na timeline">Pacote para o Resolve</button>
     <button id="packPremiere" type="button" title="LUTs de todos os planos com receita para o Lumetri, com a lista de trechos">Pacote para o Premiere</button>
+   </div>
+   <div class="row" id="sceneRow" style="margin-top:8px" hidden role="group" aria-label="Igualar os planos da cena">
+    <label for="sceneFrom">Cena: do plano</label><input id="sceneFrom" type="number" min="1">
+    <label for="sceneTo">ao</label><input id="sceneTo" type="number" min="1">
+    <label for="sceneFiles">e os vídeos</label><select id="sceneFiles" multiple size="3" title="Outros vídeos da mesma cena (Ctrl ou Cmd para escolher vários)"></select>
+    <label class="row" style="gap:4px"><input type="checkbox" id="sceneRedo"> refazer os guardados à mão</label>
+    <button id="matchScene" type="button" title="Leva o look deste plano aos outros da cena, corrigindo a exposição e o balanço de cada um">Igualar a este plano</button>
+    <button id="matchPoint" type="button" aria-pressed="false" title="Clique na mesma superfície na referência fixada e neste plano">Igualar por ponto</button>
    </div>
    <p class="muted" id="shotInfo"></p>
    <div id="lutOut" aria-live="polite"></div>

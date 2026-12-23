@@ -15,8 +15,8 @@ Decisões (docs/ESTUDIO.md):
   passar pelo swscale), e o Python decodifica pelo espaço do sinal
   (BT.1886, sRGB ou log de câmera), converte as primárias e codifica na exibição (sRGB ou BT.1886). Assim a
   receita vê a mesma luz linear que veria na LUT exportada, a menos da quantização.
-- POST /api/clonar estima uma receita das imagens de referência e só a devolve (não grava).
-- Gravação só por POST (/api/lut, /api/luts, /api/projeto, /api/editores), com o token que o servidor sorteia ao iniciar (lido pelo
+- POST /api/clonar e POST /api/pontos calculam uma receita e só a devolvem (não gravam).
+- Gravação só por POST (/api/lut, /api/luts, /api/projeto, /api/igualar, /api/editores), com o token que o servidor sorteia ao iniciar (lido pelo
   painel em /api/estudio; outra origem não o lê), Origin igual à do servidor e corpo JSON.
   As LUTs vão para <pasta>/vangogh/ e nunca sobrescrevem um arquivo diferente. A receita de
   cada plano fica em <pasta>/vangogh/projeto.json (a versão anterior em projeto.anterior.json).
@@ -235,6 +235,7 @@ TAMANHOS_LUT = (33, 65)
 SAIDA_TELA = "rec709-bt1886"
 CORPO_MAX = 1 << 20
 MAX_REFERENCIAS = 15  # 128 px de lado em base64: cabem no corpo máximo
+MAX_NUVENS = 64  # cada uma ocupa alguns MB
 ESQUEMA_PROJETO = "vangogh.estudio-projeto/1"
 
 
@@ -270,7 +271,7 @@ class Estudio:
         if not self.pasta.is_dir():
             raise EstudioInvalido(f"{pasta} não é uma pasta")
         self.token = secrets.token_urlsafe(24)
-        self._sondas, self._planos = {}, {}
+        self._sondas, self._planos, self._nuvens = {}, {}, {}
         self._trava = threading.Lock()
         self._trava_projeto = threading.Lock()
 
@@ -407,6 +408,110 @@ class Estudio:
         _, origem = V.amostras_reduzidas(self.resolver(pedido["arquivo"]), indices, declarado=declarado or None)
         r = CC.de_referencia([V.sem_tarjas(q) for q in origem], quadros_ref)
         return {k: r[k] for k in ("receita", "veredito", "motivo", "avisos", "quadros_origem", "quadros_referencia")}
+
+    def _nuvem(self, relativo, plano, declarado):
+        """Cores de um plano para `igualar`, em cache: a referência serve a todos os planos da cena."""
+        from . import igualar as G
+        alvo = self.resolver(relativo)
+        chave = (self._chave(alvo), plano["primeiro"], plano["ultimo"], tuple(sorted((declarado or {}).items())))
+        with self._trava:
+            if chave in self._nuvens:
+                return self._nuvens[chave]
+        nuvem = G.nuvem_do_plano(alvo, plano["primeiro"], plano["ultimo"], declarado)
+        with self._trava:
+            while len(self._nuvens) >= MAX_NUVENS:
+                self._nuvens.pop(next(iter(self._nuvens)))
+            self._nuvens[chave] = nuvem
+        return nuvem
+
+    def igualar(self, pedido):
+        """Leva o look do plano de referência aos planos da cena, cada um com a própria correção.
+
+        `referencia`: {"arquivo", "primeiro", "ultimo"}; `receita`: o look aprovado nela, que também
+        fica guardado nela. `alvo`: {"arquivo", "planos"}; sem `planos`, todos os do vídeo. Planos
+        com receita guardada à mão só mudam com `substituir`; os igualados antes são refeitos. A
+        correção sai sempre do material original, então repetir não acumula.
+        """
+        from . import igualar as G
+        ref, alvo = (pedido.get("referencia"), pedido.get("alvo")) if isinstance(pedido, dict) else (None, None)
+        if not all(isinstance(d, dict) and isinstance(d.get("arquivo"), str) for d in (ref, alvo)):
+            raise EstudioInvalido("informe a referência e o alvo")
+        look = R.validar(pedido.get("receita"))
+        declarado = {k: pedido[k] for k in ("espaco", "faixa", "matriz") if pedido.get(k)}
+        _declarado({k: [v] for k, v in declarado.items()})
+        ref = {k: ref.get(k) for k in ("arquivo", "primeiro", "ultimo")}
+        info_ref = self.sondar(ref["arquivo"])
+        self._conferir_plano(ref, info_ref)
+        info = self.sondar(alvo["arquivo"])
+        # O sinal declarado vale para o vídeo da referência; outro vídeo só o usa se não tiver etiquetas.
+        dec_alvo = declarado if alvo["arquivo"] == ref["arquivo"] or not info["sinal"] else None
+        planos = alvo.get("planos")
+        if planos is None:
+            planos = self.planos(alvo["arquivo"])
+        if not isinstance(planos, list) or not 0 < len(planos) <= 10000:
+            raise EstudioInvalido("informe a lista de planos")
+        for p in planos:
+            self._conferir_plano(p, info)
+        G.compor({"ev": 0.0, "ganhos": [1.0, 1.0, 1.0]}, look)  # recusa um look incompatível antes de ler vídeo
+        nuvem_ref = self._nuvem(ref["arquivo"], ref, declarado or None)
+        guardados = self.projeto(alvo["arquivo"])
+        resultados, novos = [], {}
+        for p in planos:
+            item = {"primeiro": p["primeiro"], "ultimo": p["ultimo"]}
+            chave = f"{p['primeiro']}-{p['ultimo']}"
+            if alvo["arquivo"] == ref["arquivo"] and (p["primeiro"], p["ultimo"]) == (ref["primeiro"], ref["ultimo"]):
+                continue
+            resultados.append(item)
+            if self._feito_a_mao(guardados.get(chave)) and not pedido.get("substituir"):
+                item.update(estado="mantido", motivo="receita guardada à mão")
+                continue
+            try:
+                c = G.estimar(self._nuvem(alvo["arquivo"], p, dec_alvo or None), nuvem_ref)
+                rec = G.compor(c, look)
+            except (G.IgualarInvalido, V.VideoInvalido) as e:
+                item.update(estado="recusado", motivo=str(e))
+                continue
+            item.update(estado="igualado", **c)
+            novos[chave] = {**{k: item[k] for k in ("primeiro", "ultimo")}, "hash": R.hash_receita(rec), "receita": rec,
+                            "igualado": {"referencia": ref, **c}}
+        with self._trava_projeto:
+            doc = self._ler_projeto()
+            mapa = doc["videos"].setdefault(alvo["arquivo"], {"planos": {}})["planos"]
+            for chave, novo in novos.items():
+                # O usuário pode ter guardado o plano à mão durante a conta.
+                if mapa.get(chave) != guardados.get(chave) and self._feito_a_mao(mapa.get(chave)):
+                    item = next(r for r in resultados if f"{r['primeiro']}-{r['ultimo']}" == chave)
+                    item.update(estado="mantido", motivo="receita guardada à mão durante a conta")
+                    continue
+                mapa[chave] = novo
+            chave_ref = f"{ref['primeiro']}-{ref['ultimo']}"
+            da_ref = doc["videos"].setdefault(ref["arquivo"], {"planos": {}})["planos"]
+            if da_ref.get(chave_ref, {}).get("hash") != R.hash_receita(look) or "igualado" in da_ref[chave_ref]:
+                da_ref[chave_ref] = {"primeiro": ref["primeiro"], "ultimo": ref["ultimo"],
+                                     "hash": R.hash_receita(look), "receita": look}
+            doc["videos"] = {k: v for k, v in doc["videos"].items() if v.get("planos")}
+            self._gravar_projeto(doc)
+        return {"arquivo": alvo["arquivo"], "resultados": resultados, "planos": self.projeto(ref["arquivo"])}
+
+    @staticmethod
+    def igualar_pontos(pedido):
+        """Look com a correção que iguala as superfícies apontadas. Não grava: a receita volta para o painel.
+
+        `pares`: [[cor na referência, cor no plano]], em luz linear BT.709 do material original.
+        """
+        from . import igualar as G
+        pares = pedido.get("pares") if isinstance(pedido, dict) else None
+        if not isinstance(pares, list) or not all(
+                isinstance(par, list) and len(par) == 2 and all(
+                    isinstance(cor, list) and len(cor) == 3 and all(type(c) in (int, float) and 0 <= c <= 1 for c in cor)
+                    for cor in par) for par in pares):
+            raise EstudioInvalido("pares deve ser uma lista de [[R, G, B], [R, G, B]] entre 0 e 1")
+        c = G.de_pontos(pares)
+        return {**c, "receita": G.compor(c, R.validar(pedido.get("receita")))}
+
+    @staticmethod
+    def _feito_a_mao(guardado):
+        return guardado is not None and "igualado" not in guardado
 
     @staticmethod
     def _conferir_plano(plano, info):
@@ -655,6 +760,10 @@ def criar_handler(estudio, painel=PAINEL):
                     return self._json(200, estudio.exportar_luts(pedido))
                 if rota == "/api/projeto":
                     return self._json(200, {"arquivo": pedido.get("arquivo"), "planos": estudio.guardar(pedido)})
+                if rota == "/api/igualar":
+                    return self._json(200, estudio.igualar(pedido))
+                if rota == "/api/pontos":
+                    return self._json(200, estudio.igualar_pontos(pedido))
                 if rota == "/api/clonar":
                     return self._json(200, estudio.clonar(pedido))
                 if rota == "/api/editores":

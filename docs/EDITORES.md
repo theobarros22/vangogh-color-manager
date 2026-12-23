@@ -80,6 +80,14 @@ O Premiere não permite trocar a LUT do Lumetri por script. A Adobe confirmou is
   - `SIMULAR` não grava nada; RCM e ACES são recusados.
 - **Chromium** ([evidência](evidencias/d1-editores-chromium.json)): os dois botões gravam os pacotes do projeto de teste, sem erros no console e sem requisições fora do servidor local.
 
+## Resolve 21.1 no computador do dono (19/12)
+
+O computador do dono tem o DaVinci Resolve 21.1.1, pelos indícios a edição gratuita: nem o produto nem o instalador dizem "Studio". Não há Premiere Pro. A documentação de scripting que vem com essa versão (README.md e DaVinciResolveScript.pyi) mudou duas coisas que o script usa:
+- `SetLUT` passou para o `Graph` do clipe (`GetNodeGraph().SetLUT(nó, caminho)`); `TimelineItem.SetLUT` ficou obsoleto.
+- `GetSetting` ficou obsoleto; o modo de cor está em `GetSettings()["colorScienceMode"]`.
+
+O script tenta primeiro as formas novas e cai para as antigas. O README diz que a API atende a versão gratuita e a Studio. Já o scripting externo aparece como preferência do Studio, então o caminho seguro na gratuita é o console ou Workspace > Scripts. O DCTL não roda na versão gratuita, por isso fica fora enquanto o dono não tiver o Studio.
+
 ## Limitações e próximos passos
 
 - **Nada foi medido no Resolve nem no Premiere reais.** O aceite da Fase D (render do editor a ≤ 2 códigos da referência em 10 bits) depende de rodar o pacote nos editores instalados no computador do usuário. Itens a medir:

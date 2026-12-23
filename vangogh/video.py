@@ -159,15 +159,14 @@ def caminho_filtro(caminho):
     return texto.replace(":", "\\:")
 
 
-def filtro_lut(sinal_in, cube, sinal_out=None, pix_saida="yuv422p10le", interp="tetrahedral"):
-    """Grafo: Y'CbCr -> R'G'B' float (zscale) -> lut3d -> Y'CbCr (zscale) -> etiquetas.
+def conversoes(sinal_in, sinal_out, pix_saida):
+    """As duas pontas do grafo: Y'CbCr -> R'G'B' float, e a volta com as etiquetas.
 
     Primárias e transferência são declaradas iguais dos dois lados do zscale (nenhuma
     conversão de transferência); só matriz e faixa mudam. O setparams final grava as
     etiquetas no quadro, porque o FFmpeg 8 prefere as do quadro às opções de saída.
     """
-    so = sinal_out or sinal_in
-    esc = caminho_filtro(cube)
+    so = sinal_out
     t_in, t_out = TRC[sinal_in["espaco"]][0], TRC[so["espaco"]][0]
     ida = (f"zscale=primariesin=709:primaries=709:transferin={t_in}:transfer={t_in}:"
            f"matrixin={MATRIZ_ZSCALE[sinal_in['matriz']]}:rangein={sinal_in['faixa']}:range=full,"
@@ -176,7 +175,13 @@ def filtro_lut(sinal_in, cube, sinal_out=None, pix_saida="yuv422p10le", interp="
              f"matrix={MATRIZ_ZSCALE[so['matriz']]}:rangein=full:range={so['faixa']},format={pix_saida}")
     tags = (f"setparams=color_primaries=bt709:color_trc={TRC[so['espaco']][1]}:colorspace={so['matriz']}:"
             f"range={'tv' if so['faixa'] == 'limited' else 'pc'}")
-    return f"{ida},lut3d=file='{esc}':interp={interp},{volta},{tags}"
+    return ida, f"{volta},{tags}"
+
+
+def filtro_lut(sinal_in, cube, sinal_out=None, pix_saida="yuv422p10le", interp="tetrahedral"):
+    """Grafo: Y'CbCr -> R'G'B' float (zscale) -> lut3d -> Y'CbCr (zscale) -> etiquetas."""
+    ida, volta = conversoes(sinal_in, sinal_out or sinal_in, pix_saida)
+    return f"{ida},lut3d=file='{caminho_filtro(cube)}':interp={interp},{volta}"
 
 
 def _sha_arquivo(caminho):
@@ -202,9 +207,8 @@ def receitas_aplicadas(arquivo, info=None):
     return sorted(hashes)
 
 
-def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix=None, ffmpeg_extra=()):
-    """Aplica uma LUT exportada pelo VanGogh a um vídeo. Devolve o manifesto do render."""
-    entrada, saida, cube = Path(entrada), Path(saida), Path(cube)
+def conferir_saida(entrada, saida, codec, pix=None):
+    """Recusa codec, extensão ou destino que o render não pode usar. Devolve o formato de pixel."""
     if codec not in CODECS:
         raise VideoInvalido(f"codec {codec!r}; use um de {', '.join(CODECS)}")
     if saida.suffix.lower() not in CODECS[codec]["ext"]:
@@ -213,6 +217,28 @@ def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix
         raise VideoInvalido(f"{saida} já existe; o VanGogh nunca sobrescreve")
     if saida.resolve() == entrada.resolve():
         raise VideoInvalido("saída igual à entrada")
+    pix = pix or CODECS[codec]["pix"]
+    if pix not in ("yuv422p10le", "yuv444p10le", "yuv422p12le", "yuv444p12le"):
+        raise VideoInvalido(f"formato de pixel {pix} não suportado na saída")
+    return pix
+
+
+def comando_render(entrada, destino, grafo_args, sig_out, codec, pix, etiqueta, extra=()):
+    """Comando do FFmpeg de um render: vídeo pelo grafo, áudio copiado, etiquetas de cor e receitas."""
+    cmd = [ferramenta("ffmpeg"), "-v", "error", "-nostdin", "-i", str(entrada), "-map", "0:v:0", "-map", "0:a?",
+           "-c:a", "copy", *grafo_args, *CODECS[codec]["args"], "-pix_fmt", pix,
+           "-color_primaries", "bt709", "-color_trc", SAIDAS_TELA[sig_out["espaco"]][1],
+           "-colorspace", sig_out["matriz"], "-color_range", "tv" if sig_out["faixa"] == "limited" else "pc",
+           "-metadata", f"vangogh_receitas={etiqueta}", "-map_metadata", "0", *extra]
+    if destino.suffix.lower() in (".mov", ".mp4"):
+        cmd += ["-movflags", "use_metadata_tags"]
+    return cmd + [str(destino)]
+
+
+def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix=None, ffmpeg_extra=()):
+    """Aplica uma LUT exportada pelo VanGogh a um vídeo. Devolve o manifesto do render."""
+    entrada, saida, cube = Path(entrada), Path(saida), Path(cube)
+    pix = conferir_saida(entrada, saida, codec, pix)
     dados = cube.read_bytes()
     L.validar_par(manifesto, dados)
     dominio = manifesto["domain"].get("numeric_range", [0.0, 1.0])[1]
@@ -230,23 +256,12 @@ def aplicar(entrada, saida, cube, manifesto, codec="prores", declarado=None, pix
                             f"exporte com --entrada {sig['espaco']} --saida {alvo}")
     sig_out = {**sig, "espaco": dom_out}
     cadeia = anteriores + [rec_hash]
-    pix = pix or CODECS[codec]["pix"]
-    if pix not in ("yuv422p10le", "yuv444p10le", "yuv422p12le", "yuv444p12le"):
-        raise VideoInvalido(f"formato de pixel {pix} não suportado na saída")
     tmp = saida.with_name(f".{saida.stem}.parcial-{os.getpid()}{saida.suffix}")
     # O FFmpeg lê uma cópia dos bytes já validados, ao lado da saída (mesmo disco):
     # o arquivo .cube não pode mudar entre a validação e o render.
     lut_tmp = saida.with_name(f".{saida.stem}.lut-{os.getpid()}.cube").resolve()
     grafo = filtro_lut(sig, lut_tmp, sinal_out=sig_out, pix_saida=pix)
-    prim, trc = "bt709", SAIDAS_TELA[sig_out["espaco"]][1]
-    cmd = [ferramenta("ffmpeg"), "-v", "error", "-nostdin", "-i", str(entrada), "-map", "0:v:0", "-map", "0:a?",
-           "-c:a", "copy", "-vf", grafo, *CODECS[codec]["args"], "-pix_fmt", pix,
-           "-color_primaries", prim, "-color_trc", trc, "-colorspace", sig["matriz"],
-           "-color_range", "tv" if sig["faixa"] == "limited" else "pc",
-           "-metadata", f"vangogh_receitas={','.join(cadeia)}", "-map_metadata", "0", *ffmpeg_extra]
-    if saida.suffix.lower() in (".mov", ".mp4"):
-        cmd += ["-movflags", "use_metadata_tags"]
-    cmd.append(str(tmp))
+    cmd = comando_render(entrada, tmp, ["-vf", grafo], sig_out, codec, pix, ",".join(cadeia), ffmpeg_extra)
     try:
         lut_tmp.write_bytes(dados)
         p = subprocess.run(cmd, capture_output=True, timeout=24 * 3600)

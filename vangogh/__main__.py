@@ -103,6 +103,15 @@ def main(argv=None):
     ig.add_argument("--espaco", help="declara o espaço dos vídeos sem etiqueta (ex.: rec709-bt1886)")
     ig.add_argument("--faixa", choices=["limited", "full"])
     ig.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE))
+    rf = sub.add_parser("renderizar", help="renderiza o vídeo inteiro, cada plano com a receita guardada no projeto")
+    rf.add_argument("--pasta", required=True, help="pasta do estúdio (com vangogh/projeto.json)")
+    rf.add_argument("--videos", nargs="+", help="vídeos, relativos à pasta (padrão: todos os que têm receita guardada)")
+    rf.add_argument("--codec", default="prores", choices=list(V.CODECS))
+    rf.add_argument("-n", "--tamanho", type=int, default=33, choices=[33, 65])
+    rf.add_argument("--superbrancos", action="store_true", help="LUTs com domínio 0..1,1")
+    rf.add_argument("--espaco", help="declara o espaço dos vídeos sem etiqueta (ex.: rec709-bt1886)")
+    rf.add_argument("--faixa", choices=["limited", "full"])
+    rf.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE))
     vp = sub.add_parser("video-planos", help="lista os planos de um vídeo por cortes secos")
     vp.add_argument("video")
     va = sub.add_parser("video-aplicar", help="aplica uma LUT do VanGogh (com manifesto) a um vídeo, sem sobrescrever")
@@ -176,6 +185,8 @@ def main(argv=None):
             return _estudio(args)
         if args.cmd == "igualar":
             return _igualar(args, ap)
+        if args.cmd == "renderizar":
+            return _renderizar(args)
         if args.cmd == "editores":
             return _editores(args)
         if args.cmd.startswith("video-"):
@@ -458,6 +469,29 @@ def _igualar(args, ap):
             print(f"{alvo['arquivo']} {p['primeiro']}–{p['ultimo']}: {p['estado']} · {txt}")
     print(f"receitas em {est.arquivo_projeto}; {revisar} para revisar. É uma estimativa: confira todos ao lado da referência")
     return 0
+
+
+def _renderizar(args):
+    from . import estudio as ES
+    est = ES.Estudio(args.pasta)
+    videos = args.videos or sorted(est._ler_projeto()["videos"])
+    if not videos:
+        raise ValueError("nenhum plano tem receita guardada nesta pasta")
+    base = {k: getattr(args, k) for k in ("codec", "tamanho", "superbrancos", "espaco", "faixa", "matriz")}
+    falhas = 0
+    for v in videos:
+        try:
+            r = est.renderizar({**base, "arquivo": v}, esperar=True)
+        except (ES.EstudioInvalido, V.VideoInvalido) as e:
+            r = {"estado": "recusado", "erro": str(e)}
+        if r["estado"] != "pronto":
+            falhas += 1
+            print(f"{v}: {r['estado']} · {r['erro']}", file=sys.stderr)
+            continue
+        print(f"{v} -> {r['saida']} · {r['planos']} planos, {r['quadros']} quadros, {r['bytes'] / 1e6:.0f} MB, {r['tempo_s']:.0f} s")
+        for s in r["sem_receita"]:
+            print(f"  atenção: quadros {s['primeiro']}–{s['ultimo']} sem receita saíram sem look")
+    return 1 if falhas else 0
 
 
 def _estudio(args):

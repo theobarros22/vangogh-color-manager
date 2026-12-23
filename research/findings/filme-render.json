@@ -1,0 +1,42 @@
+{
+ "data": "2026-12-23",
+ "ffmpeg": "6.1.1 (Linux, 4 vCPU)",
+ "exatidao": {
+  "material": "Tears of Steel (CC BY 3.0), 854x380, H.264 8 bits, 17.616 quadros, 151 planos por corte; 149 receitas sorteadas e 2 planos sem receita",
+  "metodo": "framemd5 em yuv422p10le de cada quadro do FFV1 contra o plano isolado por trim e renderizado com uma LUT só",
+  "quadros_conferidos": 17616,
+  "quadros_diferentes": 0,
+  "luts_s": 79,
+  "render_s": 189
+ },
+ "velocidade_1080p_prores": {
+  "material": "40 s do mesmo filme, ampliados para 1920x1080 em ProRes 422 HQ, 960 quadros",
+  "medidas": [
+   {
+    "receitas": 1,
+    "luts_s": 0.7,
+    "fps": 20.5
+   },
+   {
+    "receitas": 10,
+    "luts_s": 3.9,
+    "fps": 20.3
+   },
+   {
+    "receitas": 150,
+    "luts_s": 53.6,
+    "fps": 21.0
+   },
+   {
+    "receitas": 1,
+    "luts_s": 0.7,
+    "fps": 20.3
+   },
+   {
+    "receitas": 150,
+    "luts_s": 53.1,
+    "fps": 20.4
+   }
+  ]
+ }
+}

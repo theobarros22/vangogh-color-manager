@@ -104,6 +104,17 @@ def _dentro(a, b):
     return a == b or b in a.parents
 
 
+def _caminho_item(base, relativo, seguir_links):
+    """Item de um plano ou manifesto -> caminho dentro de `base`. O JSON pode ter vindo de outra pessoa."""
+    rel = Path(relativo) if isinstance(relativo, str) else None
+    if rel is None or not rel.parts or rel.anchor or ".." in rel.parts or "\x00" in relativo:
+        raise LoteInvalido(f"caminho inválido no lote: {relativo!r}")
+    alvo = Path(base) / rel
+    if seguir_links and Path(base).resolve() not in alvo.resolve().parents:
+        raise LoteInvalido(f"{relativo!r} sai da pasta do lote por um link")
+    return alvo
+
+
 def planejar(receita, origem, destino):
     rec = R.validar(receita)
     origem, destino = Path(origem), Path(destino)
@@ -236,6 +247,10 @@ def aplicar(plano, ao_item=None):
     if R.hash_receita(rec) != plano["hash_receita"]:
         raise LoteInvalido("receita do plano não confere com o hash")
     origem, destino = Path(plano["origem"]), Path(plano["destino"])
+    # Confere todos os caminhos antes de gravar o primeiro arquivo.
+    for item in plano["itens"]:
+        _caminho_item(origem, item["arquivo"], seguir_links=False)
+        _caminho_item(destino, item["arquivo"], seguir_links=True)
     man = {"schema": ESQUEMA_MANIFESTO, "generator": f"vangogh {__version__}", "inicio": _agora(),
            "hash_plano": plano["hash_plano"], "hash_receita": plano["hash_receita"],
            "receita": {"id": rec["id"], "revision": rec["revision"]}, "espaco": plano["espaco"],
@@ -287,6 +302,8 @@ def reverter(destino):
     man = json.loads((destino / "vangogh-lote.json").read_text("utf-8"))
     if man.get("schema") != ESQUEMA_MANIFESTO:
         raise LoteInvalido("manifesto de lote desconhecido")
+    for it in man["itens"]:  # antes de apagar o primeiro
+        _caminho_item(destino, it["arquivo"], seguir_links=True)
     apagados, mantidos = [], []
     for it in man["itens"]:
         if it["estado"] != "gravado":

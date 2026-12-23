@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 from math import isfinite, tanh
+from pathlib import Path
 
 from . import __version__
 from . import espacos as E
@@ -316,6 +317,21 @@ def exportar(receita, n=33, politica="recortar", interpolacao="tetraedrica",
 
 def serializar_manifesto(m):
     return json.dumps(m, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def cubo_do_manifesto(caminho_manifesto, manifesto):
+    """Caminho do CUBE, sempre ao lado do manifesto.
+
+    O nome vem de um JSON que pode ser de outra pessoa: caminho relativo ou de rede é recusado
+    (no Windows, abrir \\\\servidor\\x já envia as credenciais do usuário ao servidor).
+    """
+    try:
+        nome = manifesto["artifact"]["file"]
+    except (KeyError, TypeError):
+        nome = None
+    if not isinstance(nome, str) or nome in ("", ".", "..") or re.search(r"[/\\:\x00]", nome):
+        raise LutInvalida(f"o manifesto deve citar só o nome da LUT ao lado dele, não {nome!r}")
+    return Path(caminho_manifesto).parent / nome
 
 
 def validar_par(manifesto, dados_cube, receita=None):

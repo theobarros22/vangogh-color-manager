@@ -271,10 +271,17 @@ class Estudio:
         self._trava = threading.Lock()
         self._trava_projeto = threading.Lock()
 
+    def pasta_saida(self, *partes):
+        """<pasta>/vangogh/...; recusa se um link ou junção levar a gravação para fora da pasta."""
+        alvo = self.pasta.joinpath("vangogh", *partes)
+        if self.pasta not in alvo.resolve().parents:
+            raise EstudioInvalido("a pasta vangogh é um link para fora da pasta do estúdio; nada foi gravado")
+        return alvo
+
     # --- Projeto do filme: receita por plano -------------------------------------------
     @property
     def arquivo_projeto(self):
-        return self.pasta / "vangogh" / "projeto.json"
+        return self.pasta_saida() / "projeto.json"
 
     def _ler_projeto(self):
         if not self.arquivo_projeto.exists():
@@ -399,7 +406,7 @@ class Estudio:
         trecho = "video-inteiro" if plano is None else f"plano-{plano['primeiro']:06d}-{plano['ultimo']:06d}"
         # Uma pasta por receita (hash canônico): editar e exportar de novo nunca colide.
         marca = man["recipe"]["hash"].split(":")[1][:12]
-        pasta = self.pasta / "vangogh" / _segmento(Path(relativo).stem) / trecho / marca
+        pasta = self.pasta_saida(_segmento(Path(relativo).stem), trecho, marca)
         pasta.mkdir(parents=True, exist_ok=True)
         cube = _gravar_novo(pasta / nome, dados)
         manifesto = _gravar_novo(pasta / (nome[:-5] + ".manifest.json"),
@@ -432,9 +439,11 @@ class Estudio:
             pastas[:] = sorted(p for p in pastas if not p.startswith("."))
             for nome in sorted(arquivos):
                 if Path(nome).suffix.lower() in EXTENSOES and not nome.startswith("."):
-                    caminho = Path(raiz) / nome
-                    itens.append({"arquivo": caminho.relative_to(self.pasta).as_posix(),
-                                  "bytes": caminho.stat().st_size})
+                    relativo = (Path(raiz) / nome).relative_to(self.pasta).as_posix()
+                    try:
+                        itens.append({"arquivo": relativo, "bytes": self.resolver(relativo).stat().st_size})
+                    except (EstudioInvalido, OSError):
+                        continue  # link quebrado ou para fora da pasta: não abriria mesmo
         return itens
 
     def sondar(self, relativo):
@@ -459,6 +468,7 @@ class Estudio:
         with self._trava:
             if chave in self._planos:
                 return self._planos[chave]
+        self.sondar(relativo)  # recusa listas que apontam para outros arquivos
         lista = [{"primeiro": a, "ultimo": b} for a, b in V.planos(alvo)]
         with self._trava:
             self._planos[chave] = lista
@@ -482,11 +492,17 @@ def _declarado(q):
     return d or None
 
 
+# O painel só carrega o que o próprio estúdio serve, não fala com a rede e não abre em iframe.
+CSP = ("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+
+
 def criar_handler(estudio, painel=PAINEL):
     painel = Path(painel).resolve()
 
     class Handler(BaseHTTPRequestHandler):
         server_version = f"VanGogh/{__version__}"
+        timeout = 60  # espera no socket (não na conta): conexão parada não prende a thread
 
         def log_message(self, fmt, *args):  # silencioso; o terminal mostra só erros
             pass
@@ -495,12 +511,19 @@ def criar_handler(estudio, painel=PAINEL):
             porta = self.server.server_address[1]
             return self.headers.get("Host", "") in (f"127.0.0.1:{porta}", f"localhost:{porta}")
 
+        def _outro_site(self):
+            """O navegador avisa quando o pedido parte de outra página (<img>, <iframe>, link)."""
+            return self.headers.get("Sec-Fetch-Site", "none") not in ("same-origin", "none")
+
         def _enviar(self, status, corpo, tipo, extra=None):
             self.send_response(status)
             self.send_header("Content-Type", tipo)
             self.send_header("Content-Length", str(len(corpo)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", CSP)
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
             self.end_headers()
@@ -514,6 +537,8 @@ def criar_handler(estudio, painel=PAINEL):
             if not self._host_ok():
                 return self._json(403, {"erro": "Host não autorizado"})
             url = urlsplit(self.path)
+            if url.path.startswith("/api/") and self._outro_site():
+                return self._json(403, {"erro": "pedido de outro site não autorizado"})
             q = parse_qs(url.query)
             try:
                 if url.path == "/api/estudio":
@@ -565,7 +590,8 @@ def criar_handler(estudio, painel=PAINEL):
             origens = (f"http://127.0.0.1:{porta}", f"http://localhost:{porta}")
             if not self._host_ok() or self.headers.get("Origin") not in origens:
                 return self._json(403, {"erro": "origem não autorizada"})
-            if not secrets.compare_digest(self.headers.get("X-VanGogh-Token", ""), estudio.token):
+            if not secrets.compare_digest(self.headers.get("X-VanGogh-Token", "").encode("utf8"),
+                                          estudio.token.encode("utf8")):
                 return self._json(403, {"erro": "token ausente ou errado"})
             if not (self.headers.get("Content-Type") or "").startswith("application/json"):
                 return self._json(415, {"erro": "corpo deve ser application/json"})

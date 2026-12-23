@@ -1,0 +1,10 @@
+# Atualiza os SHAs das actions fixadas nos workflows (um PR por mês, agrupado).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

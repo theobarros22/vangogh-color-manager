@@ -162,7 +162,7 @@ def pacote(pasta, alvo, tamanho=33, declarado=None, sondar=None):
               "avisos": _avisos(alvo)}
     texto = json.dumps(indice, ensure_ascii=False, sort_keys=True, indent=1, allow_nan=False) + "\n"
     marca = hashlib.sha256(texto.encode("utf8")).hexdigest()[:12]
-    destino = est.pasta / "vangogh" / "editores" / alvo / marca
+    destino = est.pasta_saida("editores", alvo, marca)
     destino.mkdir(parents=True, exist_ok=True)
     for nome, dados in arquivos.items():
         ES._gravar_novo(destino / nome, dados)

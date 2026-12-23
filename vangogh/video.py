@@ -47,12 +47,34 @@ CODECS = {
 }
 
 
+# Formatos de texto que fazem o FFmpeg abrir outros arquivos; ele os reconhece pelo conteúdo,
+# mesmo com extensão de vídeo.
+LISTAS = {"concat", "hls", "dash", "imf", "sdp"}
+
+
 class VideoInvalido(ValueError):
     pass
 
 
+def _no_path(nome):
+    """Procura só nas pastas absolutas do PATH.
+
+    No Windows, shutil.which olha antes a pasta atual: um ffmpeg.exe deixado na pasta do filme
+    seria executado no lugar do instalado.
+    """
+    if sys.platform == "win32":
+        nome += ".exe"
+    for pasta in os.environ.get("PATH", "").split(os.pathsep):
+        pasta = pasta.strip('"')
+        if os.path.isabs(pasta):
+            achado = shutil.which(os.path.join(pasta, nome))
+            if achado:
+                return achado
+    return None
+
+
 def ferramenta(nome):
-    caminho = os.environ.get(f"VANGOGH_{nome.upper()}") or shutil.which(nome)
+    caminho = os.environ.get(f"VANGOGH_{nome.upper()}") or _no_path(nome)
     if not caminho:
         raise VideoInvalido(f"{nome} não encontrado; instale o FFmpeg ou defina VANGOGH_{nome.upper()}")
     return caminho
@@ -73,6 +95,9 @@ def sondar(arquivo):
     if p.returncode:
         raise VideoInvalido(f"ffprobe falhou: {p.stderr.decode('utf8', 'replace')[:300]}")
     j = json.loads(p.stdout)
+    formato = j.get("format", {}).get("format_name", "")
+    if LISTAS.intersection(formato.split(",")):
+        raise VideoInvalido(f"o arquivo é uma lista que aponta para outros arquivos ({formato}), não um vídeo")
     if not j.get("streams"):
         raise VideoInvalido("nenhum fluxo de vídeo")
     s = j["streams"][0]

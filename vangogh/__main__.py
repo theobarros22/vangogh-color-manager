@@ -189,7 +189,7 @@ def main(argv=None):
             return 0
         if args.cmd == "validar-lut":
             man = json.loads(_ler(args.manifesto))
-            cube = Path(args.manifesto).parent / man["artifact"]["file"]
+            cube = L.cubo_do_manifesto(args.manifesto, man)
             rec = R.ler(_ler(args.receita)) if args.receita else None
             L.validar_par(man, _ler(cube), rec)
             print(f"válida: {man['artifact']['file']} {man['artifact']['size']}³ · receita {man['recipe']['id']} "
@@ -423,7 +423,7 @@ def _video(args):
     man_path = Path(args.manifesto)
     man = json.loads(_ler(man_path))
     declarado = {k: v for k, v in (("espaco", args.espaco), ("faixa", args.faixa), ("matriz", args.matriz)) if v}
-    r = V.aplicar(args.entrada, args.saida, man_path.parent / man["artifact"]["file"], man, args.codec,
+    r = V.aplicar(args.entrada, args.saida, L.cubo_do_manifesto(man_path, man), man, args.codec,
                   declarado or None, args.pix)
     print(f"gravado {args.saida} ({r['codec']}, {r['pix_fmt']}) · receita {r['receita']['id']} · "
           f"manifesto em {args.saida}.vangogh.json")

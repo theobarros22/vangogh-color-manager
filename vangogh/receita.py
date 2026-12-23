@@ -299,7 +299,7 @@ def validar(doc):
     saida = {"schema": esquema}
 
     ident = doc.get("id")
-    if "id" in doc and not (isinstance(ident, str) and RE_ID.match(ident)):
+    if "id" in doc and not (isinstance(ident, str) and RE_ID.fullmatch(ident)):
         erros.append("$.id: use 1 a 64 caracteres a-z, 0-9 e hífen, iniciando por letra ou dígito")
     saida["id"] = ident
 
@@ -382,6 +382,8 @@ def decodificar(texto):
         return json.loads(texto, object_pairs_hook=_sem_duplicatas, parse_constant=_rejeitar_constante)
     except json.JSONDecodeError as e:
         raise ReceitaInvalida([f"JSON inválido: {e}"]) from None
+    except RecursionError:
+        raise ReceitaInvalida(["JSON inválido: aninhamento profundo demais"]) from None
 
 
 def ler(texto):

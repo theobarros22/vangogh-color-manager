@@ -12,6 +12,7 @@ import struct
 import zlib
 
 ASSINATURA = b"\x89PNG\r\n\x1a\n"
+PIXELS_MAX = 200_000_000  # acima de qualquer quadro de cinema ou foto de médio formato
 GAMA_SRGB = 45455  # 1/2,2 em unidades de 1e-5
 
 
@@ -59,11 +60,14 @@ def ler(dados):
         raise PngInvalido(f"profundidade {bits} não suportada")
     if comp or filtro or entrelace:
         raise PngInvalido("compressão, filtro ou entrelaçamento não padrão")
+    if not 0 < w * h <= PIXELS_MAX:
+        raise PngInvalido(f"dimensões {w}x{h} não suportadas (até {PIXELS_MAX // 10**6} megapixels)")
     canais = 3 if tipo_cor == 2 else 4
     bpp = canais * bits // 8
     linha = w * bpp
     try:
-        bruto = zlib.decompress(b"".join(idat))
+        # Para no tamanho que o cabeçalho declara: um arquivo de 1 MB pode se expandir para 1 GB.
+        bruto = zlib.decompressobj().decompress(b"".join(idat), h * (linha + 1) + 1)
     except zlib.error as e:
         raise PngInvalido(f"IDAT inválido: {e}") from None
     if len(bruto) != h * (linha + 1):

@@ -3,7 +3,7 @@
 // `python -m vangogh estudio` lista os vídeos, abre um quadro com os mesmos pixels do PNG
 // da API, encontra os planos, abre um plano, fixa a referência ao lado, exporta a LUT do
 // plano para a pasta do filme, guarda uma receita por plano, reabre a receita ao trocar de
-// plano, exporta as LUTs em lote, grava os pacotes do Resolve e do Premiere (D.1) e só
+// plano, exporta as LUTs em lote, iguala a cena a um plano, grava os pacotes do Resolve e do Premiere (D.1) e só
 // fala com o próprio servidor.
 // Uso: node tests/interface/estudio_e2e.js [saida.json] [captura.png]
 "use strict";
@@ -38,6 +38,12 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     "-i", "color=c=0x3060a0:s=480x270:r=24:d=1", "-filter_complex",
     "[0][1]concat=n=2:v=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,format=yuv422p10le",
     "-c:v", "ffv1", "-level", "3", path.join(pasta, "plano.mkv")]);
+  // Dois planos da mesma cena em degradê; o segundo com 60 % da luz. Nome depois de plano.mkv na lista.
+  const rampa = k => "nullsrc=s=160x90:r=24:d=1,format=gbrp,geq=" + [["r", .3], ["g", .22], ["b", .15]].map(([c, v]) =>
+    c + "='255*pow(" + v * k + "*(0.3+X/W)*(0.5+Y/H)\\,1/2.4)'").join(":");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", rampa(1), "-f", "lavfi", "-i", rampa(.6), "-filter_complex",
+    "[0][1]concat=n=2:v=1,zscale=matrixin=gbr:matrix=709:rangein=full:range=limited,format=yuv444p10le,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv",
+    "-c:v", "ffv1", path.join(pasta, "z-cena.mkv")]);
   const srv = spawn(PY, ["-m", "vangogh", "estudio", "--pasta", pasta, "--porta", "0", "--sem-navegador"],
     { cwd: ROOT, env: { ...process.env, PYTHONIOENCODING: "utf-8" } });
   const url = await new Promise((ok, fail) => {
@@ -94,7 +100,7 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     res.checks.cena_sintetica_volta_a_srgb = await page.evaluate(() => VanGoghCor.transfer()) === "srgb";
     await page.click("#shots button:nth-child(2)");
     await page.waitForFunction(() => /exibido em Rec\.709/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
-    const esperar = re => page.waitForFunction(r => new RegExp(r).test(document.getElementById("status").textContent), re.source, { timeout: 120000 });
+    const esperar = re => page.waitForFunction(r => new RegExp(r).test(document.getElementById("status").textContent), re.source, { timeout: 60000 });
     await page.click("#saveShot"); await esperar(/guardada no plano 2/);
     await page.fill("#frameNo", "7"); await page.press("#frameNo", "Enter");
     await page.waitForFunction(() => /quadro 7$/.test(document.getElementById("scene").textContent), null, { timeout: 60000 });
@@ -127,6 +133,24 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
     await page.click("#packPremiere"); await esperar(/Pacote (para o Premiere gravado|recusado)/);
     const pp = await page.$$eval("#lutOut code", c => c.map(x => x.textContent));
     res.checks.pacote_premiere_ok = pp.length === 1 && fs.existsSync(path.join(pasta, pp[0], "LEIA-ME.txt"));
+    // Igualar: guarda o look no plano 1, também no 2 (à mão), e iguala; o plano à mão só muda com "refazer".
+    await page.selectOption("#media", "z-cena.mkv");
+    await page.waitForFunction(() => /z-cena.*quadro 0/.test(document.getElementById("scene").textContent), null, { timeout: 60000 });
+    await page.click("#findShots"); await esperar(/2 planos por cortes secos/);
+    await page.click("#presets button:nth-child(2)");
+    await page.click("#applyRest"); await esperar(/guardada em 2 planos/);
+    await page.click("#matchScene"); await esperar(/Diga de que plano a que plano/);
+    await page.fill("#sceneFrom", "1"); await page.fill("#sceneTo", "2");
+    await page.click("#matchScene"); await esperar(/0 planos igualados ao plano 1, 1 mantido como/);
+    await page.check("#sceneRedo"); await page.click("#matchScene"); await esperar(/1 plano igualado ao plano 1/);
+    res.checks.igualar_status = await status();
+    res.checks.igualar_planos = await page.$$eval("#shots button", b => b.map(x => x.textContent));
+    res.checks.igualar_lista = await page.textContent("#lutOut");
+    await page.click("#pinRef");
+    await page.click("#shots button:nth-child(2)"); await esperar(/Receita do plano 2 reaberta/);
+    res.checks.igualar_ok = /✓$/.test(res.checks.igualar_planos[0]) && /≈/.test(res.checks.igualar_planos[1]) &&
+      /Plano 2: \+0,[4-9]/.test(res.checks.igualar_lista) &&
+      /Igualado: /.test(await page.textContent("#shotInfo")) && await page.evaluate(() => opened === null);
     if (shot) await page.screenshot({ path: shot, fullPage: false });
     res.checks.erros_console = errors;
     res.checks.requisicoes_fora_do_servidor = foreign;
@@ -134,7 +158,7 @@ function decodePng(buf) { // RGB 8 bits, filtro 0 (como vangogh.png.gravar)
       res.checks.referencia_ao_lado && res.checks.exibicao_padrao_rec709 && res.checks.troca_para_srgb &&
       res.checks.cena_sintetica_volta_a_srgb && res.checks.lut_gravada_no_plano && res.checks.plano_1_sem_receita &&
       res.checks.receita_lembrada_por_plano && res.checks.luts_lote.length === 2 && res.checks.projeto_gravado &&
-      res.checks.pacote_resolve_ok && res.checks.pacote_premiere_ok &&
+      res.checks.igualar_ok && res.checks.pacote_resolve_ok && res.checks.pacote_premiere_ok &&
       !errors.length && !foreign.length;
     res.resultado = ok ? "aprovado" : "reprovado";
   } finally {

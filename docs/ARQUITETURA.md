@@ -21,6 +21,7 @@
 | Lote | **Implementado na CLI**: plano, aplicação atômica, manifesto, cancelamento, reversão | [vangogh/lote.py](../vangogh/lote.py), [LOTE.md](LOTE.md) |
 | Pipeline de vídeo (F1) | **Implementado para SDR BT.709**: sondagem por ffprobe, separação de planos por corte seco, aplicação de LUT em 10 bits pelo FFmpeg (zscale, lut3d, zscale) com manifesto de render e bloqueio de aplicação dupla. Comprovado no Linux e no FFmpeg do Kdenlive | [vangogh/video.py](../vangogh/video.py), [VIDEO.md](VIDEO.md) |
 | Clonar look (F2) | **Implementado** com pares antes/depois (comprovado em material sintético com verdade conhecida). Modo só referência é **protótipo** | [vangogh/clonar.py](../vangogh/clonar.py), [CLONAR.md](CLONAR.md) |
+| Igualar planos da cena (Fase C) | **Implementado**, estimativa com erro medido em um filme já graduado; falta material de câmera | [vangogh/igualar.py](../vangogh/igualar.py), [IGUALAR.md](IGUALAR.md) |
 | Log de câmera (F3) | **Implementado** para 7 espaços (ARRI, Sony, Panasonic, RED, DaVinci), só como entrada, validados contra fabricantes e OCIO | [vangogh/transferencia.py](../vangogh/transferencia.py), [LOG.md](LOG.md) |
 | ACES, HDR, secundárias, casamento entre planos, GPU, integrações | Pendentes (F3 a F7) | [PLANO.md](PLANO.md) |
 
@@ -129,6 +130,8 @@ A tolerância 0,002 do piloto vale para float. Códigos de 8 ou 10 bits terão t
 | D71 | Script do Resolve casa clipe e plano por caminho (ou nome único) e maior sobreposição de quadros; grava numa versão local "VanGogh"; recusa RCM e ACES | Não destrói o grade existente; a LUT espera o sinal da câmera no nó 1 | Mexer na versão atual; aplicar em projeto gerenciado |
 | D72 | Clonar só com referência: quantis de luma + tonalidade das cores quase neutras + croma, encolhidos para a identidade conforme faltam quadros | Em fotos fora da escolha, 1 imagem sem o encolhimento piorava o filme em 67 % dos ensaios; com ele, 37 %. Com 12 imagens melhora em 90 % ([CLONAR.md](CLONAR.md)) | Casar cada canal por histograma (copia o conteúdo); prior bayesiano (sem ganho medido) |
 | D73 | Imagem parada de referência lida como sinal Rec.709, sem conversão | Um still tirado de um filme guarda os códigos do vídeo | Tratar como sRGB e converter |
+| D74 | Igualar planos: translação das cores em log da luz linear que maximiza a sobreposição das nuvens dos dois planos, com piso de densidade e freio quadrático | Em cenas de um filme real, reduz o erro mediano de 48 para 35 códigos nas cenas de conferência; casar quantis (como `casar-cameras --modo plano`) sobe para 94 ([IGUALAR.md](IGUALAR.md)) | Quantis ou médias por canal (o conteúdo de cada plano puxa); alinhar a cena inteira em conjunto (sem ganho medido) |
+| D75 | A correção é fundida nos controles do look (exposição e balanço) e marcada no projeto como `igualado`; o que foi guardado à mão só muda com pedido explícito | O plano igualado continua editável no painel e a LUT sai pelo caminho de sempre | Camada separada no projeto (exigiria mudar painel, LUT e pacotes); sobrescrever tudo |
 | D14 | Revisão nova só quando o hash de alguma camada muda; alterar depois de desfazer descarta o ramo de refazer | Histórico linear e determinístico, testável por hash | Árvore de revisões antes de haver interface que a mostre |
 
 ## Benchmark de referência

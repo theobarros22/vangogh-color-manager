@@ -98,6 +98,13 @@ output{font:14px ui-monospace,monospace;color:var(--accent)}
     <button id="packResolve" type="button" title="LUTs de todos os planos com receita, no formato do Resolve, e o script que as aplica na timeline">Pacote para o Resolve</button>
     <button id="packPremiere" type="button" title="LUTs de todos os planos com receita para o Lumetri, com a lista de trechos">Pacote para o Premiere</button>
    </div>
+   <div class="row" id="sceneRow" style="margin-top:8px" hidden role="group" aria-label="Igualar os planos da cena">
+    <label for="sceneFrom">Cena: do plano</label><input id="sceneFrom" type="number" min="1">
+    <label for="sceneTo">ao</label><input id="sceneTo" type="number" min="1">
+    <label for="sceneFiles">e os vídeos</label><select id="sceneFiles" multiple size="3" title="Outros vídeos da mesma cena (Ctrl ou Cmd para escolher vários)"></select>
+    <label class="row" style="gap:4px"><input type="checkbox" id="sceneRedo"> refazer os guardados à mão</label>
+    <button id="matchScene" type="button" title="Leva o look deste plano aos outros da cena, corrigindo a exposição e o balanço de cada um">Igualar a este plano</button>
+   </div>
    <p class="muted" id="shotInfo"></p>
    <div id="lutOut" aria-live="polite"></div>
    <p class="muted" id="mediaInfo"></p>

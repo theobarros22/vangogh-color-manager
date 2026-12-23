@@ -92,6 +92,17 @@ def main(argv=None):
     ed.add_argument("--espaco", help="declara o espaço dos vídeos sem etiqueta (ex.: rec709-bt1886)")
     ed.add_argument("--faixa", choices=["limited", "full"])
     ed.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE))
+    ig = sub.add_parser("igualar", help="leva o look de um plano aos outros da cena, corrigindo exposição e balanço de cada um")
+    ig.add_argument("--pasta", required=True, help="pasta do estúdio; as receitas vão para vangogh/projeto.json")
+    ig.add_argument("--referencia", required=True, help="vídeo do plano aprovado, relativo à pasta")
+    ig.add_argument("--plano", type=int, default=1, help="número do plano aprovado (como em video-planos)")
+    ig.add_argument("--receita", help="look aprovado (.json); sem isto, usa a receita já guardada nesse plano")
+    ig.add_argument("--planos", help="planos da cena no mesmo vídeo, como 3-9 ou 3,5,7-9")
+    ig.add_argument("--videos", nargs="+", default=[], help="outros vídeos da cena, relativos à pasta (todos os planos deles)")
+    ig.add_argument("--substituir", action="store_true", help="refaz também os planos com receita guardada à mão")
+    ig.add_argument("--espaco", help="declara o espaço dos vídeos sem etiqueta (ex.: rec709-bt1886)")
+    ig.add_argument("--faixa", choices=["limited", "full"])
+    ig.add_argument("--matriz", choices=list(V.MATRIZ_ZSCALE))
     vp = sub.add_parser("video-planos", help="lista os planos de um vídeo por cortes secos")
     vp.add_argument("video")
     va = sub.add_parser("video-aplicar", help="aplica uma LUT do VanGogh (com manifesto) a um vídeo, sem sobrescrever")
@@ -163,6 +174,8 @@ def main(argv=None):
             return _lote(args)
         if args.cmd == "estudio":
             return _estudio(args)
+        if args.cmd == "igualar":
+            return _igualar(args, ap)
         if args.cmd == "editores":
             return _editores(args)
         if args.cmd.startswith("video-"):
@@ -395,6 +408,55 @@ def _editores(args):
         print(f"recusado {r['video']}: {r['motivo']}", file=sys.stderr)
     for a in indice["avisos"]:
         print(f"- {a}")
+    return 0
+
+
+def _lista_planos(texto, total):
+    """"3,5,7-9" -> [3, 5, 7, 8, 9], de 1 a `total`."""
+    saida = set()
+    for parte in texto.split(","):
+        a, _, b = parte.strip().partition("-")
+        if not a.isdigit() or (b and not b.isdigit()):
+            raise ValueError(f"lista de planos inválida: {texto!r}")
+        a, b = int(a), int(b or a)
+        if not 1 <= a <= b <= total:
+            raise ValueError(f"planos {parte.strip()} fora de 1 a {total}")
+        saida.update(range(a, b + 1))
+    return sorted(saida)
+
+
+def _igualar(args, ap):
+    from . import estudio as ES
+    if not (args.planos or args.videos):
+        ap.error("diga os planos da cena com --planos, --videos ou os dois")
+    est = ES.Estudio(args.pasta)
+    planos = est.planos(args.referencia)
+    ref = planos[_lista_planos(str(args.plano), len(planos))[0] - 1]
+    if args.receita:
+        look = R.ler(_ler(args.receita))
+    else:
+        guardado = est.projeto(args.referencia).get(f"{ref['primeiro']}-{ref['ultimo']}")
+        if not guardado:
+            raise ValueError("esse plano não tem receita guardada; informe --receita")
+        look = guardado["receita"]
+    alvos = [{"arquivo": v} for v in args.videos]
+    if args.planos:
+        alvos.insert(0, {"arquivo": args.referencia,
+                         "planos": [planos[i - 1] for i in _lista_planos(args.planos, len(planos))]})
+    base = {k: getattr(args, k) for k in ("espaco", "faixa", "matriz", "substituir")}
+    revisar = 0
+    for alvo in alvos:
+        r = est.igualar({**base, "referencia": {"arquivo": args.referencia, **ref}, "receita": look, "alvo": alvo})
+        for p in r["resultados"]:
+            txt = p.get("motivo")
+            if p["estado"] == "igualado":
+                baixa = p["confianca"] == "baixa"
+                txt = (f"{p['ev']:+.2f} stop, R {p['ganhos'][0]:.3f}, B {p['ganhos'][2]:.3f}"
+                       + (" · REVISAR: os planos têm pouca cor em comum" if baixa else ""))
+                revisar += baixa
+            revisar += p["estado"] == "recusado"
+            print(f"{alvo['arquivo']} {p['primeiro']}–{p['ultimo']}: {p['estado']} · {txt}")
+    print(f"receitas em {est.arquivo_projeto}; {revisar} para revisar. É uma estimativa: confira todos ao lado da referência")
     return 0
 
 

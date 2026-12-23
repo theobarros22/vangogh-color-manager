@@ -43,9 +43,17 @@ Material substituto: *Tears of Steel* (Blender Foundation, CC BY 3.0), filme com
 - A igreja foi a pior cena (piora em 53 %): os planos mostram coisas muito diferentes.
 - A forma do freio foi trocada depois de ver as cinco cenas, então a conferência não é totalmente cega.
 
+### Primeiros clipes de câmera (Osmo Pocket 4, Rec.709)
+
+Cinco clipes de duas cenas do curta, sem grading (os clipes não entram no repositório). Sem verdade conhecida: comparadas 15 superfícies fixas ou de roupa que aparecem nos dois planos (parede, cortina, camisa, calça), escolhidas à mão, em quatro pares.
+
+- A diferença mediana caiu de 55 para 45 códigos. 12 superfícies se aproximaram e 3 se afastaram (a cortina, nos três pares do quarto).
+- A correção foi pequena: 0,04 a 0,27 stop, onde várias superfícies pediam de 0,3 a 1 stop. A luz também muda de um ponto a outro do quarto, então nenhuma correção única acertaria todas.
+- Os quatro pares saíram com confiança boa. Em material de câmera, ela não basta para dispensar a conferência.
+
 ## Limites
 
-- Nada foi medido em material de câmera (Pocket 4, A7 III, A7 IV, ZV-E10), nem entre câmeras diferentes, nem em log.
+- Só cinco clipes da Pocket 4 medidos. Falta A7 III, A7 IV, ZV-E10, pares entre câmeras diferentes e log.
 - Só exposição e dois ganhos. Contraste, saturação e curvas diferentes entre câmeras pedem [carta de cor](CASAR-CAMERAS.md).
 - Uma correção por plano: luz que muda dentro do plano não é seguida.
 - O look precisa estar com intensidade 100 %.
